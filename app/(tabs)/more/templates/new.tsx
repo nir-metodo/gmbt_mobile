@@ -26,7 +26,7 @@ const MAX_VIDEO = 16 * 1024 * 1024;
 const MAX_DOC = 100 * 1024 * 1024;
 
 type BtnType = 'QUICK_REPLY' | 'URL' | 'PHONE_NUMBER';
-interface Btn { id: number; type: BtnType; label: string; value: string }
+interface Btn { id: number; type: BtnType; label: string; value: string; editing: boolean }
 
 type MediaKind = 'IMAGE' | 'VIDEO' | 'DOCUMENT';
 interface HeaderMedia { kind: MediaKind; uri: string; name: string; type: string; size: number }
@@ -151,6 +151,7 @@ export default function NewTemplateScreen() {
   const [headerPicker, setHeaderPicker] = useState(false);
   const [body, setBody] = useState('');
   const [footer, setFooter] = useState<string | null>(null); // null = no footer
+  const [footerEditing, setFooterEditing] = useState(false); // false = shown as a gray line of the message; tap to edit
   const [buttons, setButtons] = useState<Btn[]>([]);
   const [btnPicker, setBtnPicker] = useState(false);
   const [varPicker, setVarPicker] = useState(false);
@@ -215,10 +216,27 @@ export default function NewTemplateScreen() {
     if (buttons.length >= MAX_BUTTONS) return Alert.alert('', L(`עד ${MAX_BUTTONS} כפתורים`, `Up to ${MAX_BUTTONS} buttons`));
     if (type === 'URL' && url >= MAX_URL_BUTTONS) return Alert.alert('', L(`עד ${MAX_URL_BUTTONS} כפתורי קישור`, `Up to ${MAX_URL_BUTTONS} link buttons`));
     if (type === 'PHONE_NUMBER' && ph >= MAX_PHONE_BUTTONS) return Alert.alert('', L('כפתור טלפון אחד בלבד', 'Only one phone button'));
-    setButtons((b) => [...b, { id: btnSeq++, type, label: '', value: '' }]);
+    setButtons((b) => [...b, { id: btnSeq++, type, label: '', value: '', editing: true }]);
     setBtnPicker(false);
   };
   const patchButton = (id: number, p: Partial<Btn>) => setButtons((bs) => bs.map((b) => (b.id === id ? { ...b, ...p } : b)));
+
+  /** ✓ on a button: an empty one is dropped, a link/phone button must have its address; otherwise it becomes part of the message. */
+  const confirmButton = (b: Btn) => {
+    if (!b.label.trim()) { setButtons((bs) => bs.filter((x) => x.id !== b.id)); return; }
+    if (b.type !== 'QUICK_REPLY' && !b.value.trim()) {
+      setError(b.type === 'URL' ? L('הוסף כתובת לכפתור הקישור', 'Add an address to the link button') : L('הוסף מספר טלפון לכפתור', 'Add a phone number to the button'));
+      return;
+    }
+    setError('');
+    patchButton(b.id, { editing: false });
+  };
+
+  /** ✓ on the footer: empty = removed, otherwise it becomes a gray line of the message. */
+  const confirmFooter = () => {
+    if (!(footer || '').trim()) { setFooter(null); setFooterEditing(false); return; }
+    setFooterEditing(false);
+  };
 
   // ── Header media ──
   const pickMedia = async (kind: MediaKind) => {
@@ -385,7 +403,7 @@ export default function NewTemplateScreen() {
   };
 
   const resetForm = () => {
-    setDone(null); setStep(1); setFriendlyName(''); setHeader({ mode: 'none' }); setBody(''); setFooter(null); setButtons([]); setExamples({}); setUsage(''); setError(''); setNewVar('');
+    setDone(null); setStep(1); setFriendlyName(''); setHeader({ mode: 'none' }); setBody(''); setFooter(null); setFooterEditing(false); setButtons([]); setExamples({}); setUsage(''); setError(''); setNewVar('');
     setHeaderPicker(false); setBtnPicker(false); setVarPicker(false);
     selection.current = { start: 0, end: 0 };
   };
@@ -406,7 +424,6 @@ export default function NewTemplateScreen() {
   // WhatsApp-style colors (the bubble IS the editor, so text must stay readable on the dark theme too).
   const chatBg = theme.custom?.chatBackground || theme.colors.surfaceVariant;
   const bubbleBg = theme.custom?.chatBubbleOut || '#dcf8c6';
-  const rowBg = theme.custom?.chatBubbleIn || '#fff';
   const ink = theme.dark ? '#e9edef' : '#111111';
   const sub = theme.dark ? 'rgba(233,237,239,0.6)' : 'rgba(0,0,0,0.5)';
   const dashed = theme.dark ? 'rgba(233,237,239,0.35)' : 'rgba(0,0,0,0.3)';
@@ -424,6 +441,14 @@ export default function NewTemplateScreen() {
       <MaterialCommunityIcons name="close-circle" size={20} color={sub} />
     </Pressable>
   );
+  /** ✓ confirms the part being edited so it becomes a normal part of the message. */
+  const confirmV = (onPress: () => void) => (
+    <Pressable onPress={onPress} hitSlop={10} style={styles.x}>
+      <MaterialCommunityIcons name="check-circle" size={20} color="#16a34a" />
+    </Pressable>
+  );
+  const linkBlue = theme.dark ? '#53bdeb' : '#0a7cff';
+  const divider = theme.dark ? 'rgba(233,237,239,0.18)' : 'rgba(0,0,0,0.12)';
 
   if (done) {
     return (
@@ -646,60 +671,78 @@ export default function NewTemplateScreen() {
 
             {/* Footer */}
             {footer === null ? (
-              addPill(L('כותרת תחתונה', 'Footer'), () => setFooter(category === 'MARKETING' ? OPT_OUT_FOOTER : ''))
-            ) : (
+              addPill(L('כותרת תחתונה', 'Footer'), () => {
+                if (category === 'MARKETING') { setFooter(OPT_OUT_FOOTER); setFooterEditing(false); } // prefilled opt-out line
+                else { setFooter(''); setFooterEditing(true); }
+              })
+            ) : footerEditing ? (
               <View style={styles.editRow}>
                 <RNTextInput
                   value={footer}
                   onChangeText={setFooter}
                   maxLength={MAX_FOOTER}
-                  autoFocus={footer === ''}
+                  autoFocus
                   placeholder={L('שורה קטנה בתחתית…', 'A small line at the bottom…')}
                   placeholderTextColor={sub}
                   style={[styles.footerInput, bubbleInput, { color: sub, flex: 1 }]}
                 />
-                {removeX(() => setFooter(null))}
+                {confirmV(confirmFooter)}
+                {removeX(() => { setFooter(null); setFooterEditing(false); })}
               </View>
+            ) : (
+              <Pressable onPress={() => setFooterEditing(true)}>
+                <Text style={{ color: sub, fontSize: 12, textAlign, writingDirection: isRTL ? 'rtl' : 'ltr' }}>{footer}</Text>
+              </Pressable>
             )}
-          </View>
 
-          {/* Buttons - shown like WhatsApp does: separate rows under the bubble */}
-          {buttons.map((b) => (
-            <View key={b.id} style={[styles.btnRow, { backgroundColor: rowBg }]}>
-              <View style={[styles.editRow, { flexDirection }]}>
-                <MaterialCommunityIcons name={BTN_META[b.type].icon as any} size={18} color="#0a7cff" />
-                <RNTextInput
-                  value={b.label}
-                  onChangeText={(t) => patchButton(b.id, { label: t })}
-                  maxLength={MAX_BTN_LABEL}
-                  autoFocus={b.label === '' && b.value === ''}
-                  placeholder={L(`טקסט הכפתור (${BTN_META[b.type].he})`, `Button text (${BTN_META[b.type].en})`)}
-                  placeholderTextColor="rgba(10,124,255,0.5)"
-                  style={[styles.btnInput, { flex: 1 }]}
-                />
-                {removeX(() => setButtons((bs) => bs.filter((x) => x.id !== b.id)))}
+            {/* Buttons - part of the message itself, under a thin divider like in WhatsApp */}
+            {orderButtons(buttons).map((b) => (
+              <View key={b.id} style={[styles.btnInBubble, { borderTopColor: divider }]}>
+                {b.editing ? (
+                  <>
+                    <View style={[styles.editRow, { flexDirection }]}>
+                      <MaterialCommunityIcons name={BTN_META[b.type].icon as any} size={18} color={linkBlue} />
+                      <RNTextInput
+                        value={b.label}
+                        onChangeText={(t) => patchButton(b.id, { label: t })}
+                        maxLength={MAX_BTN_LABEL}
+                        autoFocus={b.label === '' && b.value === ''}
+                        placeholder={L(`טקסט הכפתור (${BTN_META[b.type].he})`, `Button text (${BTN_META[b.type].en})`)}
+                        placeholderTextColor="rgba(10,124,255,0.5)"
+                        style={[styles.btnInput, { color: linkBlue, flex: 1 }]}
+                      />
+                      {confirmV(() => confirmButton(b))}
+                      {removeX(() => setButtons((bs) => bs.filter((x) => x.id !== b.id)))}
+                    </View>
+                    {b.type !== 'QUICK_REPLY' ? (
+                      <RNTextInput
+                        value={b.value}
+                        onChangeText={(t) => patchButton(b.id, { value: t })}
+                        autoCapitalize="none"
+                        keyboardType={b.type === 'PHONE_NUMBER' ? 'phone-pad' : 'url'}
+                        placeholder={b.type === 'URL' ? 'https://...' : '+972501234567'}
+                        placeholderTextColor={sub}
+                        style={[styles.btnValue, { color: ink }]}
+                      />
+                    ) : null}
+                  </>
+                ) : (
+                  <Pressable onPress={() => patchButton(b.id, { editing: true })} style={[styles.btnShown, { flexDirection }]}>
+                    <MaterialCommunityIcons name={BTN_META[b.type].icon as any} size={18} color={linkBlue} />
+                    <Text style={{ color: linkBlue, fontSize: 15, fontWeight: '600' }}>{b.label}</Text>
+                  </Pressable>
+                )}
               </View>
-              {b.type !== 'QUICK_REPLY' ? (
-                <RNTextInput
-                  value={b.value}
-                  onChangeText={(t) => patchButton(b.id, { value: t })}
-                  autoCapitalize="none"
-                  keyboardType={b.type === 'PHONE_NUMBER' ? 'phone-pad' : 'url'}
-                  placeholder={b.type === 'URL' ? 'https://...' : '+972501234567'}
-                  placeholderTextColor="rgba(0,0,0,0.35)"
-                  style={[styles.btnValue, { color: theme.dark ? '#e9edef' : '#444' }]}
-                />
-              ) : null}
-            </View>
-          ))}
-          {addPill(L('כפתור', 'Button'), () => setBtnPicker((p) => !p))}
-          {btnPicker ? (
-            <View style={[styles.chips, { flexDirection, marginTop: 6 }]}>
-              {(['QUICK_REPLY', 'URL', 'PHONE_NUMBER'] as BtnType[]).map((t) => (
-                <Chip key={t} compact icon={BTN_META[t].icon as any} onPress={() => addButton(t)}>{isRTL ? BTN_META[t].he : BTN_META[t].en}</Chip>
-              ))}
-            </View>
-          ) : null}
+            ))}
+            {addPill(L('כפתור', 'Button'), () => setBtnPicker((p) => !p))}
+            {btnPicker ? (
+              <View style={[styles.chips, { flexDirection }]}>
+                {(['QUICK_REPLY', 'URL', 'PHONE_NUMBER'] as BtnType[]).map((t) => (
+                  <Chip key={t} compact icon={BTN_META[t].icon as any} onPress={() => addButton(t)}>{isRTL ? BTN_META[t].he : BTN_META[t].en}</Chip>
+                ))}
+              </View>
+            ) : null}
+          </View>
 
           {/* Sample for each variable (helps Meta approve) - below the whole preview */}
           {vars.length > 0 ? (
@@ -763,7 +806,8 @@ const styles = StyleSheet.create({
   replaceBadge: { position: 'absolute', bottom: 6, start: 6, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
   tool: { borderRadius: 12, padding: 12, marginTop: 10 },
   toolHead: { alignItems: 'center', gap: 8 },
-  btnRow: { borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12, marginTop: 6 },
-  btnInput: { color: '#0a7cff', fontSize: 15, fontWeight: '600', textAlign: 'center', padding: 0 },
+  btnInBubble: { borderTopWidth: StyleSheet.hairlineWidth, marginHorizontal: -10, paddingHorizontal: 10, paddingTop: 8 },
+  btnShown: { alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 2 },
+  btnInput: { fontSize: 15, fontWeight: '600', textAlign: 'center', padding: 0 },
   btnValue: { fontSize: 12, textAlign: 'center', marginTop: 6, padding: 0, writingDirection: 'ltr' },
 });
