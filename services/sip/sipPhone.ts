@@ -155,6 +155,22 @@ class SipPhone {
     });
   }
 
+  /**
+   * Make sure the phone is registered before a click-to-call. waitRegistered() alone only WAITS: when the app has been idle the WSS to the
+   * PBX is often dead (registered=false) and JsSIP's own reconnect can take longer than the wait, so the call fell back to the "ring my
+   * phone first" bridge call (the user has to answer his cell before the customer is dialed). Here a missing phone is started, and a
+   * connection that does not come back is torn down and re-created once (never while a call is in progress).
+   */
+  async ensureRegistered(organization: string): Promise<boolean> {
+    if (this.isRegistered()) return true;
+    this.start(organization).catch(() => {});
+    if (await this.waitRegistered(4000)) return true;
+    if (useSipPhoneStore.getState().inCall || this.session) return false;
+    this.stop();
+    if (!(await this.start(organization))) return false;
+    return this.waitRegistered(6000);
+  }
+
   /** The next INVITE from the gateway is the bridge leg of the call we just asked for: answer it without ringing. */
   expectBridge() {
     this.bridgeUntil = Date.now() + BRIDGE_WINDOW_MS;

@@ -177,7 +177,7 @@ export async function tryInAppSipCall(opts: {
   const userId = user?.uID || user?.userId || '';
   const st = useSettingsStore.getState();
   if (!phoneNumber || !userId || !st.telephonySolutionAvailable || st.telephonyProvider !== 'sip' || !sipPhone.isSupported()) return false;
-  if (!(await sipPhone.waitRegistered(5000))) return false;
+  if (!(await sipPhone.ensureRegistered(organization))) return false;
 
   const fromNumber = st.defaultCallerId || st.usableCallerNumbers?.[0]?.number || '';
   sipPhone.expectBridge();

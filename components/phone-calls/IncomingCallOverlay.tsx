@@ -61,7 +61,14 @@ export default function IncomingCallOverlay() {
     const call = incoming;
     const ok = await sipPhone.answerIncoming();
     if (ok && call.callId && organization) {
-      useActiveCallStore.getState().start({ callId: call.callId, organization, phoneNumber: call.from, name: call.name, answered: true });
+      // Two Modals must never overlap: this ring screen is a Modal and so is the call page. Opening the call page while this one is
+      // still up and then dismissing this one (it hides when the call connects) takes the call page down with it on iOS (UIKit
+      // dismisses everything presented above a dismissed controller) - the user was left talking with no call screen at all
+      // (no speaker, no hang-up). So close the ring screen first and open the call page once it is gone.
+      useSipPhoneStore.getState().setIncoming(null);
+      setTimeout(() => {
+        useActiveCallStore.getState().start({ callId: call.callId, organization, phoneNumber: call.from, name: call.name, answered: true });
+      }, 500);
     }
   };
 
