@@ -44,6 +44,7 @@ import { useDebouncedValue } from '../../../../hooks/useWindowedList';
 import { useAuthStore } from '../../../../stores/authStore';
 import { getDataVisibility } from '../../../../constants/permissions';
 import type { MediaFolder, MediaFile } from '../../../../types';
+import { rtlRow } from '../../../../hooks/useRowDirection';
 
 const BRAND_COLOR = '#2e6155';
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -336,7 +337,7 @@ export default function MediaScreen() {
               onPress={() => copyTarget && doCopyLink(copyTarget, opt.hours)}
               style={({ pressed }) => [
                 styles.copySheetRow,
-                { flexDirection: isRTL ? 'row-reverse' : 'row', backgroundColor: pressed ? theme.colors.surfaceVariant : 'transparent' },
+                { flexDirection: rtlRow(isRTL), backgroundColor: pressed ? theme.colors.surfaceVariant : 'transparent' },
               ]}
             >
               <MaterialCommunityIcons name={opt.icon as any} size={20} color={opt.hours === 0 ? BRAND_COLOR : theme.colors.onSurfaceVariant} />

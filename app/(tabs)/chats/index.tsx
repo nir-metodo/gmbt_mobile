@@ -78,6 +78,7 @@ import { chatsApi } from '../../../services/api/chats';
 import { cleanPhoneNumber, DEFAULT_COUNTRY } from '../../../utils/phoneNumber';
 import { effectiveChatNumberIds } from '../../../utils/wabaNumbers';
 import type { Chat, WabaNumberInfo } from '../../../types';
+import { rtlRow } from '../../../hooks/useRowDirection';
 
 // A typed query is treated as a phone number (rather than a name search) when it
 // contains only digits and phone punctuation (spaces, dashes, parens, an optional
@@ -4569,7 +4570,7 @@ export default function ChatsListScreen() {
               ))
             )}
           </View>
-          <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 8 }}>
             <PaperInput
               mode="outlined"
               dense

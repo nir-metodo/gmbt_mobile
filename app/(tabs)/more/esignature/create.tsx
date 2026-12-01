@@ -32,6 +32,7 @@ import { sendDocAndAlert } from '../../../../utils/sendDocAlert';
 import { withSharer } from '../../../../utils/esignatureLink';
 import { useAppTheme } from '../../../../hooks/useAppTheme';
 import { useRTL } from '../../../../hooks/useRTL';
+import { rtlRow } from '../../../../hooks/useRowDirection';
 import { esignatureApi, DocumentTemplate } from '../../../../services/api/esignature';
 import { borderRadius } from '../../../../constants/theme';
 import { withAlpha } from '../../../../utils/formatters';
@@ -749,7 +750,7 @@ export default function CreateESignatureScreen() {
           { backgroundColor: theme.custom.headerBackground, paddingTop: insets.top + 4 },
         ]}
       >
-        <View style={[styles.headerRow, { flexDirection }]}>
+        <View style={[styles.headerRow, { flexDirection: rtlRow(isRTL) }]}>
           <IconButton
             icon={isRTL ? 'arrow-right' : 'arrow-left'}
             iconColor={theme.custom.headerText}
@@ -893,6 +894,8 @@ const styles = StyleSheet.create({
   },
   nextButtonContent: {
     paddingVertical: 6,
+    // Paper puts the icon first; keep the forward arrow AFTER the label in both languages.
+    flexDirection: 'row-reverse',
   },
   backButton: {
     borderRadius: borderRadius.md,

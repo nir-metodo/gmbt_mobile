@@ -92,6 +92,7 @@ interface AuthState {
   updateUser: (updates: Partial<User>) => Promise<void>;
   fetchOrgFeatureToggles: () => Promise<void>;
   checkAccountAccess: () => Promise<void>;
+  refreshUserAccess: () => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -120,6 +121,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           .catch(() => {});
         get().fetchOrgFeatureToggles().catch(() => {});
         get().checkAccountAccess().catch(() => {});
+        get().refreshUserAccess().catch(() => {});
       } else {
         set({ isInitialized: true });
       }
@@ -190,6 +192,31 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const updatedUser = { ...currentUser, ...updates };
     await appStorage.setUser(updatedUser);
     set({ user: updatedUser });
+  },
+
+  // The user is stored on the device at login and never re-read, so an admin changing the user's WhatsApp numbers /
+  // channels afterwards left the chat list filtered by the OLD numbers (new number's chats invisible until re-login).
+  // Same live refresh the web sidebar does. Only writes when something actually changed.
+  refreshUserAccess: async () => {
+    const user = get().user;
+    const uid = user?.uID || user?.userId;
+    if (!user?.organization || !uid) return;
+    try {
+      const res = await axiosInstance.post(ENDPOINTS.GET_USER_BY_ID, { organization: user.organization, userId: uid });
+      const server = res.data;
+      const updates: Partial<User> = {};
+      if (Array.isArray(server?.assignedWhatsAppNumbers)
+        && JSON.stringify(server.assignedWhatsAppNumbers) !== JSON.stringify(user.assignedWhatsAppNumbers || [])) {
+        updates.assignedWhatsAppNumbers = server.assignedWhatsAppNumbers;
+      }
+      if (Array.isArray(server?.allowedChannels)
+        && JSON.stringify(server.allowedChannels) !== JSON.stringify(user.allowedChannels || [])) {
+        updates.allowedChannels = server.allowedChannels;
+      }
+      if (Object.keys(updates).length > 0) await get().updateUser(updates);
+    } catch {
+      // Silently fail - the stored values keep applying
+    }
   },
 
   fetchOrgFeatureToggles: async () => {

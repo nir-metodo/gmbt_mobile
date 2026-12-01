@@ -18,6 +18,7 @@ import { formatDate, formatCurrency, withAlpha } from '../../../../utils/formatt
 import type { Quote } from '../../../../types';
 import { currencySymbol } from '../../../../utils/currency';
 import { getInvoiceParamsForStage } from '../../../../utils/quoteInvoiceStage';
+import { quoteMatchesQuery } from '../../../../utils/quoteSearch';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
 import { ListToolbar } from '../../../../components/ListToolbar';
 import { StatusFilterBar } from '../../../../components/StatusFilterBar';
@@ -105,30 +106,42 @@ export default function QuotesListScreen() {
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
   const [statusPickerQuote, setStatusPickerQuote] = useState<Quote | null>(null);
 
+  const debouncedSearch = useDebouncedValue(searchQuery, 300);
+  const searchTerm = debouncedSearch.trim();
+  // The term the loaded list was searched with on the server (the app only loads the newest 100 quotes, so a text search asks the server).
+  const [serverTerm, setServerTerm] = useState('');
+  const fetchSeq = useRef(0);
+
   const fetchQuotes = useCallback(async () => {
     if (!user?.organization) { setLoading(false); return; }
+    const seq = ++fetchSeq.current;
     try {
       setError(null);
-      const result = await quotesApi.getAll(user.organization);
+      const result = await quotesApi.getAll(user.organization, undefined, undefined, 1, searchTerm ? 300 : undefined, searchTerm || undefined);
+      if (seq !== fetchSeq.current) return; // a newer search is already running
       const list = Array.isArray(result.data) ? result.data : [];
       setQuotes(list);
+      setServerTerm(searchTerm);
       // Warm the detail-screen cache so tapping a quote opens instantly.
-      cacheEntities('quotes', list);
+      if (!searchTerm) cacheEntities('quotes', list);
     } catch (err: any) {
-      setError(err.message || t('errors.generic'));
+      if (seq === fetchSeq.current) setError(err.message || t('errors.generic'));
     } finally {
-      setLoading(false);
+      if (seq === fetchSeq.current) setLoading(false);
     }
-  }, [user?.organization, t]);
+  }, [user?.organization, t, searchTerm]);
 
   useEffect(() => { fetchQuotes(); }, [fetchQuotes]);
 
+  // Refresh on returning to the screen - through a ref so a new search term (new fetchQuotes) doesn't re-run the focus effect and double-fetch.
+  const fetchQuotesRef = useRef(fetchQuotes);
+  fetchQuotesRef.current = fetchQuotes;
   const didMountRef = useRef(false);
   useFocusEffect(
     useCallback(() => {
       if (!didMountRef.current) { didMountRef.current = true; return; }
-      fetchQuotes();
-    }, [fetchQuotes]),
+      fetchQuotesRef.current();
+    }, []),
   );
 
   const onRefresh = useCallback(async () => {
@@ -136,8 +149,6 @@ export default function QuotesListScreen() {
     await fetchQuotes();
     setRefreshing(false);
   }, [fetchQuotes]);
-
-  const debouncedSearch = useDebouncedValue(searchQuery, 300);
 
   // Search + date range apply to everything (counts, totals, list); the status chip only narrows the list.
   const baseList = useMemo(() => {
@@ -165,17 +176,12 @@ export default function QuotesListScreen() {
         });
       }
     }
-    const query = debouncedSearch.trim().toLowerCase();
-    if (query) {
-      result = result.filter(
-        (q) =>
-          q.title?.toLowerCase().includes(query) ||
-          q.quoteNumber?.toLowerCase().includes(query) ||
-          q.contactName?.toLowerCase().includes(query),
-      );
+    // Once the server answered for this term the list is already the match; until then filter what is loaded (instant feedback).
+    if (searchTerm && serverTerm !== searchTerm) {
+      result = result.filter((q) => quoteMatchesQuery(q, searchTerm));
     }
     return result;
-  }, [quotes, dateRangeFilter, debouncedSearch]);
+  }, [quotes, dateRangeFilter, searchTerm, serverTerm]);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = {};

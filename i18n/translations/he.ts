@@ -458,7 +458,7 @@ export default {
   },
   quotes: {
     title: 'הצעות מחיר',
-    searchPlaceholder: 'חפש הצעות מחיר...',
+    searchPlaceholder: 'חפש: לקוח, טלפון, מספר, תיאור, סכום...',
     addQuote: 'הוסף הצעת מחיר',
     quoteShort: 'הצעה',
     editQuote: 'ערוך הצעת מחיר',

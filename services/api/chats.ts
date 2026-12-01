@@ -90,9 +90,12 @@ export const chatsApi = {
     caption?: string,
     userId?: string,
     fromNumberId?: string,
+    contextMessageId?: string,
   ): Promise<any> {
     const formData = new FormData();
     formData.append('phoneNumber', to);
+    // WhatsApp reply: the backend sends the media as a reply to this message and stores the quote (same field the web uses)
+    if (contextMessageId) formData.append('ContextMessageId', contextMessageId);
     formData.append('Org', organization);
     formData.append('userId', userId || '');
     formData.append('source', 'chat');

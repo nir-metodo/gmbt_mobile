@@ -95,6 +95,7 @@ export default function RootLayout() {
 
         // Sign the user out if their org was cancelled / suspended / trial-expired while backgrounded.
         useAuthStore.getState().checkAccountAccess().catch(() => {});
+        useAuthStore.getState().refreshUserAccess().catch(() => {});
 
         // Keep the Android call-event receiver's stored token/config fresh, and flush any
         // events it queued while the app was backgrounded/killed. No-op on iOS / pre-rebuild.

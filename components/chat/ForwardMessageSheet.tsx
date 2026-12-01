@@ -20,6 +20,7 @@ import { contactsApi, chatsApi, usersApi } from '../../services/api';
 import { ENDPOINTS } from '../../constants/api';
 import axiosInstance from '../../services/api/axiosInstance';
 import type { Message, Template } from '../../types';
+import { rtlRow } from '../../hooks/useRowDirection';
 
 type Recipient = {
   phoneNumber: string;
@@ -501,7 +502,7 @@ export default function ForwardMessageSheet({ visible, sourceMessage, onClose }:
           <View style={styles.handle} />
 
           {/* Header */}
-          <View style={[styles.header, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          <View style={[styles.header, { flexDirection: rtlRow(isRTL) }]}>
             <Text style={[styles.title, { color: theme.colors.onSurface }]}>{isRTL ? 'העברת הודעה' : 'Forward message'}</Text>
             <Pressable onPress={() => !sending && onClose()} hitSlop={10}>
               <MaterialCommunityIcons name="close" size={22} color={theme.colors.onSurfaceVariant} />
@@ -509,7 +510,7 @@ export default function ForwardMessageSheet({ visible, sourceMessage, onClose }:
           </View>
 
           {/* Preview */}
-          <View style={[styles.preview, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          <View style={[styles.preview, { flexDirection: rtlRow(isRTL) }]}>
             <View style={styles.previewKind}>
               <Text style={styles.previewKindText}>{kindLabel}</Text>
             </View>
@@ -572,7 +573,7 @@ export default function ForwardMessageSheet({ visible, sourceMessage, onClose }:
               </ScrollView>
 
               {/* Select actions */}
-              <View style={[styles.pickerActions, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+              <View style={[styles.pickerActions, { flexDirection: rtlRow(isRTL) }]}>
                 <Pressable onPress={selectAllShown}>
                   <Text style={styles.link}>{isRTL ? 'בחר הכל' : 'Select all'}</Text>
                 </Pressable>
@@ -600,7 +601,7 @@ export default function ForwardMessageSheet({ visible, sourceMessage, onClose }:
                       <Pressable
                         key={phone || i}
                         onPress={() => toggleContact(c)}
-                        style={[styles.contactRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}
+                        style={[styles.contactRow, { flexDirection: rtlRow(isRTL) }]}
                       >
                         <MaterialCommunityIcons
                           name={selected ? 'checkbox-marked' : 'checkbox-blank-outline'}
@@ -622,7 +623,7 @@ export default function ForwardMessageSheet({ visible, sourceMessage, onClose }:
               </ScrollView>
 
               {/* Mode tabs */}
-              <View style={[styles.modeTabs, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+              <View style={[styles.modeTabs, { flexDirection: rtlRow(isRTL) }]}>
                 <Pressable
                   onPress={() => setMode('regular')}
                   style={[styles.modeTab, mode === 'regular' && styles.modeTabActive]}
@@ -672,7 +673,7 @@ export default function ForwardMessageSheet({ visible, sourceMessage, onClose }:
                     ) : (
                       <Pressable
                         onPress={() => setShowTemplatePicker((v) => !v)}
-                        style={[styles.templateSelect, { borderColor: theme.colors.outlineVariant, flexDirection: isRTL ? 'row-reverse' : 'row' }]}
+                        style={[styles.templateSelect, { borderColor: theme.colors.outlineVariant, flexDirection: rtlRow(isRTL) }]}
                       >
                         <Text style={{ color: selectedTemplate ? theme.colors.onSurface : theme.colors.onSurfaceVariant, flex: 1, textAlign: isRTL ? 'right' : 'left' }} numberOfLines={1}>
                           {selectedTemplate ? templateName(selectedTemplate) : isRTL ? 'בחר תבנית…' : 'Choose a template…'}
@@ -706,7 +707,7 @@ export default function ForwardMessageSheet({ visible, sourceMessage, onClose }:
               </View>
 
               {/* Footer */}
-              <View style={[styles.footer, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+              <View style={[styles.footer, { flexDirection: rtlRow(isRTL) }]}>
                 <Pressable onPress={() => !sending && onClose()} style={styles.cancelBtn}>
                   <Text style={{ color: theme.colors.onSurfaceVariant, fontWeight: '600' }}>{isRTL ? 'ביטול' : 'Cancel'}</Text>
                 </Pressable>

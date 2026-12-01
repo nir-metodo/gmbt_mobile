@@ -13,6 +13,7 @@ import { EmptyState } from '../../../../components/EmptyState';
 import FormsLinksTab from '../../../../components/submissions/FormsLinksTab';
 import DocTemplatesTab from '../../../../components/submissions/DocTemplatesTab';
 import ResponsesView, { type ResponsesInitialFilter } from '../../../../components/submissions/ResponsesView';
+import { rtlRow } from '../../../../hooks/useRowDirection';
 
 type Tab = 'forms' | 'docs' | 'responses';
 
@@ -57,7 +58,7 @@ export default function FormsAndDocumentsScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
       <ScreenHeader title={t('more.submissions')} onBack={() => router.back()} />
-      <View style={[styles.tabs, { flexDirection: isRTL ? 'row-reverse' : 'row', backgroundColor: theme.colors.surface, borderBottomColor: theme.colors.outlineVariant }]}>
+      <View style={[styles.tabs, { flexDirection: rtlRow(isRTL), backgroundColor: theme.colors.surface, borderBottomColor: theme.colors.outlineVariant }]}>
         {tabs.map((x) => {
           const active = tab === x.key;
           return (

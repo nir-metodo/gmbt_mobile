@@ -26,6 +26,7 @@ import { useAppTheme } from '../../hooks/useAppTheme';
 import { useRTL } from '../../hooks/useRTL';
 import { keepKeyboardOnTouch } from '../../utils/keyboardDismiss';
 import type { WabaNumberInfo } from '../../types';
+import { rtlRow } from '../../hooks/useRowDirection';
 
 // A "/" quick-message trigger is a '/' at the start of the text or right after whitespace, located BEFORE
 // the caret, with no newline between it and the caret. Anything typed after it (up to the caret) is the
@@ -489,14 +490,14 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({
         </View>
       )}
 
-      <View style={[styles.row, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+      <View style={[styles.row, { flexDirection: rtlRow(isRTL) }]}>
         {/* Note toggle removed — timeline note accessible from header */}
 
         {/* Input container — WhatsApp style rounded */}
         {isRecording ? (
           <View style={{ flex: 1 }} />
         ) : hasRecorded ? (
-          <View style={[styles.previewBar, { backgroundColor: theme.dark ? '#0f2a22' : '#eafaf1', flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          <View style={[styles.previewBar, { backgroundColor: theme.dark ? '#0f2a22' : '#eafaf1', flexDirection: rtlRow(isRTL) }]}>
             <Pressable
               onPress={discardRecorded}
               hitSlop={8}
@@ -519,7 +520,7 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({
             style={[
               styles.inputContainer,
               {
-                flexDirection: isRTL ? 'row-reverse' : 'row',
+                flexDirection: rtlRow(isRTL),
                 backgroundColor: (isInternalNote || noteMode)
                   ? (theme.dark ? '#3E3500' : '#FFF9C4')
                   : (theme.dark ? '#2a3942' : '#FFFFFF'),

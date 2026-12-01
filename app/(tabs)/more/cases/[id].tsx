@@ -30,6 +30,7 @@ import { useAuthStore } from '../../../../stores/authStore';
 import { placeSmartCall } from '../../../../utils/phoneCall';
 import { useAppTheme } from '../../../../hooks/useAppTheme';
 import { useRTL } from '../../../../hooks/useRTL';
+import { rtlRow } from '../../../../hooks/useRowDirection';
 import { casesApi } from '../../../../services/api/cases';
 import { chatsApi } from '../../../../services/api/chats';
 import { cacheEntity, getCachedEntity } from '../../../../services/entityCache';
@@ -867,7 +868,7 @@ export default function CaseDetailScreen() {
     return (
       <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
         <View style={[styles.header, { backgroundColor: theme.custom.headerBackground, paddingTop: insets.top + 4 }]}>
-          <View style={[styles.headerRow, { flexDirection }]}>
+          <View style={[styles.headerRow, { flexDirection: rtlRow(isRTL) }]}>
             <IconButton icon={isRTL ? 'arrow-right' : 'arrow-left'} iconColor={theme.custom.headerText} size={24} onPress={() => { if (router.canGoBack()) router.back(); else router.replace('/(tabs)/more/cases'); }} />
             <Text variant="titleMedium" style={[styles.headerTitleText, { flex: 1, textAlign, color: theme.custom.headerText }]}>
               {t('cases.createCase', 'פנייה חדשה')}
@@ -1059,7 +1060,7 @@ export default function CaseDetailScreen() {
           { backgroundColor: theme.custom.headerBackground, paddingTop: insets.top + 4 },
         ]}
       >
-        <View style={[styles.headerRow, { flexDirection }]}>
+        <View style={[styles.headerRow, { flexDirection: rtlRow(isRTL) }]}>
           <IconButton
             icon={isRTL ? 'arrow-right' : 'arrow-left'}
             iconColor={theme.custom.headerText}
@@ -1675,7 +1676,7 @@ export default function CaseDetailScreen() {
                   <Text variant="bodySmall" style={{ color: theme.colors.onSurface, lineHeight: 20, textAlign: isRTL ? 'right' : 'left', writingDirection: isRTL ? 'rtl' : 'ltr' }}>
                     {ev.notes || ev.description || ev.text || ev.note || ''}
                   </Text>
-                  <View style={[{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 8, marginTop: 4 }]}>
+                  <View style={[{ flexDirection: rtlRow(isRTL), gap: 8, marginTop: 4 }]}>
                     {ev.createdByName || ev.userName ? (
                       <Text variant="labelSmall" style={{ color: '#2e6155', fontWeight: '600' }}>
                         {ev.createdByName || ev.userName}
@@ -1693,7 +1694,7 @@ export default function CaseDetailScreen() {
                     if (!evType.startsWith('task') || !taskId) return null;
                     const taskDone = evType === 'task_completed' || (ev.taskStatus || ev.TaskStatus || '').toLowerCase() === 'completed';
                     return (
-                      <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                      <View style={{ flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 8, marginTop: 8 }}>
                         <Pressable
                           onPress={() => openTaskFromTimeline(String(taskId))}
                           style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: theme.colors.primary, paddingVertical: 5, paddingHorizontal: 12, borderRadius: 14 }}

@@ -16,6 +16,7 @@ import axiosInstance from '../../services/api/axiosInstance';
 import { ENDPOINTS } from '../../constants/api';
 import { askWonDeal, isWonStage, type WonDeal } from '../../utils/wonDeal';
 import ContactInternalMessages from '../ContactInternalMessages';
+import { rtlRow } from '../../hooks/useRowDirection';
 
 interface Props {
   visible: boolean;
@@ -56,7 +57,7 @@ export function ContactInfoSheet({ visible, onDismiss, organization, phoneNumber
   const [showAddCategory, setShowAddCategory] = useState(false);
   const [infoTab, setInfoTab] = useState<'details' | 'internal'>('details');
 
-  const flexDirection = isRTL ? 'row-reverse' as const : 'row' as const;
+  const flexDirection = rtlRow(isRTL);
   const textAlign = isRTL ? 'right' as const : 'left' as const;
 
   const loadData = useCallback(async () => {

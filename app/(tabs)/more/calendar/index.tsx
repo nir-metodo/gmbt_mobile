@@ -14,6 +14,7 @@ import { tasksApi } from '../../../../services/api/tasks';
 import AddTaskSheet from '../../../../components/AddTaskSheet';
 import type { OrgUser } from '../../../../types';
 import { useAppTheme } from '../../../../hooks/useAppTheme';
+import { rtlRow } from '../../../../hooks/useRowDirection';
 
 const BRAND_COLOR = '#2e6155';
 
@@ -885,7 +886,7 @@ export default function CalendarScreen() {
             <Text style={{ fontWeight: '700', color: '#92400e', textAlign: isRTL ? 'right' : 'left' }}>
               ❔ {isRTL ? 'האם הפגישה התקיימה?' : 'Did it happen?'}
             </Text>
-            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+            <View style={{ flexDirection: rtlRow(isRTL), gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
               {(['held', 'no_show', 'postponed'] as const).map(k => (
                 <Pressable
                   key={k}
@@ -981,7 +982,7 @@ export default function CalendarScreen() {
       </View>
 
       {/* View switcher: month / week / agenda list */}
-      <View style={[styles.viewSwitchRow, { backgroundColor: theme.colors.surface, borderBottomColor: theme.colors.outlineVariant, flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+      <View style={[styles.viewSwitchRow, { backgroundColor: theme.colors.surface, borderBottomColor: theme.colors.outlineVariant, flexDirection: rtlRow(isRTL) }]}>
         {([
           { key: 'month', label: t('more.calViewMonth'), icon: 'calendar-month-outline' },
           { key: 'week', label: t('more.calViewWeek'), icon: 'calendar-week' },
@@ -1072,7 +1073,7 @@ export default function CalendarScreen() {
                 <IconButton icon={isRTL ? 'chevron-left' : 'chevron-right'} onPress={() => shiftWeek(1)} iconColor={theme.colors.onSurface} size={26} />
               </View>
               {/* Week strip: tap a day to see it, long-press to add an event on it */}
-              <View style={[styles.weekStrip, { flexDirection: isRTL ? 'row-reverse' : 'row', backgroundColor: theme.colors.surface }]}>
+              <View style={[styles.weekStrip, { flexDirection: rtlRow(isRTL), backgroundColor: theme.colors.surface }]}>
                 {weekDays.map((wd, i) => {
                   const dayEvents = eventsByDate[wd.dateStr] || [];
                   const isToday = wd.dateStr === todayStr;
@@ -1116,7 +1117,7 @@ export default function CalendarScreen() {
           </View>
 
           {/* Weekday headers */}
-          <View style={[styles.weekRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          <View style={[styles.weekRow, { flexDirection: rtlRow(isRTL) }]}>
             {weekdayLabels.map((w, i) => (
               <View key={i} style={[styles.weekdayCell, dayCellWidth ? { flex: 0, width: dayCellWidth } : null]}>
                 <Text style={[styles.weekdayText, { color: theme.colors.onSurfaceVariant }]}>{w}</Text>
@@ -1126,7 +1127,7 @@ export default function CalendarScreen() {
 
           {/* Day grid */}
           <View
-            style={[styles.grid, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}
+            style={[styles.grid, { flexDirection: rtlRow(isRTL) }]}
             onLayout={(e) => {
               const w = Math.floor(e.nativeEvent.layout.width);
               if (w !== gridWidth) setGridWidth(w);
@@ -1311,13 +1312,13 @@ export default function CalendarScreen() {
                 <Text style={[styles.externalSourceLabel, { color: theme.colors.onSurfaceVariant, textAlign }]}>
                   {isRTL ? 'מקור חיצוני' : 'External source'}
                 </Text>
-                <View style={[styles.externalSourceRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                <View style={[styles.externalSourceRow, { flexDirection: rtlRow(isRTL) }]}>
                   <MaterialCommunityIcons name="link-variant" size={16} color={theme.colors.onSurfaceVariant} />
                   <Text style={[styles.externalSourceText, { color: theme.colors.onSurface }]}>
                     {isRTL ? 'חיבור: ' : 'Connection: '}{getEventExternalConnLabel(editingEvent!) || '—'}
                   </Text>
                 </View>
-                <View style={[styles.externalSourceRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                <View style={[styles.externalSourceRow, { flexDirection: rtlRow(isRTL) }]}>
                   <MaterialCommunityIcons name="calendar-outline" size={16} color={theme.colors.onSurfaceVariant} />
                   <Text style={[styles.externalSourceText, { color: theme.colors.onSurface }]}>
                     {isRTL ? 'יומן חיצוני: ' : 'External calendar: '}{editingEvent?.sourceCalendarName || '—'}

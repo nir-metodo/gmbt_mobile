@@ -22,6 +22,7 @@ import {
   FormSectionLabel,
   ChoiceChips,
 } from './tasks/TaskFormParts';
+import { rtlRow } from '../hooks/useRowDirection';
 
 const BRAND = '#2e6155';
 const VAT_RATE = 18;
@@ -357,7 +358,7 @@ export default function PaymentFormSheet({
   const sub = theme.colors.onSurfaceVariant;
   const hairline = withAlpha(ink, 0.12);
   const cardBg = withAlpha(ink, 0.035);
-  const rowDir = isRTL ? 'row-reverse' : 'row';
+  const rowDir = rtlRow(isRTL);
   const align = isRTL ? 'right' : 'left';
   const [copied, setCopied] = useState(false);
   const [amountFocused, setAmountFocused] = useState(false);

@@ -23,6 +23,7 @@ import {
   type PushNotificationSettings,
   type PushPermissionState,
 } from '../../../../services/pushNotifications';
+import { rtlRow } from '../../../../hooks/useRowDirection';
 
 const BRAND_COLOR = '#2e6155';
 
@@ -50,7 +51,7 @@ function SettingRow({
   disabled,
 }: SettingRowProps) {
   return (
-    <View style={[styles.row, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+    <View style={[styles.row, { flexDirection: rtlRow(isRTL) }]}>
       <View style={[styles.iconWrap, { backgroundColor: iconColor + '15' }]}>
         <MaterialCommunityIcons name={icon as any} size={20} color={iconColor} />
       </View>
@@ -223,7 +224,7 @@ export default function NotificationsSettingsScreen() {
             : (isRTL ? 'פתח הגדרות' : 'Open settings');
           return (
             <Surface style={[styles.section, styles.permCard, { backgroundColor: theme.colors.surface, borderColor: accent + '33' }]} elevation={1}>
-              <View style={[styles.permRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+              <View style={[styles.permRow, { flexDirection: rtlRow(isRTL) }]}>
                 <View style={[styles.iconWrap, { backgroundColor: accent + '15' }]}>
                   <MaterialCommunityIcons name={granted ? 'bell-check-outline' : 'bell-off-outline'} size={22} color={accent} />
                 </View>

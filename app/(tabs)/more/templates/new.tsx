@@ -12,6 +12,7 @@ import { useRTL } from '../../../../hooks/useRTL';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
 import { campaignsApi, type WaTemplate } from '../../../../services/api/campaigns';
 import axiosInstance from '../../../../services/api/axiosInstance';
+import { isValidWebUrl, normalizeWebUrl } from '../../../../utils/urlValidation';
 
 // Meta limits (same numbers the web editor enforces).
 const MAX_BODY = 1024;
@@ -228,6 +229,10 @@ export default function NewTemplateScreen() {
       setError(b.type === 'URL' ? L('הוסף כתובת לכפתור הקישור', 'Add an address to the link button') : L('הוסף מספר טלפון לכפתור', 'Add a phone number to the button'));
       return;
     }
+    if (b.type === 'URL' && !isValidWebUrl(b.value)) {
+      setError(L('הקישור אינו תקין (למשל https://example.co.il)', 'Invalid link (e.g. https://example.co.il)'));
+      return;
+    }
     setError('');
     patchButton(b.id, { editing: false });
   };
@@ -287,7 +292,7 @@ export default function NewTemplateScreen() {
         buttons: ordered.map((x) => {
           if (x.type === 'QUICK_REPLY') return { type: 'QUICK_REPLY', text: x.label.trim() };
           if (x.type === 'PHONE_NUMBER') return { type: 'PHONE_NUMBER', text: x.label.trim(), phone_number: normalizePhone(x.value) };
-          const u = x.value.trim();
+          const u = normalizeWebUrl(x.value);
           return { type: 'URL', text: x.label.trim(), url: u, originalUrl: u, label: x.label.trim() };
         }),
       });
@@ -326,7 +331,7 @@ export default function NewTemplateScreen() {
     for (const x of buttons) {
       if (!x.label.trim()) return L('לכל כפתור צריך טקסט', 'Every button needs a label');
       if (x.label.trim().length > MAX_BTN_LABEL) return L(`טקסט כפתור ארוך מדי (עד ${MAX_BTN_LABEL})`, `Button label too long (max ${MAX_BTN_LABEL})`);
-      if (x.type === 'URL' && !/^https?:\/\/\S+\.\S+/i.test(x.value.trim())) return L('כפתור קישור צריך כתובת שמתחילה ב-https://', 'A link button needs an address starting with https://');
+      if (x.type === 'URL' && !isValidWebUrl(x.value)) return L('הקישור בכפתור אינו תקין (למשל https://example.co.il)', 'The button link is invalid (e.g. https://example.co.il)');
       if (x.type === 'URL' && x.value.includes('{{')) return L('בגרסת הנייד קישור לא יכול לכלול משתנה', 'A link cannot contain a variable here');
       if (x.type === 'PHONE_NUMBER' && normalizePhone(x.value).replace('+', '').length < 8) return L('מספר טלפון לא תקין בכפתור', 'Invalid phone number on a button');
     }
@@ -428,6 +433,14 @@ export default function NewTemplateScreen() {
   const sub = theme.dark ? 'rgba(233,237,239,0.6)' : 'rgba(0,0,0,0.5)';
   const dashed = theme.dark ? 'rgba(233,237,239,0.35)' : 'rgba(0,0,0,0.3)';
   const bubbleInput = { color: ink, textAlign, writingDirection: isRTL ? ('rtl' as const) : ('ltr' as const), padding: 0 };
+  // The footer is part of the message, so it follows the language of its OWN text (Hebrew → right-to-left, English → left-to-right),
+  // not the app UI language. An empty footer follows the template language chosen in step 1.
+  const footerText = footer || '';
+  const footerRtl = /[\u0590-\u05FF]/.test(footerText) ? true : /[A-Za-z]/.test(footerText) ? false : lang === 'he';
+  const footerDir = {
+    textAlign: footerRtl ? ('right' as const) : ('left' as const),
+    writingDirection: footerRtl ? ('rtl' as const) : ('ltr' as const),
+  };
 
   /** A dashed "+ add" pill used inside the bubble. */
   const addPill = (text: string, onPress: () => void) => (
@@ -565,7 +578,7 @@ export default function NewTemplateScreen() {
             {errorBox}
           </ScrollView>
           <View style={[styles.bar, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.outlineVariant, paddingBottom: insets.bottom + 10 }]}>
-            <Button mode="contained" style={{ flex: 1 }} contentStyle={{ paddingVertical: 6 }} icon={isRTL ? 'arrow-left' : 'arrow-right'} onPress={goNext}>
+            <Button mode="contained" style={{ flex: 1 }} contentStyle={{ paddingVertical: 6, flexDirection: 'row-reverse' }} icon={isRTL ? 'arrow-left' : 'arrow-right'} onPress={goNext}>
               {L('המשך לעיצוב ההודעה', 'Continue')}
             </Button>
           </View>
@@ -581,11 +594,19 @@ export default function NewTemplateScreen() {
       <ScreenHeader title={friendlyName.trim() || L('עיצוב ההודעה', 'Design the message')} onBack={goBack} />
       {stepper}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView style={{ backgroundColor: chatBg }} contentContainerStyle={{ padding: 14, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
-          <Text style={{ textAlign: 'center', color: sub, fontSize: 12, marginBottom: 10 }}>
+        <ScrollView style={{ backgroundColor: theme.colors.background }} contentContainerStyle={{ padding: 14, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+          <Text style={{ textAlign: 'center', color: theme.colors.onSurfaceVariant, fontSize: 12, marginBottom: 10 }}>
             {L('לחץ על כל חלק בהודעה כדי לערוך אותו', 'Tap any part of the message to edit it')}
           </Text>
 
+          {/* The editor IS a WhatsApp chat inside a phone */}
+          <View style={styles.phone}>
+            <View style={styles.phoneNotchRow}><View style={styles.phoneNotch} /></View>
+            <View style={[styles.phoneBar, { flexDirection }]}>
+              <MaterialCommunityIcons name="whatsapp" size={20} color="#fff" />
+              <Text style={styles.phoneBarTitle} numberOfLines={1}>{friendlyName.trim() || 'WhatsApp'}</Text>
+            </View>
+            <View style={[styles.phoneChat, { backgroundColor: chatBg }]}>
           <View style={[styles.bubble, { backgroundColor: bubbleBg }]}>
             {/* Header: text / image / video / PDF */}
             {header.mode === 'none' ? (
@@ -645,30 +666,6 @@ export default function NewTemplateScreen() {
               style={[styles.bodyInput, bubbleInput]}
             />
 
-            {/* Variable: type a name + "+" (or "+" alone for suggestions). Right under the body, above the footer. */}
-            <View style={[styles.varBar, { borderColor: dashed, flexDirection }]}>
-              <MaterialCommunityIcons name="code-braces" size={16} color={sub} />
-              <RNTextInput
-                value={newVar}
-                onChangeText={setNewVar}
-                onSubmitEditing={onPlusVar}
-                returnKeyType="done"
-                placeholder={L('משתנה: הקלד שם ולחץ +', 'Variable: type a name, tap +')}
-                placeholderTextColor={sub}
-                style={[styles.varInput, { color: ink, textAlign, writingDirection: isRTL ? 'rtl' : 'ltr' }]}
-              />
-              <Pressable onPress={onPlusVar} hitSlop={8} style={[styles.varPlus, { backgroundColor: theme.colors.primary }]}>
-                <MaterialCommunityIcons name="plus" size={18} color="#fff" />
-              </Pressable>
-            </View>
-            {varPicker ? (
-              <View style={[styles.chips, { flexDirection }]}>
-                {VAR_SUGGESTIONS.map((s) => (
-                  <Chip key={s.he} compact icon="plus" onPress={() => { addVar(isRTL ? s.he : s.en); }} textStyle={{ fontSize: 12 }}>{isRTL ? s.he : s.en}</Chip>
-                ))}
-              </View>
-            ) : null}
-
             {/* Footer */}
             {footer === null ? (
               addPill(L('כותרת תחתונה', 'Footer'), () => {
@@ -684,14 +681,14 @@ export default function NewTemplateScreen() {
                   autoFocus
                   placeholder={L('שורה קטנה בתחתית…', 'A small line at the bottom…')}
                   placeholderTextColor={sub}
-                  style={[styles.footerInput, bubbleInput, { color: sub, flex: 1 }]}
+                  style={[styles.footerInput, bubbleInput, footerDir, { color: sub, flex: 1 }]}
                 />
                 {confirmV(confirmFooter)}
                 {removeX(() => { setFooter(null); setFooterEditing(false); })}
               </View>
             ) : (
               <Pressable onPress={() => setFooterEditing(true)}>
-                <Text style={{ color: sub, fontSize: 12, textAlign, writingDirection: isRTL ? 'rtl' : 'ltr' }}>{footer}</Text>
+                <Text style={[{ color: sub, fontSize: 12 }, footerDir]}>{footer}</Text>
               </Pressable>
             )}
 
@@ -743,27 +740,35 @@ export default function NewTemplateScreen() {
               </View>
             ) : null}
           </View>
-
-          {/* Sample for each variable (helps Meta approve) - below the whole preview */}
-          {vars.length > 0 ? (
-            <View style={[styles.tool, { backgroundColor: theme.colors.surface }]}>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.colors.onSurface, textAlign, marginBottom: 6 }}>{L('דוגמה לכל משתנה (עוזר לאישור)', 'Sample for each variable (helps approval)')}</Text>
-              {vars.map((v) => (
-                <View key={v} style={[styles.exRow, { flexDirection }]}>
-                  <Text style={{ width: 90, color: theme.colors.onSurfaceVariant, textAlign }} numberOfLines={1}>{`{{${v}}}`}</Text>
-                  <TextInput
-                    {...input}
-                    dense
-                    style={[input.style, { flex: 1 }]}
-                    value={examples[v] || ''}
-                    onChangeText={(t) => setExamples((e) => ({ ...e, [v]: t }))}
-                    placeholder={L('למשל: דנה', 'e.g. Dana')}
-                  />
-                </View>
-              ))}
+          <View style={[styles.varCard, { backgroundColor: theme.colors.surface }]}>
+            {/* Variable: type a name + "+" (or "+" alone for suggestions). Under the message bubble (not inside it), so the message itself stays clean. */}
+            <View style={[styles.varBar, { borderColor: dashed, flexDirection }]}>
+              <MaterialCommunityIcons name="code-braces" size={16} color={sub} />
+              <RNTextInput
+                value={newVar}
+                onChangeText={setNewVar}
+                onSubmitEditing={onPlusVar}
+                returnKeyType="done"
+                placeholder={L('משתנה: הקלד שם ולחץ +', 'Variable: type a name, tap +')}
+                placeholderTextColor={sub}
+                style={[styles.varInput, { color: ink, textAlign, writingDirection: isRTL ? 'rtl' : 'ltr' }]}
+              />
+              <Pressable onPress={onPlusVar} hitSlop={8} style={[styles.varPlus, { backgroundColor: theme.colors.primary }]}>
+                <MaterialCommunityIcons name="plus" size={18} color="#fff" />
+              </Pressable>
             </View>
-          ) : null}
+            {varPicker ? (
+              <View style={[styles.chips, { flexDirection }]}>
+                {VAR_SUGGESTIONS.map((s) => (
+                  <Chip key={s.he} compact icon="plus" onPress={() => { addVar(isRTL ? s.he : s.en); }} textStyle={{ fontSize: 12 }}>{isRTL ? s.he : s.en}</Chip>
+                ))}
+              </View>
+            ) : null}
+          </View>
+            </View>
+          </View>
 
+          {/* No per-variable sample here: an empty sample falls back to the variable name (numberVars), same as the web editor. */}
           {errorBox}
         </ScrollView>
         <View style={[styles.bar, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.outlineVariant, paddingBottom: insets.bottom + 10, flexDirection }]}>
@@ -792,6 +797,13 @@ const styles = StyleSheet.create({
   moreRow: { alignItems: 'center', gap: 4, marginTop: 18 },
   bar: { flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
   bubble: { borderRadius: 12, padding: 10, gap: 8 },
+  phone: { backgroundColor: '#1f2937', borderRadius: 34, padding: 8, overflow: 'hidden' },
+  phoneNotchRow: { alignItems: 'center', paddingVertical: 4 },
+  phoneNotch: { width: 84, height: 6, borderRadius: 3, backgroundColor: '#4b5563' },
+  phoneBar: { alignItems: 'center', gap: 8, backgroundColor: '#075e54', paddingHorizontal: 14, paddingVertical: 10, borderTopStartRadius: 18, borderTopEndRadius: 18 },
+  phoneBarTitle: { color: '#fff', fontWeight: '700', fontSize: 15, flexShrink: 1 },
+  phoneChat: { padding: 12, minHeight: 320, borderBottomStartRadius: 22, borderBottomEndRadius: 22 },
+  varCard: { marginTop: 10, borderRadius: 14, padding: 8, gap: 8 },
   varBar: { alignItems: 'center', gap: 6, borderWidth: 1, borderStyle: 'dashed', borderRadius: 16, paddingStart: 10, paddingEnd: 4, paddingVertical: 3 },
   varInput: { flex: 1, fontSize: 13, padding: 0, minHeight: 26 },
   varPlus: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },

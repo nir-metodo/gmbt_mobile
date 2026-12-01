@@ -49,6 +49,7 @@ import { useContactStore } from '../../../stores/contactStore';
 import { useLeadStore } from '../../../stores/leadStore';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useRTL } from '../../../hooks/useRTL';
+import { rtlRow } from '../../../hooks/useRowDirection';
 import {
   formatMessageTime,
   formatMessageDateSeparator,
@@ -446,6 +447,13 @@ export default function ChatConversationScreen() {
   // ended up hidden BEHIND the keyboard. We track the keyboard height and add it to the pickers'
   // bottom offset so they always float directly above the input bar while the keyboard is open.
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  // Android 15+ (edge-to-edge, Expo SDK 54) no longer resizes the window for the keyboard, so the composer
+  // stayed hidden behind it. KeyboardAvoidingView "padding" fixes that, but on devices that DO still resize the
+  // window it must not add a second offset - we detect a real resize from the screen's measured height.
+  const [screenH, setScreenH] = useState(0);
+  const maxScreenH = useRef(0);
+  const androidWindowResized = Platform.OS === 'android' && keyboardHeight > 0 && maxScreenH.current - screenH > keyboardHeight * 0.5;
+  const pickerKeyboardOffset = keyboardHeight > 0 && !androidWindowResized ? keyboardHeight : 0;
   // @mentions for the timeline note composer (Add-Note modal + timeline sheet). When a note has
   // mentions we send it as an internal message (mirrors web) so the tagged users get notified.
   const [showNoteMentionPicker, setShowNoteMentionPicker] = useState(false);
@@ -494,6 +502,7 @@ export default function ChatConversationScreen() {
 
   // Timeline entries
   const [timelineEntries, setTimelineEntries] = useState<any[]>([]);
+  const [relatedQuoteEntries, setRelatedQuoteEntries] = useState<any[]>([]);
   // Optimistic, client-side timeline entries so status/category/lead-stage/note changes made from
   // the chat show in the conversation timeline INSTANTLY (before the server round-trip, and even for
   // events the backend doesn't log to the chat timeline, e.g. lead-stage moves).
@@ -1216,6 +1225,53 @@ export default function ChatConversationScreen() {
     return () => task.cancel();
   }, [user?.organization, phoneNumber]);
 
+  // Quotes of this contact on the timeline ("quote created" + open quote) — same source and same org setting
+  // ("Sync Notes Between Entities") as the web chat.
+  useEffect(() => {
+    if (!user?.organization || !phoneNumber) return;
+    let cancelled = false;
+    setRelatedQuoteEntries([]);
+    const task = InteractionManager.runAfterInteractions(async () => {
+      try {
+        const org = user.organization;
+        const s = await axiosInstance.post(ENDPOINTS.GET_CROSS_ENTITY_NOTES_SETTING, { organization: org });
+        const sd = s.data?.Data || s.data || {};
+        if (!sd.crossEntityNotesEnabled) return;
+        const includeHistory = (sd.crossEntityNotesMode || 'notes_only') === 'all';
+        const res = await axiosInstance.post('/api/Webhooks/GetContactRelatedActivity', {
+          organization: org, phones: [String(phoneNumber)], include: ['quotes'],
+        });
+        const raw = res.data || {};
+        const he = lang === 'he';
+        const quotes: any[] = Array.isArray(raw.quotes) ? raw.quotes : [];
+        const byId = new Map(quotes.map((q) => [q.id, q]));
+        const label = (q: any) => `${he ? 'הצעת מחיר' : 'Quote'} ${q.quoteNumber || ''}`.trim();
+        const textFor = (type: string, q: any, note?: string) => {
+          if (type === 'quote_created') return `🧾 ${label(q)} ${he ? 'נוצרה' : 'created'}${q.title ? `: ${q.title}` : ''}`;
+          if (type === 'quote_status_change') return `🧾 ${label(q)} — ${note || (he ? 'סטטוס שונה' : 'status changed')}`;
+          return `🧾 ${label(q)} — ${note || (he ? 'עודכנה' : 'updated')}`;
+        };
+        const out: any[] = [];
+        const withHistory = new Set<string>();
+        (includeHistory && Array.isArray(raw.quoteTimelines) ? raw.quoteTimelines : []).forEach((e: any) => {
+          const q = byId.get(e.quoteId);
+          if (!q) return;
+          withHistory.add(e.quoteId);
+          const type = String(e.TimelineType || 'quote_updated').toLowerCase();
+          out.push({ ...e, TimelineId: e.TimelineId || `rel_quote_${e.quoteId}_${e.id}`, timelineType: type,
+            note: textFor(type, q, type === 'quote_created' ? '' : e.note), relatedQuoteId: e.quoteId });
+        });
+        quotes.forEach((q) => {
+          if (withHistory.has(q.id)) return;
+          out.push({ TimelineId: `rel_quote_${q.id}`, timelineType: 'quote_created', createdOn: q.createdOn || q.date,
+            note: textFor('quote_created', q), createdByName: q.createdByName || '', relatedQuoteId: q.id });
+        });
+        if (!cancelled) setRelatedQuoteEntries(out);
+      } catch { /* optional enrichment */ }
+    });
+    return () => { cancelled = true; task.cancel(); };
+  }, [user?.organization, phoneNumber, lang]);
+
   // Save note to timeline
   const handleSaveNote = useCallback(async () => {
     if (!noteText.trim() || !user?.organization || !phoneNumber) return;
@@ -1900,7 +1956,8 @@ export default function ChatConversationScreen() {
   // carries an equivalent one (same kind within a 2-minute window; notes/tags also match on text) so
   // a change made from the chat shows instantly and doesn't duplicate after the server refresh.
   const mergedTimeline = useMemo(() => {
-    if (localTimeline.length === 0) return timelineEntries;
+    const serverEntries = relatedQuoteEntries.length ? [...timelineEntries, ...relatedQuoteEntries] : timelineEntries;
+    if (localTimeline.length === 0) return serverEntries;
     const ts = (e: any) => parseTimestamp(e?.createdOn || e?.timestamp || e?.CreatedOn);
     const serverKind = (e: any) => {
       const tp = (e?.timelineType || e?.TimelineType || e?.type || '').toLowerCase();
@@ -1921,8 +1978,8 @@ export default function ChatConversationScreen() {
         return true;
       });
     });
-    return extras.length ? [...timelineEntries, ...extras] : timelineEntries;
-  }, [timelineEntries, localTimeline]);
+    return extras.length ? [...serverEntries, ...extras] : serverEntries;
+  }, [timelineEntries, relatedQuoteEntries, localTimeline]);
 
   // Numbers this conversation actually used (sent from / received to), with message counts — feeds the
   // number filter. Retired ids collapse to primary, like the list.
@@ -2311,6 +2368,9 @@ export default function ChatConversationScreen() {
     const mediaType = mt.startsWith('video') ? 'video' : mt.startsWith('audio') ? 'audio' : mt.startsWith('image') ? 'image' : 'document';
     // Show the bubble immediately (optimistic); the WS echo replaces this temp.
     const tempId = addOptimisticMedia({ localUri: uri, mediaType, fileName });
+    // The media goes out as a WhatsApp reply to the selected message; the reply bar is released right away (like a text send).
+    const replyId = replyToMessage?.messageId;
+    setReplyToMessage(null);
     try {
       await chatsApi.sendMediaMessage(
         user.organization,
@@ -2321,12 +2381,13 @@ export default function ChatConversationScreen() {
         // Mirror the template logic: only pass a PhoneNumberId for multi-number orgs. Passing a
         // display number here for single-number orgs makes the backend fail to resolve settings.
         sendFromNumberId,
+        replyId,
       );
     } catch {
       updateMessageStatus(tempId, 'failed');
       Alert.alert(t('common.error'), t('chats.sendFailed', 'Failed to send media'));
     }
-  }, [user?.organization, phoneNumber, user?.uID, user?.userId, t, sendFromNumberId, addOptimisticMedia, updateMessageStatus, scrollToNewest]);
+  }, [user?.organization, phoneNumber, user?.uID, user?.userId, t, sendFromNumberId, addOptimisticMedia, updateMessageStatus, scrollToNewest, replyToMessage]);
 
   // One-tap retry for a failed outbound message: drop the failed bubble and re-send it the same way
   // it was first sent (text → sendMessage, picked media → sendPickedMedia).
@@ -2444,6 +2505,8 @@ export default function ChatConversationScreen() {
       if (fileInfo.exists && fileInfo.size) fileSize = fileInfo.size;
     } catch {}
     const tempId = addOptimisticMedia({ localUri: uri, mediaType: 'audio', fileName });
+    const replyId = replyToMessage?.messageId;
+    setReplyToMessage(null);
     try {
       await chatsApi.sendMediaMessage(
         user.organization,
@@ -2452,6 +2515,7 @@ export default function ChatConversationScreen() {
         '',
         user?.uID || user?.userId || '',
         sendFromNumberId,
+        replyId,
       );
     } catch (err: any) {
       updateMessageStatus(tempId, 'failed');
@@ -2466,7 +2530,7 @@ export default function ChatConversationScreen() {
       console.error('[handleVoiceMessage] send failed:', err?.response?.status, err?.response?.data || err?.message);
       Alert.alert(t('common.error'), reason);
     }
-  }, [user?.organization, user?.uID, user?.userId, phoneNumber, t, sendFromNumberId, addOptimisticMedia, updateMessageStatus, scrollToNewest]);
+  }, [user?.organization, user?.uID, user?.userId, phoneNumber, t, sendFromNumberId, addOptimisticMedia, updateMessageStatus, scrollToNewest, replyToMessage]);
 
   // Long press context actions
   const handleMessageLongPress = useCallback(
@@ -2833,7 +2897,10 @@ export default function ChatConversationScreen() {
         }
         const icon = iconMap[entryType] || 'information-outline';
         const iconColor = colorMap[entryType] || '#2e6155';
-        const entryText = (entry.note || entry.text || entry.description || entry.Note || entry.content || '') || buildTimelineText(entry, lang === 'he');
+        // A finished call's stored note is English ("Call ended (no-answer), 0s") — build the localized line instead.
+        const entryText = entryType.startsWith('outbound_phone_call')
+          ? buildTimelineText(entry, lang === 'he')
+          : ((entry.note || entry.text || entry.description || entry.Note || entry.content || '') || buildTimelineText(entry, lang === 'he'));
         const entryBy = entry.createdByName || entry.CreatedByName || entry.addedByName || '';
         const entryTs = entry.createdOn || entry.timestamp || entry.CreatedOn || '';
         const taskId = entry.taskId || entry.TaskId || (entryType.startsWith('task') ? (entry.entityId || entry.relatedId) : '');
@@ -2891,6 +2958,24 @@ export default function ChatConversationScreen() {
                   <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>{lang === 'he' ? 'צפה במשימה' : 'View task'}</Text>
                 </TouchableOpacity>
               ) : null}
+              {entry.relatedQuoteId ? (
+                <TouchableOpacity
+                  onPress={() => router.push({ pathname: '/(tabs)/more/quotes/[id]', params: { id: String(entry.relatedQuoteId) } } as any)}
+                  style={{ marginTop: 6, alignSelf: lang === 'he' ? 'flex-end' : 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#0d9488', paddingVertical: 5, paddingHorizontal: 10, borderRadius: 14 }}
+                >
+                  <MaterialCommunityIcons name="file-document-outline" size={13} color="#fff" />
+                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>{lang === 'he' ? 'פתח הצעה' : 'Open quote'}</Text>
+                </TouchableOpacity>
+              ) : null}
+              {entryType === 'outbound_phone_call_completed' && entry.callId ? (
+                <TouchableOpacity
+                  onPress={() => router.push({ pathname: '/(tabs)/calls', params: { callId: String(entry.callId), phone: String(phoneNumber || '') } } as any)}
+                  style={{ marginTop: 6, alignSelf: lang === 'he' ? 'flex-end' : 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#2e6155', paddingVertical: 5, paddingHorizontal: 10, borderRadius: 14 }}
+                >
+                  <MaterialCommunityIcons name="phone-in-talk-outline" size={13} color="#fff" />
+                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>{lang === 'he' ? 'מעבר לרשומת השיחה' : 'Open call record'}</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           </View>
         );
@@ -2913,7 +2998,7 @@ export default function ChatConversationScreen() {
         />
       );
     },
-  [theme, handleMessageLongPress, handleMediaPress, handleQuotedPress, handleSwipeToReply, wabaNumbers, user?.organization, lang, router, confirmCancelScheduled, expandedNotes, toggleNoteExpanded, handleRetryMessage, t],
+  [theme, handleMessageLongPress, handleMediaPress, handleQuotedPress, handleSwipeToReply, wabaNumbers, user?.organization, lang, router, phoneNumber, confirmCancelScheduled, expandedNotes, toggleNoteExpanded, handleRetryMessage, t],
   );
 
   const keyExtractor = useCallback((item: ListItem) => {
@@ -2938,8 +3023,13 @@ export default function ChatConversationScreen() {
           styles.screen,
           { backgroundColor: theme.custom.chatBackground },
         ]}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
         keyboardVerticalOffset={0}
+        onLayout={(e) => {
+          const h = Math.round(e.nativeEvent.layout.height);
+          if (h > maxScreenH.current) maxScreenH.current = h;
+          setScreenH(h);
+        }}
       >
         {/* Header */}
         <View
@@ -3374,7 +3464,7 @@ export default function ChatConversationScreen() {
         {showAddTagInline && (
           <>
           <View style={{
-            flexDirection: isRTL ? 'row-reverse' : 'row',
+            flexDirection: rtlRow(isRTL),
             alignItems: 'center',
             backgroundColor: '#f0fdf4',
             borderBottomWidth: 1,
@@ -3425,7 +3515,7 @@ export default function ChatConversationScreen() {
               keyboardShouldPersistTaps="always"
               showsHorizontalScrollIndicator={false}
               style={{ backgroundColor: '#f0fdf4', borderBottomWidth: 1, borderBottomColor: '#86efac' }}
-              contentContainerStyle={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 6 }}
+              contentContainerStyle={{ flexDirection: rtlRow(isRTL), gap: 8, paddingHorizontal: 12, paddingVertical: 6 }}
             >
               {tagSuggestions.map((tg) => (
                 <Pressable
@@ -3928,7 +4018,7 @@ export default function ChatConversationScreen() {
                 {/* Single combined date+time field — unified GambotDateTimePicker (native wheel + Save). */}
                 <Pressable
                   onPress={() => setShowScheduleDatePicker(true)}
-                  style={[styles.scheduleInput, { borderColor: theme.dark ? 'rgba(255,255,255,0.15)' : '#d1d5db', backgroundColor: theme.dark ? 'rgba(255,255,255,0.05)' : '#f9fafb', flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10 }]}
+                  style={[styles.scheduleInput, { borderColor: theme.dark ? 'rgba(255,255,255,0.15)' : '#d1d5db', backgroundColor: theme.dark ? 'rgba(255,255,255,0.05)' : '#f9fafb', flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 8, paddingHorizontal: 10 }]}
                 >
                   <MaterialCommunityIcons name="calendar-clock" size={18} color={theme.colors.onSurfaceVariant} />
                   <Text style={{ flex: 1, color: scheduledDateTime ? theme.colors.onSurface : theme.colors.onSurfaceVariant, fontSize: 14, textAlign: isRTL ? 'right' : 'left' }}>
@@ -4553,8 +4643,8 @@ export default function ChatConversationScreen() {
                 onPress={() => {}}
               >
                 {/* Header */}
-                <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', paddingStart: 20, paddingEnd: 8, paddingTop: 16, paddingBottom: 8 }}>
-                  <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
+                <View style={{ flexDirection: rtlRow(isRTL), alignItems: 'center', justifyContent: 'space-between', paddingStart: 20, paddingEnd: 8, paddingTop: 16, paddingBottom: 8 }}>
+                  <View style={{ flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 8 }}>
                     <MaterialCommunityIcons name="timeline-text-outline" size={22} color="#2e6155" />
                     <Text variant="titleMedium" style={{ fontWeight: '700', color: theme.colors.onSurface }}>
                       {isRTL ? 'ציר זמן' : 'Timeline'}
@@ -4564,7 +4654,7 @@ export default function ChatConversationScreen() {
                 </View>
 
                 {/* Filter chips */}
-                <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 8, paddingHorizontal: 20, paddingBottom: 8 }}>
+                <View style={{ flexDirection: rtlRow(isRTL), gap: 8, paddingHorizontal: 20, paddingBottom: 8 }}>
                   {([['all', isRTL ? 'הכל' : 'All'], ['notes', isRTL ? 'הערות' : 'Notes']] as const).map(([key, label]) => {
                     const sel = timelineFilter === key;
                     return (
@@ -4619,7 +4709,9 @@ export default function ChatConversationScreen() {
                     };
                     return entries.map((entry, idx) => {
                       const ty = (entry.timelineType || entry.TimelineType || entry.type || 'note').toLowerCase();
-                      const text = entry.note || entry.text || entry.description || buildTimelineText(entry, isRTL);
+                      const text = ty.startsWith('outbound_phone_call')
+                        ? buildTimelineText(entry, isRTL)
+                        : (entry.note || entry.text || entry.description || buildTimelineText(entry, isRTL));
                       const by = entry.createdByName || entry.CreatedByName || entry.addedByName || '';
                       const ts = entry.createdOn || entry.timestamp || entry.CreatedOn || '';
                       const taskId = entry.taskId || entry.TaskId || (ty.startsWith('task') ? (entry.entityId || entry.relatedId) : '');
@@ -4634,7 +4726,7 @@ export default function ChatConversationScreen() {
                         );
                       }
                       return (
-                        <View key={entry.timelineEntryId || entry.id || idx} style={{ flexDirection: isRTL ? 'row-reverse' : 'row', marginBottom: 14, gap: 10 }}>
+                        <View key={entry.timelineEntryId || entry.id || idx} style={{ flexDirection: rtlRow(isRTL), marginBottom: 14, gap: 10 }}>
                           <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: isNote ? '#fff3e0' : '#e8f0ee', alignItems: 'center', justifyContent: 'center' }}>
                             <MaterialCommunityIcons name={(tlIcon[ty] || 'information-outline') as any} size={16} color={isNote ? '#795548' : '#2e6155'} />
                           </View>
@@ -4643,17 +4735,35 @@ export default function ChatConversationScreen() {
                             {entry.recordingUrl ? (
                               <RecordingPlayer uri={String(entry.recordingUrl)} durationSec={Number(entry.duration) || undefined} />
                             ) : null}
-                            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
+                            <View style={{ flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 8, marginTop: 2 }}>
                               {by ? <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}>{by}</Text> : null}
                               {ts ? <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}>{formatMessageTime(ts)}</Text> : null}
                             </View>
                             {isTask ? (
                               <Pressable
                                 onPress={() => { setShowTimelineSheet(false); router.push({ pathname: '/(tabs)/tasks/[id]', params: { id: String(taskId) } } as any); }}
-                                style={{ marginTop: 6, alignSelf: isRTL ? 'flex-end' : 'flex-start', flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 4, backgroundColor: '#2e6155', paddingVertical: 5, paddingHorizontal: 10, borderRadius: 14 }}
+                                style={{ marginTop: 6, alignSelf: isRTL ? 'flex-end' : 'flex-start', flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 4, backgroundColor: '#2e6155', paddingVertical: 5, paddingHorizontal: 10, borderRadius: 14 }}
                               >
                                 <MaterialCommunityIcons name="clipboard-text-outline" size={13} color="#fff" />
                                 <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>{isRTL ? 'צפה במשימה' : 'View task'}</Text>
+                              </Pressable>
+                            ) : null}
+                            {entry.relatedQuoteId ? (
+                              <Pressable
+                                onPress={() => { setShowTimelineSheet(false); router.push({ pathname: '/(tabs)/more/quotes/[id]', params: { id: String(entry.relatedQuoteId) } } as any); }}
+                                style={{ marginTop: 6, alignSelf: isRTL ? 'flex-end' : 'flex-start', flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 4, backgroundColor: '#0d9488', paddingVertical: 5, paddingHorizontal: 10, borderRadius: 14 }}
+                              >
+                                <MaterialCommunityIcons name="file-document-outline" size={13} color="#fff" />
+                                <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>{isRTL ? 'פתח הצעה' : 'Open quote'}</Text>
+                              </Pressable>
+                            ) : null}
+                            {ty === 'outbound_phone_call_completed' && entry.callId ? (
+                              <Pressable
+                                onPress={() => { setShowTimelineSheet(false); router.push({ pathname: '/(tabs)/calls', params: { callId: String(entry.callId), phone: String(phoneNumber || '') } } as any); }}
+                                style={{ marginTop: 6, alignSelf: isRTL ? 'flex-end' : 'flex-start', flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 4, backgroundColor: '#2e6155', paddingVertical: 5, paddingHorizontal: 10, borderRadius: 14 }}
+                              >
+                                <MaterialCommunityIcons name="phone-in-talk-outline" size={13} color="#fff" />
+                                <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>{isRTL ? 'מעבר לרשומת השיחה' : 'Open call record'}</Text>
                               </Pressable>
                             ) : null}
                           </View>
@@ -4690,7 +4800,7 @@ export default function ChatConversationScreen() {
                     </ScrollView>
                   </View>
                 )}
-                <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8 }}>
+                <View style={{ flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8 }}>
                   <TextInput
                     value={noteText}
                     onChangeText={handleNoteTextChange}
@@ -4743,7 +4853,7 @@ export default function ChatConversationScreen() {
           const looksLikeShortcut = slashNeedle.length === 0 || (!/\s/.test(slashNeedle) && slashNeedle.length <= 20);
           if (isEmpty && !looksLikeShortcut) return null;
           return (
-            <View style={[styles.mentionPicker, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline, maxHeight: 220, bottom: inputBarHeight + (Platform.OS === 'ios' ? keyboardHeight : 0), zIndex: 1000 }]}>
+            <View style={[styles.mentionPicker, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline, maxHeight: 220, bottom: inputBarHeight + pickerKeyboardOffset, zIndex: 1000 }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.outline }}>
                 <MaterialCommunityIcons name="lightning-bolt" size={16} color="#FF9800" />
                 <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, marginStart: 6 }}>
@@ -4889,7 +4999,7 @@ export default function ChatConversationScreen() {
             @mention is being composed). We always render a state (list / loading / empty) so the
             user gets feedback instead of a silent nothing when users haven't loaded yet. */}
         {showMentionPicker && (
-          <View style={[styles.mentionPicker, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline, maxHeight: 220, bottom: inputBarHeight + (Platform.OS === 'ios' ? keyboardHeight : 0), zIndex: 1000 }]}>
+          <View style={[styles.mentionPicker, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline, maxHeight: 220, bottom: inputBarHeight + pickerKeyboardOffset, zIndex: 1000 }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.outline }}>
               <MaterialCommunityIcons name="at" size={16} color={theme.colors.primary} />
               <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, marginStart: 6 }}>
@@ -4971,7 +5081,7 @@ export default function ChatConversationScreen() {
         <Modal visible animationType="slide" onRequestClose={() => setMediaGridVisible(false)}>
           <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: insets.top }}>
             <View style={{
-              flexDirection: isRTL ? 'row-reverse' : 'row',
+              flexDirection: rtlRow(isRTL),
               alignItems: 'center',
               justifyContent: 'space-between',
               paddingHorizontal: 8,

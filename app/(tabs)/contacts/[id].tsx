@@ -44,6 +44,7 @@ import { cleanPhoneNumber } from '../../../utils/phoneNumber';
 import PhoneNumberInput from '../../../components/PhoneNumberInput';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useRTL } from '../../../hooks/useRTL';
+import { rtlRow } from '../../../hooks/useRowDirection';
 import {
   formatPhoneNumber,
   getInitials,
@@ -984,7 +985,7 @@ export default function ContactDetailScreen() {
           {
             backgroundColor: theme.custom.headerBackground,
             paddingTop: insets.top + 4,
-            flexDirection,
+            flexDirection: rtlRow(isRTL),
           },
         ]}
       >
@@ -1914,7 +1915,7 @@ function TimelineSection({
       )}
 
       {pinnedEntries.length > 0 && (
-        <View style={[styles.pinnedHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+        <View style={[styles.pinnedHeader, { flexDirection: rtlRow(isRTL) }]}>
           <MaterialCommunityIcons name="pin" size={14} color="#f59e0b" />
           <Text variant="labelSmall" style={{ color: '#b45309', fontWeight: '700' }}>
             {t('timeline.pinned', isRTL ? 'נעוץ' : 'Pinned')} {pinnedEntries.length}/{MAX_PINNED_NOTES}
@@ -1942,7 +1943,7 @@ function TimelineSection({
               <MaterialCommunityIcons name={config.icon as any} size={12} color="#FFF" />
             </View>
             <View style={[styles.timelineBody, { alignItems: isRTL ? 'flex-end' : 'flex-start' }]}>
-              <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6, width: '100%' }}>
+              <View style={{ flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 6, width: '100%' }}>
                 <Text variant="labelSmall" style={{ color: config.color, fontWeight: '600', textTransform: 'capitalize', textAlign: isRTL ? 'right' : 'left' }}>
                   {type.replace(/_/g, ' ')}
                 </Text>
@@ -1989,7 +1990,7 @@ function TimelineSection({
                 if (!isTask) return null;
                 const taskDone = type === 'task_completed' || (event.taskStatus || event.TaskStatus || '').toLowerCase() === 'completed';
                 return (
-                  <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                  <View style={{ flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 8, marginTop: 8 }}>
                     <Pressable
                       onPress={() => onOpenTask?.(String(taskId))}
                       style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: theme.colors.primary, paddingVertical: 5, paddingHorizontal: 12, borderRadius: 14 }}

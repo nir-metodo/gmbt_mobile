@@ -35,6 +35,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../../stores/authStore';
 import { useAppTheme } from '../../../../hooks/useAppTheme';
 import { useRTL } from '../../../../hooks/useRTL';
+import { rtlRow } from '../../../../hooks/useRowDirection';
 import { casesApi } from '../../../../services/api/cases';
 import { tasksApi } from '../../../../services/api/tasks';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -1003,7 +1004,7 @@ export default function CasesListScreen() {
         <View
           style={[
             styles.header,
-            { backgroundColor: theme.custom.headerBackground, paddingTop: insets.top + 4, flexDirection },
+            { backgroundColor: theme.custom.headerBackground, paddingTop: insets.top + 4, flexDirection: rtlRow(isRTL) },
           ]}
         >
           <IconButton

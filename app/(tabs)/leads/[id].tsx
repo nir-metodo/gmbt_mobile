@@ -25,7 +25,7 @@ import {
   Switch,
 } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useRouter, useLocalSearchParams, useNavigation, Stack } from 'expo-router';
+import { useRouter, useLocalSearchParams, useNavigation, useFocusEffect, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useLeadStore } from '../../../stores/leadStore';
@@ -46,6 +46,7 @@ import PaymentFormSheet from '../../../components/PaymentFormSheet';
 import { askWonDeal, isWonStage, type WonDeal } from '../../../utils/wonDeal';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useRTL } from '../../../hooks/useRTL';
+import { rtlRow } from '../../../hooks/useRowDirection';
 import {
   formatCurrency,
   formatDate,
@@ -186,11 +187,13 @@ function formHasChanges(a: Partial<Lead>, b: Partial<Lead>): boolean {
 
 export default function LeadDetailScreen() {
   const router = useRouter();
-  const { id, contactPhone: prefillPhone, prefillContactName } = useLocalSearchParams<{
+  const { id, contactPhone: prefillPhone, prefillContactName, saved: savedParam } = useLocalSearchParams<{
     id: string;
     contactPhone?: string;
     prefillContactName?: string;
+    saved?: string;
   }>();
+  const [savedBarDismissed, setSavedBarDismissed] = useState(false);
   const insets = useSafeAreaInsets();
   const theme = useAppTheme();
   const { isRTL, flexDirection, textAlign, writingDirection } = useRTL();
@@ -375,6 +378,30 @@ export default function LeadDetailScreen() {
       })
       .catch(() => {});
   }, [organization]);
+
+  // Quotes tied to this lead (quote.leadId === lead.id) or to its contact's phone — web parity: once a quote exists the lead
+  // gets a "go to quote" button. Reloaded on every focus so a quote created from here shows up when the user comes back.
+  const [linkedQuotes, setLinkedQuotes] = useState<any[]>([]);
+  const quoteLeadId = lead?.id || '';
+  const quoteLeadPhone = lead?.contactPhone || (lead as any)?.phoneNumber || '';
+  useFocusEffect(
+    useCallback(() => {
+      if (isNew || !organization || !quoteLeadId || !enableQuoteFromLeadForm) { setLinkedQuotes([]); return; }
+      let cancelled = false;
+      const norm = (p: any) => String(p || '').replace(/\D/g, '').slice(-9);
+      const leadPhone = norm(quoteLeadPhone);
+      quotesApi.getAll(organization, undefined, undefined, 1, 300, quoteLeadPhone || undefined)
+        .then((res) => {
+          if (cancelled) return;
+          const list = (Array.isArray(res.data) ? res.data : [])
+            .filter((q: any) => (q.leadId && String(q.leadId) === String(quoteLeadId)) || (leadPhone && norm(q.contactPhone) === leadPhone))
+            .sort((a: any, b: any) => new Date(b.createdOn || 0).getTime() - new Date(a.createdOn || 0).getTime());
+          setLinkedQuotes(list);
+        })
+        .catch(() => {});
+      return () => { cancelled = true; };
+    }, [isNew, organization, quoteLeadId, quoteLeadPhone, enableQuoteFromLeadForm]),
+  );
 
   useEffect(() => {
     if (!organization) return;
@@ -608,9 +635,9 @@ export default function LeadDetailScreen() {
         setAutoQuotePrompt(null);
 
         if (action === 'createAndNavigate' && newQuoteId) {
-          router.push({ pathname: '/(tabs)/more/quotes/[id]', params: { id: newQuoteId, ...(products.length > 0 ? { addons: '1' } : {}) } });
+          router.push({ pathname: '/(tabs)/leads/quote/[id]', params: { id: newQuoteId, ...(products.length > 0 ? { addons: '1' } : {}) } });
         } else if (action === 'createAndSend' && newQuoteId) {
-          router.push({ pathname: '/(tabs)/more/quotes/[id]', params: { id: newQuoteId, autoSend: '1' } });
+          router.push({ pathname: '/(tabs)/leads/quote/[id]', params: { id: newQuoteId, autoSend: '1' } });
         }
       } catch {
         Alert.alert(t('common.error'), t('quotes.createError', 'שגיאה ביצירת הצעת מחיר'));
@@ -802,11 +829,17 @@ export default function LeadDetailScreen() {
       }
 
       if (isNew) {
-        await createLead(organization, payload);
-        if (router.canGoBack()) {
-          router.back();
+        const newLeadId = await createLead(organization, payload);
+        const leaveForm = () => {
+          if (router.canGoBack()) router.back();
+          else router.replace('/(tabs)/leads');
+        };
+        if (newLeadId) {
+          // Stay on the saved lead (no bounce back). A "what now" bar offers the likely next step (create a
+          // quote), and the header back button returns to wherever the user came from (e.g. the chat).
+          router.replace({ pathname: '/(tabs)/leads/[id]', params: { id: newLeadId, saved: '1' } });
         } else {
-          router.replace('/(tabs)/leads');
+          leaveForm();
         }
       } else {
         await updateLead(organization, { ...payload, id: lead?.id ?? '' });
@@ -825,7 +858,7 @@ export default function LeadDetailScreen() {
       // Keep ignoring the store's optimistic update / revert for a moment (see effect on `lead`).
       setTimeout(() => { saveInFlightRef.current = false; }, 400);
     }
-  }, [organization, form, isNew, lead, createLead, updateLead, t, router, commitBaseline]);
+  }, [organization, form, isNew, lead, createLead, updateLead, t, router, commitBaseline, enableQuoteFromLeadForm, lang]);
 
   const handleDiscard = useCallback(() => {
     Keyboard.dismiss();
@@ -884,6 +917,28 @@ export default function LeadDetailScreen() {
     if (router.canGoBack()) router.back();
     else router.replace('/(tabs)/leads');
   }, [router]);
+
+  // "Create quote" from this lead (action button + the "lead saved — what now?" bar).
+  const openQuoteFromLead = () => {
+    router.push({
+      pathname: '/(tabs)/leads/quote/[id]',
+      params: {
+        id: 'new',
+        prefillContactName: lead?.contactName || '',
+        prefillContactPhone: lead?.contactPhone || lead?.phoneNumber || '',
+        prefillTitle: lead?.title || '',
+        prefillLeadId: lead?.id || '',
+        // The lead's products of interest → the editor builds them like catalog picks (delivery, add-ons, promo).
+        // Prefer the live selection on the form (products just picked, even if not saved yet) over the stored lead.
+        ...(() => {
+          const live = Array.isArray((form as any)?.interestedProducts) ? (form as any).interestedProducts : null;
+          const stored = Array.isArray((lead as any)?.interestedProducts) ? (lead as any).interestedProducts : [];
+          const products = live && live.length > 0 ? live : stored;
+          return products.length > 0 ? { prefillProducts: JSON.stringify(products) } : {};
+        })(),
+      },
+    });
+  };
 
   const updateField = useCallback(
     (field: keyof Lead | string, value: string | number | boolean | string[]) => {
@@ -1964,7 +2019,7 @@ export default function LeadDetailScreen() {
           {
             backgroundColor: theme.custom.headerBackground,
             paddingTop: insets.top + 4,
-            flexDirection,
+            flexDirection: rtlRow(isRTL),
           },
         ]}
       >
@@ -2009,6 +2064,26 @@ export default function LeadDetailScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        {/* Just created: stay on the saved lead and offer the likely next step (no auto bounce back) */}
+        {!isNew && lead && savedParam === '1' && !savedBarDismissed ? (
+          <View style={{ flexDirection, alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: 12, marginBottom: 8, borderRadius: 12, backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0' }}>
+            <Text variant="titleSmall" style={{ color: '#065F46', fontWeight: '700', flex: 1, textAlign }}>
+              {lang === 'he' ? '✓ הליד נשמר. מה עכשיו?' : '✓ Lead saved. What now?'}
+            </Text>
+            {enableQuoteFromLeadForm ? (
+              <Button mode="contained" compact onPress={openQuoteFromLead}>
+                {lang === 'he' ? 'צור הצעת מחיר' : 'Create quote'}
+              </Button>
+            ) : null}
+            <Button mode="outlined" compact onPress={goBack}>
+              {lang === 'he' ? 'חזרה' : 'Back'}
+            </Button>
+            <Pressable onPress={() => setSavedBarDismissed(true)} hitSlop={10}>
+              <MaterialCommunityIcons name="close" size={18} color="#065F46" />
+            </Pressable>
+          </View>
+        ) : null}
+
         {/* Stage indicator */}
         {!isNew && lead ? (
           <Pressable
@@ -2087,24 +2162,18 @@ export default function LeadDetailScreen() {
                 label={t('quotes.quoteShort', 'הצעה')}
                 color="#2196F3"
                 bg="#E3F2FD"
-                onPress={() => router.push({
-                  pathname: '/(tabs)/more/quotes/[id]',
-                  params: {
-                    id: 'new',
-                    prefillContactName: lead?.contactName || '',
-                    prefillContactPhone: lead?.contactPhone || lead?.phoneNumber || '',
-                    prefillTitle: lead?.title || '',
-                    prefillLeadId: lead?.id || '',
-                    // The lead's products of interest → the editor builds them like catalog picks (delivery, add-ons, promo).
-                    // Prefer the live selection on the form (products just picked, even if not saved yet) over the stored lead.
-                    ...(() => {
-                      const live = Array.isArray((form as any)?.interestedProducts) ? (form as any).interestedProducts : null;
-                      const stored = Array.isArray((lead as any)?.interestedProducts) ? (lead as any).interestedProducts : [];
-                      const products = live && live.length > 0 ? live : stored;
-                      return products.length > 0 ? { prefillProducts: JSON.stringify(products) } : {};
-                    })(),
-                  },
-                })}
+                onPress={openQuoteFromLead}
+              />
+            )}
+            {enableQuoteFromLeadForm && linkedQuotes.length > 0 && (
+              <ActionButton
+                icon="file-document-check-outline"
+                label={lang === 'he'
+                  ? (linkedQuotes.length > 1 ? `להצעה (${linkedQuotes.length})` : 'עבור להצעה')
+                  : (linkedQuotes.length > 1 ? `Quote (${linkedQuotes.length})` : 'Go to quote')}
+                color="#2e6155"
+                bg="#E8F5E9"
+                onPress={() => router.push({ pathname: '/(tabs)/leads/quote/[id]', params: { id: String(linkedQuotes[0].id || linkedQuotes[0].quoteId) } })}
               />
             )}
             {clearingEnabled ? (
@@ -2341,10 +2410,11 @@ export default function LeadDetailScreen() {
               showsVerticalScrollIndicator={false}
             >
               {fmContact}
+              {/* Products/services right under the contact (renders only when the org shows the catalog), like the existing-lead screen. */}
+              {fmCatalog}
               {fmDetails}
               {fmSource}
               {fmAdditional}
-              {fmCatalog}
               {fmCustom}
               {fmMoreBlock}
               <View style={{ height: 100 }} />
@@ -3046,7 +3116,7 @@ function TimelineSection({
           <View key={id} style={[styles.timelineItem, { flexDirection }]}>
             <View style={[styles.timelineDot, { backgroundColor: color }]} />
             <View style={[styles.timelineBody, { alignItems: isRTL ? 'flex-end' : 'flex-start' }]}>
-              <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 4, marginBottom: 2 }}>
+              <View style={{ flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 4, marginBottom: 2 }}>
                 {icon ? <Text style={{ fontSize: 14 }}>{icon}</Text> : null}
                 {label ? (
                   <Text variant="labelMedium" style={{ color: theme.colors.onSurface, fontWeight: '700' }}>
@@ -3072,7 +3142,7 @@ function TimelineSection({
                 ) : null}
               </View>
               {isTask ? (
-                <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                <View style={{ flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 8, marginTop: 8 }}>
                   <Pressable
                     onPress={() => onOpenTask?.(String(taskId))}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: theme.colors.primary, paddingVertical: 5, paddingHorizontal: 12, borderRadius: 14 }}

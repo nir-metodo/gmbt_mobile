@@ -46,6 +46,7 @@ import { DocumentListItem } from '../../../../components/DocumentListItem';
 import { EmptyState } from '../../../../components/EmptyState';
 import { TransactionRowActions } from '../../../../components/TransactionRowActions';
 import PaymentFormSheet from '../../../../components/PaymentFormSheet';
+import { rtlRow } from '../../../../hooks/useRowDirection';
 
 const BRAND_COLOR = '#2e6155';
 
@@ -360,7 +361,7 @@ export default function TransactionsScreen() {
         >
           <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={{ fontWeight: '700', marginBottom: 8, textAlign }}>{he ? 'לפי תאריך' : 'By date'}</Text>
-            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 8 }}>
+            <View style={{ flexDirection: rtlRow(isRTL), flexWrap: 'wrap', gap: 8 }}>
               {DATE_RANGE_KEYS.map((k) => (
                 <Chip key={k} selected={dateRange === k} showSelectedCheck={false} onPress={() => setDateRange(k)}>
                   {he ? DATE_RANGE_LABEL[k].he : DATE_RANGE_LABEL[k].en}
@@ -370,7 +371,7 @@ export default function TransactionsScreen() {
             {senders.length > 0 ? (
               <>
                 <Text style={{ fontWeight: '700', marginTop: 20, marginBottom: 8, textAlign }}>{he ? 'לפי מי שלח' : 'By sender'}</Text>
-                <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 8 }}>
+                <View style={{ flexDirection: rtlRow(isRTL), flexWrap: 'wrap', gap: 8 }}>
                   <Chip selected={!senderFilter} showSelectedCheck={false} onPress={() => setSenderFilter('')}>{he ? 'כולם' : 'Everyone'}</Chip>
                   {senders.map((s) => (
                     <Chip key={s.id} selected={senderFilter === s.id} showSelectedCheck={false} onPress={() => setSenderFilter(s.id)}>{s.name}</Chip>
@@ -380,7 +381,7 @@ export default function TransactionsScreen() {
               </>
             ) : null}
           </ScrollView>
-          <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 12, marginTop: 20 }}>
+          <View style={{ flexDirection: rtlRow(isRTL), gap: 12, marginTop: 20 }}>
             <Button mode="outlined" style={{ flex: 1, borderRadius: 12 }} onPress={() => { setDateRange('all'); setSenderFilter(''); }}>{he ? 'נקה' : 'Clear'}</Button>
             <Button mode="contained" buttonColor={BRAND_COLOR} style={{ flex: 1, borderRadius: 12 }} onPress={() => setFilterSheetVisible(false)}>{he ? 'הצג' : 'Show'}</Button>
           </View>

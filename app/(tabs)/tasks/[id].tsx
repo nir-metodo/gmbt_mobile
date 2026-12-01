@@ -32,6 +32,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../stores/authStore';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useRTL } from '../../../hooks/useRTL';
+import { rtlRow } from '../../../hooks/useRowDirection';
 import { tasksApi } from '../../../services/api/tasks';
 import { cacheEntity, getCachedEntity } from '../../../services/entityCache';
 import { usersApi } from '../../../services/api/users';
@@ -574,7 +575,7 @@ export default function TaskDetailScreen() {
             { backgroundColor: BRAND_COLOR, paddingTop: insets.top + 4 },
           ]}
         >
-          <View style={[styles.headerRow, { flexDirection }]}>
+          <View style={[styles.headerRow, { flexDirection: rtlRow(isRTL) }]}>
             <IconButton
               icon={isRTL ? 'arrow-right' : 'arrow-left'}
               iconColor="#FFFFFF"

@@ -24,7 +24,7 @@ interface LeadState {
   selectedLead: Lead | null;
 
   loadLeads: (organization: string) => Promise<void>;
-  createLead: (organization: string, lead: Partial<Lead>) => Promise<void>;
+  createLead: (organization: string, lead: Partial<Lead>) => Promise<string>;
   updateLead: (organization: string, lead: Partial<Lead>) => Promise<void>;
   deleteLead: (organization: string, leadId: string) => Promise<void>;
   setSearchQuery: (query: string) => void;
@@ -74,6 +74,8 @@ export const useLeadStore = create<LeadState>((set, get) => ({
         set((state) => ({ leads: [result, ...state.leads] }));
         cacheList('leads', organization, [result], (l) => l.id);
       }
+      // The API answers { Success, Message: <new lead id> } — callers use the id to continue (e.g. "create a quote from this lead").
+      return (result?.Message || result?.message || result?.id || '') as string;
     } catch (err) {
       throw err;
     }

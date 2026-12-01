@@ -27,6 +27,7 @@ import { useAuthStore } from '../stores/authStore';
 import { usersApi } from '../services/api/users';
 import axiosInstance from '../services/api/axiosInstance';
 import { ENDPOINTS } from '../constants/api';
+import { rtlRow } from '../hooks/useRowDirection';
 
 type Source = 'all' | 'contact' | 'lead' | 'case' | 'order' | 'task' | 'general';
 
@@ -82,7 +83,7 @@ export default function NotesHub({ visible, onClose }: Props) {
   const user = useAuthStore((s) => s.user);
   const organization = user?.organization ?? '';
   const isHe = (user as any)?.language !== 'en';
-  const flexDirection = isRTL ? ('row-reverse' as const) : ('row' as const);
+  const flexDirection = rtlRow(isRTL);
 
   const [notes, setNotes] = useState<Note[]>([]);
   const [total, setTotal] = useState(0);

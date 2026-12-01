@@ -9,6 +9,7 @@ import { ScreenHeader } from '../../../../components/ScreenHeader';
 import WaTemplatesTab from '../../../../components/templates/WaTemplatesTab';
 import EmailTemplatesTab from '../../../../components/templates/EmailTemplatesTab';
 import DefaultTemplatesTab from '../../../../components/templates/DefaultTemplatesTab';
+import { rtlRow } from '../../../../hooks/useRowDirection';
 
 type Tab = 'whatsapp' | 'email' | 'defaults';
 
@@ -29,7 +30,7 @@ export default function TemplatesScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
       <ScreenHeader title={isRTL ? 'תבניות' : 'Templates'} onBack={() => router.back()} />
-      <View style={[styles.tabs, { flexDirection: isRTL ? 'row-reverse' : 'row', backgroundColor: theme.colors.surface, borderBottomColor: theme.colors.outlineVariant }]}>
+      <View style={[styles.tabs, { flexDirection: rtlRow(isRTL), backgroundColor: theme.colors.surface, borderBottomColor: theme.colors.outlineVariant }]}>
         {tabs.map((t) => {
           const active = tab === t.key;
           return (

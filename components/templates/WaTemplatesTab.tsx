@@ -14,6 +14,7 @@ import { campaignsApi, type WaTemplate } from '../../services/api/campaigns';
 import axiosInstance from '../../services/api/axiosInstance';
 import { WEB_APP_BASE_URL } from '../../constants/api';
 import { defaultTemplateInfo } from './DefaultTemplatesTab';
+import { rtlRow } from '../../hooks/useRowDirection';
 
 type StatusFilter = 'all' | 'APPROVED' | 'PENDING' | 'REJECTED';
 
@@ -121,7 +122,7 @@ export default function WaTemplatesTab() {
     return (
       <Card style={[styles.card, { backgroundColor: theme.custom.cardBackground }]} onPress={() => setSelected(item)}>
         <Card.Content>
-          <View style={[styles.rowBetween, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          <View style={[styles.rowBetween, { flexDirection: rtlRow(isRTL) }]}>
             <Text numberOfLines={1} style={[styles.name, { color: theme.colors.onSurface, textAlign, flex: 1 }]}>{item.friendlyName || def?.title || item.name}</Text>
             {statusChip(item)}
           </View>
@@ -155,7 +156,7 @@ export default function WaTemplatesTab() {
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
       <ListToolbar query={query} onChangeQuery={setQuery} placeholder={isRTL ? 'חיפוש תבנית...' : 'Search templates...'} />
-      <View style={[styles.filters, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+      <View style={[styles.filters, { flexDirection: rtlRow(isRTL) }]}>
         {filters.map((f) => (
           <Chip key={f.key} compact selected={filter === f.key} showSelectedOverlay onPress={() => setFilter(f.key)} textStyle={{ fontSize: 12 }}>
             {(isRTL ? f.he : f.en)} {counts[f.key] ?? 0}
@@ -193,7 +194,7 @@ export default function WaTemplatesTab() {
       <Modal visible={!!selected} transparent animationType="slide" onRequestClose={() => setSelected(null)}>
         <Pressable style={styles.overlay} onPress={() => setSelected(null)}>
           <Pressable style={[styles.sheet, { backgroundColor: theme.colors.surface, paddingBottom: insets.bottom + 12 }]} onPress={(e) => e.stopPropagation()}>
-            <View style={[styles.rowBetween, { flexDirection: isRTL ? 'row-reverse' : 'row', marginBottom: 8 }]}>
+            <View style={[styles.rowBetween, { flexDirection: rtlRow(isRTL), marginBottom: 8 }]}>
               <Text numberOfLines={1} style={[styles.name, { flex: 1, color: theme.colors.onSurface, textAlign }]}>{selected?.friendlyName || selected?.name}</Text>
               {selected ? statusChip(selected) : null}
               <IconButton icon="close" size={20} onPress={() => setSelected(null)} />

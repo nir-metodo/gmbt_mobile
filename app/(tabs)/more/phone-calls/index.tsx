@@ -33,7 +33,7 @@ import {
   Searchbar,
 } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { phoneCallsApi } from '../../../../services/api/phoneCalls';
@@ -56,6 +56,7 @@ import {
   formatDuration,
   formatPhoneNumber,
 } from '../../../../utils/formatters';
+import { rtlRow } from '../../../../hooks/useRowDirection';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -531,6 +532,8 @@ export default function PhoneCallsTabScreen() {
   const { t } = useTranslation();
   const router = useRouter();
 
+  // Opened from a chat's "call ended" entry: show that contact's calls and open the call's card (recording + summary).
+  const { callId: focusCallId, phone: focusPhone } = useLocalSearchParams<{ callId?: string; phone?: string }>();
   const [activeTab, setActiveTab] = useState<TabKey>('history');
   const [filter, setFilter] = useState<FilterKey>('all');
   const [callsScope, setCallsScope] = useState<CallsScopeKey>('my');
@@ -604,6 +607,21 @@ export default function PhoneCallsTabScreen() {
       setCallsError(err.message || t('errors.generic'));
     }
   }, [org, effectiveScope, agentFilter, dateRange, user?.uID, user?.userId, t]);
+
+  useEffect(() => {
+    if (!focusCallId && !focusPhone) return;
+    setActiveTab('history');
+    setFilter('all');
+    if (canSeeAllCalls) setCallsScope('all');
+    const tail = String(focusPhone || '').replace(/\D/g, '').slice(-9);
+    if (tail) { setSearchQuery(tail); setSearchVisible(true); }
+  }, [focusCallId, focusPhone, canSeeAllCalls]);
+
+  useEffect(() => {
+    if (!focusCallId || calls.length === 0) return;
+    const hit = calls.find((c: any) => String(c.id) === String(focusCallId) || String(c.callId || '') === String(focusCallId));
+    if (hit) setExpandedCallId(hit.id);
+  }, [focusCallId, calls]);
 
   // The user filter (managers who can see everyone's calls) needs the org's users.
   useEffect(() => {
@@ -951,7 +969,7 @@ export default function PhoneCallsTabScreen() {
         >
           <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={[modalStyles.sectionLabel, { marginTop: 0, textAlign: isRTL ? 'right' : 'left' }]}>{t('phoneCalls.filterByDate')}</Text>
-            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 8 }}>
+            <View style={{ flexDirection: rtlRow(isRTL), flexWrap: 'wrap', gap: 8 }}>
               {DATE_RANGE_KEYS.map((k) => (
                 <Chip key={k} selected={dateRange === k} showSelectedCheck={false} onPress={() => setDateRange(k)}>
                   {t(`phoneCalls.range_${k}`)}
@@ -961,7 +979,7 @@ export default function PhoneCallsTabScreen() {
             {effectiveScope === 'all' && orgUsers.length > 0 && (
               <>
                 <Text style={[modalStyles.sectionLabel, { marginTop: 20, textAlign: isRTL ? 'right' : 'left' }]}>{t('phoneCalls.filterByUser')}</Text>
-                <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 8 }}>
+                <View style={{ flexDirection: rtlRow(isRTL), flexWrap: 'wrap', gap: 8 }}>
                   <Chip selected={!agentFilter} showSelectedCheck={false} onPress={() => setAgentFilter(null)}>{t('phoneCalls.allUsers')}</Chip>
                   {orgUsers.map((u) => (
                     <Chip key={u.id} selected={agentFilter === u.id} showSelectedCheck={false} onPress={() => setAgentFilter(u.id)}>{u.name}</Chip>
@@ -970,7 +988,7 @@ export default function PhoneCallsTabScreen() {
               </>
             )}
           </ScrollView>
-          <View style={[modalStyles.footer, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          <View style={[modalStyles.footer, { flexDirection: rtlRow(isRTL) }]}>
             <Button mode="outlined" style={modalStyles.footerBtn} onPress={() => { setDateRange('all'); setAgentFilter(null); }}>
               {t('phoneCalls.clearFilters')}
             </Button>

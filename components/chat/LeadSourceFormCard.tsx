@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAppTheme } from '../../hooks/useAppTheme';
+import { rtlRow } from '../../hooks/useRowDirection';
 
 // Lead-form submission (Facebook / Instagram / website) shown in the chat like an incoming message.
 // Mirrors the web LeadSourceFormBubble. Read-only timeline entry (TimelineType "lead_source_form") —
@@ -51,7 +52,7 @@ export default function LeadSourceFormCard({ entry, isRTL }: Props) {
   const subtitle = [entry?.formName, entry?.adName].filter(Boolean).join(' · ');
 
   const textAlign = isRTL ? 'right' : 'left';
-  const rowDir = isRTL ? 'row-reverse' : 'row';
+  const rowDir = rtlRow(isRTL);
   const cardBg = dark ? '#1f2937' : '#ffffff';
   const border = dark ? '#374151' : '#e5e7eb';
   const divider = dark ? '#374151' : '#f3f4f6';

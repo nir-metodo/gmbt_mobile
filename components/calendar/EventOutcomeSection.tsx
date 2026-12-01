@@ -4,6 +4,7 @@ import { Text, TextInput, Button, ActivityIndicator } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { calendarApi, OUTCOME_KEYS, OUTCOME_META, TimelineItem } from '../../services/api/calendar';
+import { rtlRow } from '../../hooks/useRowDirection';
 
 // "Did the meeting happen?" + the event's timeline, shown inside the event edit form.
 // One tap on a status saves it right away (optional note goes into the timeline); tap the selected one again to clear.
@@ -34,7 +35,7 @@ export default function EventOutcomeSection({ org, eventId, outcome, awaiting, u
   const [addingNote, setAddingNote] = useState(false);
   const L = (he: string, en: string) => (isRTL ? he : en);
   const textAlign = isRTL ? ('right' as const) : ('left' as const);
-  const rowDir = isRTL ? ('row-reverse' as const) : ('row' as const);
+  const rowDir = rtlRow(isRTL);
 
   const load = useCallback(async () => {
     setLoading(true);

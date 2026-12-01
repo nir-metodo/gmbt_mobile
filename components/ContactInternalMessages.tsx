@@ -8,6 +8,7 @@ import { useRTL } from '../hooks/useRTL';
 import { useAuthStore } from '../stores/authStore';
 import { chatsApi } from '../services/api/chats';
 import { usersApi } from '../services/api/users';
+import { rtlRow } from '../hooks/useRowDirection';
 
 interface InternalMessage {
   messageId?: string;
@@ -235,7 +236,7 @@ export default function ContactInternalMessages({ contactPhone }: Props) {
           ) : null}
         </View>
 
-        <View style={[styles.composerActions, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+        <View style={[styles.composerActions, { flexDirection: rtlRow(isRTL) }]}>
           {composerMentions.length === 0 ? (
             <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, flex: 1 }}>
               {t('internalMessages.tagAtLeastOne', isHe ? 'יש לתייג לפחות משתמש אחד (@) כדי לשלוח.' : 'Tag at least one user (@) to send.')}
@@ -280,7 +281,7 @@ export default function ContactInternalMessages({ contactPhone }: Props) {
                 isUnreadForMe && { borderStartWidth: 4, borderStartColor: '#9333ea' },
               ]}
             >
-              <View style={[styles.cardHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+              <View style={[styles.cardHeader, { flexDirection: rtlRow(isRTL) }]}>
                 <View style={[styles.badge, { backgroundColor: 'rgba(147,51,234,0.12)' }]}>
                   <MaterialCommunityIcons name="message-text" size={12} color="#9333ea" />
                   <Text style={[styles.badgeText, { color: '#9333ea' }]}>
@@ -302,7 +303,7 @@ export default function ContactInternalMessages({ contactPhone }: Props) {
                 {item.messageText || ''}
               </Text>
 
-              <View style={[styles.cardFooter, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+              <View style={[styles.cardFooter, { flexDirection: rtlRow(isRTL) }]}>
                 <MaterialCommunityIcons name="account" size={13} color={theme.colors.onSurfaceVariant} />
                 <Text variant="labelSmall" numberOfLines={1} style={{ color: theme.colors.onSurfaceVariant, flexShrink: 1 }}>
                   {item.sentByName || (isHe ? 'לא ידוע' : 'Unknown')} • @{renderMentionNames(item)}

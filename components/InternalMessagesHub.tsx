@@ -28,6 +28,7 @@ import { useRTL } from '../hooks/useRTL';
 import { useAuthStore } from '../stores/authStore';
 import { chatsApi } from '../services/api/chats';
 import { usersApi } from '../services/api/users';
+import { rtlRow } from '../hooks/useRowDirection';
 
 type Scope = 'org' | 'user' | 'contact';
 
@@ -279,7 +280,7 @@ export default function InternalMessagesHub({ visible, onClose }: Props) {
             isUnreadForMe && { borderStartWidth: 4, borderStartColor: '#9333ea' },
           ]}
         >
-          <View style={[styles.cardHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          <View style={[styles.cardHeader, { flexDirection: rtlRow(isRTL) }]}>
             <View style={[styles.badge, { backgroundColor: 'rgba(147,51,234,0.12)' }]}>
               <MaterialCommunityIcons name="message-text" size={12} color="#9333ea" />
               <Text style={[styles.badgeText, { color: '#9333ea' }]}>
@@ -306,7 +307,7 @@ export default function InternalMessagesHub({ visible, onClose }: Props) {
             {item.messageText || ''}
           </Text>
 
-          <View style={[styles.cardFooter, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          <View style={[styles.cardFooter, { flexDirection: rtlRow(isRTL) }]}>
             <MaterialCommunityIcons name="account" size={13} color={theme.colors.onSurfaceVariant} />
             <Text variant="labelSmall" numberOfLines={1} style={{ color: theme.colors.onSurfaceVariant, flexShrink: 1 }}>
               {item.sentByName || (isHe ? 'לא ידוע' : 'Unknown')} • @{renderMentionNames(item)}
@@ -344,8 +345,8 @@ export default function InternalMessagesHub({ visible, onClose }: Props) {
           </View>
 
           {/* Toolbar: unread-only + new message */}
-          <View style={[styles.toolbar, { borderBottomColor: theme.colors.outline, flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-            <View style={[styles.unreadToggle, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          <View style={[styles.toolbar, { borderBottomColor: theme.colors.outline, flexDirection: rtlRow(isRTL) }]}>
+            <View style={[styles.unreadToggle, { flexDirection: rtlRow(isRTL) }]}>
               <Switch value={unreadOnly} onValueChange={setUnreadOnly} color={theme.colors.primary} />
               <Text variant="bodySmall" style={{ color: theme.colors.onSurface, marginHorizontal: 6 }}>
                 {t('internalMessages.unreadOnly', isHe ? 'לא נקראו בלבד' : 'Unread only')}
@@ -409,7 +410,7 @@ export default function InternalMessagesHub({ visible, onClose }: Props) {
                 ) : null}
               </View>
 
-              <View style={[styles.composerActions, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+              <View style={[styles.composerActions, { flexDirection: rtlRow(isRTL) }]}>
                 <TextInput
                   value={composerContact}
                   onChangeText={setComposerContact}
@@ -441,7 +442,7 @@ export default function InternalMessagesHub({ visible, onClose }: Props) {
             horizontal
             showsHorizontalScrollIndicator={false}
             style={styles.pillsScroll}
-            contentContainerStyle={[styles.scopePills, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}
+            contentContainerStyle={[styles.scopePills, { flexDirection: rtlRow(isRTL) }]}
           >
             {SCOPES.map((s) => {
               const active = scope === s.value;
@@ -467,7 +468,7 @@ export default function InternalMessagesHub({ visible, onClose }: Props) {
               horizontal
               showsHorizontalScrollIndicator={false}
               style={styles.pillsScroll}
-              contentContainerStyle={[styles.userPills, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}
+              contentContainerStyle={[styles.userPills, { flexDirection: rtlRow(isRTL) }]}
             >
               <Chip
                 selected={!targetUserId}

@@ -609,7 +609,7 @@ export default function EmailCampaignFormScreen() {
             disabled={saving}
             buttonColor={BRAND}
             icon={isRTL ? 'arrow-left' : 'arrow-right'}
-            contentStyle={{ flexDirection: isRTL ? 'row' : 'row-reverse' }}
+            contentStyle={{ flexDirection: 'row-reverse' }}
             style={{ flex: 1.4 }}
           >
             {he ? 'סקירה ואישור' : 'Review & confirm'}

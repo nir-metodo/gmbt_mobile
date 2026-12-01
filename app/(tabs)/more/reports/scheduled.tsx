@@ -8,6 +8,7 @@ import { useRTL } from '../../../../hooks/useRTL';
 import { useAuthStore } from '../../../../stores/authStore';
 import axiosInstance from '../../../../services/api/axiosInstance';
 import { ENDPOINTS } from '../../../../constants/api';
+import { rtlRow } from '../../../../hooks/useRowDirection';
 
 const BRAND = '#2563eb';
 
@@ -175,7 +176,7 @@ export default function ScheduledReportsScreen() {
                       >
                         {r.reportName || (isRTL ? meta.he : meta.en)}
                       </Text>
-                      <View style={[styles.metaRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                      <View style={[styles.metaRow, { flexDirection: rtlRow(isRTL) }]}>
                         <View style={[styles.freqBadge, { backgroundColor: meta.color + '18' }]}>
                           <Text style={{ color: meta.color, fontSize: 11, fontWeight: '700' }}>
                             {isRTL ? meta.he : meta.en}

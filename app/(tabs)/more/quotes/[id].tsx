@@ -308,8 +308,8 @@ export default function QuoteDetailScreen() {
     return () => clearTimeout(h);
   }, [inventorySearch]);
 
-  // Link the quote to the contact's lead: exactly one open lead -> linked automatically;
-  // several open leads -> the user picks (modal); none -> no link. Same rule as the web quote form.
+  // Link the quote to the contact's lead: the contact's latest open lead is linked automatically
+  // (changeable in the lead field); none -> no link. Same rule as the web quote form.
   const suggestLeadForPhone = useCallback(async (phone: string) => {
     setLeadChoices([]);
     if (!phone || !user?.organization) return;
@@ -319,11 +319,12 @@ export default function QuoteDetailScreen() {
       const raw = res.data;
       const list: any[] = Array.isArray(raw) ? raw : raw?.Data || raw?.data || [];
       const open = list.filter((l) => phoneKey(l.contactPhone || l.phoneNumber) === key && l.stageId !== 'won' && l.stageId !== 'lost');
-      if (open.length === 1) {
-        setFormLeadId(open[0].id);
-        setFormLeadTitle(open[0].title || '');
-      } else if (open.length > 1) {
-        setLeadChoices(open);
+      if (open.length > 0) {
+        // Default = the contact's LATEST open lead (changeable in the lead field).
+        const created = (l: any) => new Date(l.createdOn || l.createdAt || l.date || 0).getTime() || 0;
+        const latest = [...open].sort((a, b) => created(b) - created(a))[0];
+        setFormLeadId(latest.id);
+        setFormLeadTitle(latest.title || '');
       }
     } catch { /* no link - the quote is still created */ }
   }, [user?.organization]);
@@ -491,7 +492,7 @@ export default function QuoteDetailScreen() {
   }, [quote, openEditModeWithQuote, markClean]);
 
   const leaveScreen = useCallback(() => {
-    if (id === 'new' && prefillLeadId) {
+    if (id === 'new' && prefillLeadId && !router.canGoBack()) {
       router.replace({ pathname: '/(tabs)/leads/[id]', params: { id: prefillLeadId } });
     } else if (router.canGoBack()) {
       router.back();
@@ -635,7 +636,11 @@ export default function QuoteDetailScreen() {
     setContactSearching(true);
     contactDebounceRef.current = setTimeout(async () => {
       try {
-        const results = await contactsApi.search(user?.organization || '', text.trim() || ' ', 30);
+        // A phone-like search matches on the last 9 digits (05x… and 9725… both hit); anything else searches by name.
+        const typed = text.trim();
+        const digits = typed.replace(/\D/g, '');
+        const term = digits.length >= 5 && /^[\d\s+\-()]+$/.test(typed) ? digits.slice(-9) : typed;
+        const results = await contactsApi.search(user?.organization || '', term || ' ', 30);
         setContactResults(results);
       } catch { setContactResults([]); }
       finally { setContactSearching(false); }
@@ -663,6 +668,25 @@ export default function QuoteDetailScreen() {
     setContactResults([]);
     setContactPickerVisible(false);
     if (id === 'new' && phone) suggestLeadForPhone(phone);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  // Open the contact's own page (by contact id, else by phone like the lead screen does).
+  const goToContact = useCallback(() => {
+    const navId = formContactId || formContactPhone.replace(/\D/g, '');
+    if (navId) router.push({ pathname: '/(tabs)/contacts/[id]', params: { id: navId } });
+  }, [formContactId, formContactPhone, router]);
+
+  // The picker's search box was a phone number nobody has: use it as the quote's contact phone (no contact record).
+  const handleUseTypedPhone = useCallback((phone: string) => {
+    setSelectedContact(null);
+    setFormContactId('');
+    setFormContactName('');
+    setFormContactPhone(phone);
+    setContactSearch('');
+    setContactResults([]);
+    setContactPickerVisible(false);
+    if (id === 'new') suggestLeadForPhone(phone);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
@@ -865,7 +889,7 @@ export default function QuoteDetailScreen() {
       };
 
       if (id === 'new') {
-        await quotesApi.create(
+        const created = await quotesApi.create(
           user.organization,
           quoteData,
           user.uID || user.userId,
@@ -873,7 +897,14 @@ export default function QuoteDetailScreen() {
         );
         moveLeadToProposal();
         markClean();
-        leaveScreen();
+        const createdId = String(created?.Data?.id || created?.quoteId || created?.id || created?.Message || '');
+        if (createdId && !/\s/.test(createdId)) {
+          // Stay on the saved quote (it opens as a draft whose main action is "send via WhatsApp"); the header
+          // back button returns to wherever the user came from (chat / lead / list).
+          router.setParams({ id: createdId });
+        } else {
+          leaveScreen();
+        }
       } else {
         await quotesApi.update(
           user.organization,
@@ -892,7 +923,7 @@ export default function QuoteDetailScreen() {
     } finally {
       setSaving(false);
     }
-  }, [user, quote, id, formTitle, formContactName, formContactPhone, formContactId, formNotes, formTerms, formDate, formValidUntil, formItems, calculatedTotals, formDiscount, formDiscountType, formTax, formCurrency, formSalesperson, formSalespersonId, formLeadId, formLeadTitle, fetchQuote, fetchQuoteTimeline, leaveScreen, markClean, t]);
+  }, [user, quote, id, formTitle, formContactName, formContactPhone, formContactId, formNotes, formTerms, formDate, formValidUntil, formItems, calculatedTotals, formDiscount, formDiscountType, formTax, formCurrency, formSalesperson, formSalespersonId, formLeadId, formLeadTitle, fetchQuote, fetchQuoteTimeline, leaveScreen, markClean, router, t]);
 
   // One-tap status change (chips / primary button). Saved immediately, rolled back on failure.
   const handleChangeStatus = useCallback(async (newStatus: string) => {
@@ -1281,32 +1312,35 @@ export default function QuoteDetailScreen() {
 
 
             {/* Contact Picker */}
-            {selectedContact ? (
-              <Pressable
-                onPress={openContactPicker}
-                style={[styles.selectedContactCard, { backgroundColor: theme.colors.primaryContainer, borderColor: theme.colors.primary }]}
-              >
+            {(formContactName || formContactPhone) ? (
+              // ONE contact field (name + phone together): tapping the contact opens its page, the search icon swaps it
+              // for another contact (by name or phone), the X clears it.
+              <View style={[styles.selectedContactCard, { backgroundColor: theme.colors.primaryContainer, borderColor: theme.colors.primary }]}>
                 <View style={[styles.selectedContactRow, { flexDirection }]}>
-                  <View style={[styles.contactAvatarSm, { backgroundColor: theme.colors.primary }]}>
-                    <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>
-                      {getInitials(selectedContact.fullName || selectedContact.name || '')}
-                    </Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text variant="bodyMedium" style={{ color: theme.colors.primary, fontWeight: '700', textAlign }}>
-                      {selectedContact.fullName || selectedContact.name}
-                    </Text>
-                    {(selectedContact.phoneNumber || (selectedContact as any).phone) ? (
-                      <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, textAlign }}>
-                        {selectedContact.phoneNumber || (selectedContact as any).phone}
+                  <Pressable onPress={goToContact} style={[{ flex: 1, alignItems: 'center', gap: 10 }, { flexDirection }]}>
+                    <View style={[styles.contactAvatarSm, { backgroundColor: theme.colors.primary }]}>
+                      <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>
+                        {getInitials(formContactName || formContactPhone)}
                       </Text>
-                    ) : null}
-                  </View>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text variant="bodyMedium" style={{ color: theme.colors.primary, fontWeight: '700', textAlign }} numberOfLines={1}>
+                        {formContactName || formContactPhone}
+                      </Text>
+                      {formContactName && formContactPhone ? (
+                        <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, textAlign }}>
+                          {formContactPhone}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <MaterialCommunityIcons name={isRTL ? 'chevron-left' : 'chevron-right'} size={20} color={theme.colors.primary} />
+                  </Pressable>
+                  <IconButton icon="account-search" size={20} iconColor={theme.colors.primary} onPress={openContactPicker} style={{ margin: 0 }} />
                   <TouchableOpacity onPress={clearContact} hitSlop={8}>
                     <MaterialCommunityIcons name="close-circle" size={20} color={theme.colors.primary} />
                   </TouchableOpacity>
                 </View>
-              </Pressable>
+              </View>
             ) : (
               <Pressable
                 onPress={openContactPicker}
@@ -1327,19 +1361,6 @@ export default function QuoteDetailScreen() {
                 </View>
               </Pressable>
             )}
-
-            <TextInput
-              label={t('quotes.contactPhone')}
-              value={formContactPhone}
-              onChangeText={setFormContactPhone}
-              mode="outlined"
-              style={styles.formInput}
-              contentStyle={{ textAlign }}
-              outlineColor={theme.colors.outline}
-              activeOutlineColor={theme.colors.primary}
-              keyboardType="phone-pad"
-              right={<TextInput.Icon icon="phone" />}
-            />
           </View>
 
           {/* Items */}
@@ -1922,6 +1943,22 @@ export default function QuoteDetailScreen() {
             keyExtractor={(item) => item.id || (item as any).contactId || String(Math.random())}
             style={{ maxHeight: 380 }}
             keyboardShouldPersistTaps="handled"
+            ListHeaderComponent={(() => {
+              const typed = contactSearch.trim();
+              const digits = typed.replace(/\D/g, '');
+              if (digits.length < 7 || !/^[\d\s+\-()]+$/.test(typed)) return null;
+              return (
+                <TouchableOpacity
+                  style={[styles.inventoryRow, { flexDirection, borderBottomColor: theme.colors.outlineVariant }]}
+                  onPress={() => handleUseTypedPhone(digits)}
+                >
+                  <MaterialCommunityIcons name="phone-plus" size={22} color={theme.colors.primary} style={{ marginHorizontal: 6 }} />
+                  <Text variant="bodyMedium" style={{ color: theme.colors.primary, fontWeight: '600', flex: 1, textAlign }}>
+                    {isRTL ? `השתמש במספר ${digits}` : `Use number ${digits}`}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })()}
             renderItem={({ item }) => (
               <TouchableOpacity
                 style={[styles.inventoryRow, { flexDirection, borderBottomColor: theme.colors.outlineVariant }]}

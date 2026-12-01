@@ -24,6 +24,7 @@ import {
   ReminderRow,
   formatDateTimeSafe,
 } from './tasks/TaskFormParts';
+import { rtlRow } from '../hooks/useRowDirection';
 
 export interface TaskRelatedTo {
   type: 'contact' | 'lead' | 'order' | 'case' | 'quote' | 'invoice' | string;
@@ -346,7 +347,7 @@ export default function AddTaskSheet({
                 right={<FormTagAdd onPress={addTag} />}
               />
               {tags.length > 0 && (
-                <View style={[styles.tagsRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                <View style={[styles.tagsRow, { flexDirection: rtlRow(isRTL) }]}>
                   {tags.map((tag) => (
                     <Chip
                       key={tag}

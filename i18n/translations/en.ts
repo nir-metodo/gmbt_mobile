@@ -456,7 +456,7 @@ export default {
   },
   quotes: {
     title: 'Quotes',
-    searchPlaceholder: 'Search quotes...',
+    searchPlaceholder: 'Search: customer, phone, number, description, amount...',
     addQuote: 'Add Quote',
     quoteShort: 'Quote',
     editQuote: 'Edit Quote',

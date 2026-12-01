@@ -95,7 +95,16 @@ async function isConversationOpen(organization: string, phone: string, fromNumbe
 
 /** '' for single-number orgs (the backend uses the only number); otherwise the number this contact talks to. */
 export async function resolveFromNumberId(user: SenderUser, organization: string, phone: string): Promise<string> {
-  const numbers = user.wabaNumbers || [];
+  // The numbers come from the server (like the web and the chat screen) — the login payload's `wabaNumbers` is often missing,
+  // which made a multi-number org look single-number: the 24h window was then checked without a number and the document went
+  // out from the default number the customer never wrote to ("חלון 24 שעות נסגר").
+  let numbers: WabaNumberInfo[] = [];
+  try {
+    const res = await axiosInstance.get('/api/Webhooks/GetWhatsAppNumbers', { params: { organization } });
+    const fetched = res.data?.Numbers || res.data?.numbers;
+    if (Array.isArray(fetched)) numbers = fetched;
+  } catch { /* fall back to the login payload */ }
+  if (numbers.length === 0) numbers = user.wabaNumbers || [];
   if (numbers.length <= 1) return '';
   const assigned = user.assignedWhatsAppNumbers || [];
   let messages: any[] = [];

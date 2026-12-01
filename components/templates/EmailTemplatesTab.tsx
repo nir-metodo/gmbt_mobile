@@ -11,6 +11,7 @@ import { ListToolbar } from '../ListToolbar';
 import EmailHtmlPreview from '../campaigns/email/EmailHtmlPreview';
 import { emailCampaignsApi, type EmailTemplateInfo } from '../../services/api/emailCampaigns';
 import { WEB_APP_BASE_URL } from '../../constants/api';
+import { rtlRow } from '../../hooks/useRowDirection';
 
 /** Email templates: browse + preview, start an email campaign. Designing a new template opens the web editor. */
 export default function EmailTemplatesTab() {
@@ -87,7 +88,7 @@ export default function EmailTemplatesTab() {
       <Modal visible={!!selected} transparent animationType="slide" onRequestClose={() => setSelected(null)}>
         <Pressable style={styles.overlay} onPress={() => setSelected(null)}>
           <Pressable style={[styles.sheet, { backgroundColor: theme.colors.surface, paddingBottom: insets.bottom + 12 }]} onPress={(e) => e.stopPropagation()}>
-            <View style={[styles.rowBetween, { flexDirection: isRTL ? 'row-reverse' : 'row', marginBottom: 6 }]}>
+            <View style={[styles.rowBetween, { flexDirection: rtlRow(isRTL), marginBottom: 6 }]}>
               <Text numberOfLines={1} style={[styles.name, { flex: 1, color: theme.colors.onSurface, textAlign }]}>{selected?.name}</Text>
               <IconButton icon="close" size={20} onPress={() => setSelected(null)} />
             </View>
