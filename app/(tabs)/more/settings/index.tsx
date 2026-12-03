@@ -744,7 +744,7 @@ export default function SettingsScreen() {
             label={t('settings.contactSupport')}
             isRTL={isRTL}
             themeColors={theme.colors}
-            onPress={() => Linking.openURL('mailto:support@gambot.co.il')}
+            onPress={() => Linking.openURL('mailto:info@gambot.co.il')}
             right={<MaterialCommunityIcons name="open-in-new" size={18} color={theme.colors.onSurfaceVariant} />}
           />
         </Surface>

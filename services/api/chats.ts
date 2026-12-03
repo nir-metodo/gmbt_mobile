@@ -1,6 +1,6 @@
 import axiosInstance from './axiosInstance';
 import { ENDPOINTS } from '../../constants/api';
-import type { Message, Template, QuickMessage } from '../../types';
+import type { Message, Template, QuickMessage, QuickMessageMedia, QuickMessageVisibility } from '../../types';
 import { isKeyedChat } from '../../utils/channels';
 
 export const chatsApi = {
@@ -411,6 +411,8 @@ export const chatsApi = {
     messageText: string,
     createdById?: string,
     createdByName?: string,
+    media?: QuickMessageMedia,
+    visibility?: QuickMessageVisibility,
   ): Promise<any> {
     const response = await axiosInstance.post(ENDPOINTS.CREATE_QUICK_MESSAGE, {
       organizationName: organization,
@@ -418,6 +420,8 @@ export const chatsApi = {
       createdByName: createdByName || '',
       shortcut,
       messageText,
+      ...(media && media.mediaUrl ? media : {}),
+      ...(visibility ? visibility : {}),
     });
     return response.data;
   },
@@ -428,12 +432,17 @@ export const chatsApi = {
     messageId: string,
     shortcut: string,
     messageText: string,
+    media?: QuickMessageMedia,
+    visibility?: QuickMessageVisibility,
   ): Promise<any> {
     const response = await axiosInstance.post(ENDPOINTS.UPDATE_QUICK_MESSAGE, {
       organizationName: organization,
       messageId,
       shortcut,
       messageText,
+      // Sent whenever the caller passes media state: an empty mediaUrl removes the attached media (server contract).
+      ...(media ? media : {}),
+      ...(visibility ? visibility : {}),
     });
     return response.data;
   },

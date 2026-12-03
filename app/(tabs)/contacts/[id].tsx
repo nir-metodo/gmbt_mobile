@@ -36,6 +36,8 @@ import { usersApi } from '../../../services/api/users';
 import { tasksApi } from '../../../services/api/tasks';
 import { quotesApi } from '../../../services/api/quotes';
 import { phoneCallsApi } from '../../../services/api/phoneCalls';
+import { ordersApi } from '../../../services/api/orders';
+import { paymentsApi } from '../../../services/api/payments';
 import axiosInstance from '../../../services/api/axiosInstance';
 import { ENDPOINTS } from '../../../constants/api';
 import { placeSmartCall } from '../../../utils/phoneCall';
@@ -142,7 +144,7 @@ export default function ContactDetailScreen() {
   const [tagInput, setTagInput] = useState('');
   const [timelineEvents, setTimelineEvents] = useState<any[]>([]);
   const [timelineLoading, setTimelineLoading] = useState(false);
-  const [relatedRecords, setRelatedRecords] = useState<any>({ tables: [], leads: [], quotes: [], tasks: [], calls: [] });
+  const [relatedRecords, setRelatedRecords] = useState<any>({ tables: [], leads: [], quotes: [], tasks: [], calls: [], cases: [], orders: [], payments: [] });
   const [relatedLoading, setRelatedLoading] = useState(false);
   const [orgUsers, setOrgUsers] = useState<any[]>([]);
   const [orgUsersLoading, setOrgUsersLoading] = useState(false);
@@ -265,12 +267,25 @@ export default function ContactDetailScreen() {
     if (!organization || !contact) return;
     setRelatedLoading(true);
     try {
-      const [related, leads, quotesRes, calls] = await Promise.all([
+      const phoneDigits = String(contact.phoneNumber || contact.id || '').replace(/\D/g, '');
+      const tail9 = (v: any) => String(v || '').replace(/\D/g, '').slice(-9);
+      const myTail = tail9(phoneDigits);
+      const [related, leads, quotesRes, calls, casesRes, ordersAll, txAll] = await Promise.all([
         contactsApi.getRelatedRecords(organization, contact.id).catch(() => null),
         contactsApi.getLeadsByContact(organization, contact.phoneNumber || '').catch(() => []),
         quotesApi.getAll(organization, undefined, undefined, 1, 500, contact.phoneNumber || contact.id || '').catch(() => ({ data: [], total: 0 })),
         contact.phoneNumber ? phoneCallsApi.getCallsByContact(organization, contact.phoneNumber).catch(() => []) : Promise.resolve([]),
+        phoneDigits
+          ? axiosInstance.post(ENDPOINTS.GET_CASES_BY_CONTACT, { organization, contactPhone: phoneDigits, phoneNumber: phoneDigits }).then((r) => r.data).catch(() => [])
+          : Promise.resolve([]),
+        myTail.length >= 7 ? ordersApi.getAll(organization).catch(() => []) : Promise.resolve([]),
+        myTail.length >= 7 ? paymentsApi.getTransactions(organization).catch(() => []) : Promise.resolve([]),
       ]);
+      const casesList = Array.isArray(casesRes) ? casesRes : casesRes?.Cases || casesRes?.Data || casesRes?.data || [];
+      const contactOrders = (Array.isArray(ordersAll) ? ordersAll : []).filter((o: any) => tail9(o.customerPhone) === myTail);
+      const contactPayments = (Array.isArray(txAll) ? txAll : []).filter(
+        (p: any) => tail9(p.customerPhone) === myTail || (p.linkedRecordType === 'contact' && String(p.linkedRecordId || '') === String(contact.id)),
+      );
       const allQuotes = Array.isArray(quotesRes?.data) ? quotesRes.data : [];
       const contactQuotes = allQuotes.filter(
         (q: any) =>
@@ -283,9 +298,12 @@ export default function ContactDetailScreen() {
         leads: Array.isArray(leads) ? leads : [],
         quotes: contactQuotes.length > 0 ? contactQuotes : allQuotes,
         calls: Array.isArray(calls) ? calls : [],
+        cases: Array.isArray(casesList) ? casesList : [],
+        orders: contactOrders,
+        payments: contactPayments,
       });
     } catch {
-      setRelatedRecords({ tables: [], leads: [], quotes: [], calls: [] });
+      setRelatedRecords({ tables: [], leads: [], quotes: [], calls: [], cases: [], orders: [], payments: [] });
     } finally {
       setRelatedLoading(false);
     }
@@ -2041,7 +2059,7 @@ function RelatedRecordsSection({
   flexDirection,
   router,
 }: {
-  data: { tables: any[]; leads: any[]; quotes?: any[]; calls?: any[] };
+  data: { tables: any[]; leads: any[]; quotes?: any[]; calls?: any[]; cases?: any[]; orders?: any[]; payments?: any[] };
   loading: boolean;
   theme: any;
   t: any;
@@ -2051,6 +2069,7 @@ function RelatedRecordsSection({
 }) {
   const orgId = useAuthStore((s) => s.user?.organization) || '';
   const [openCallId, setOpenCallId] = useState<string | null>(null);
+  const [activeType, setActiveType] = useState<string>('all');
   if (loading) {
     return (
       <View style={styles.sectionEmpty}>
@@ -2063,7 +2082,23 @@ function RelatedRecordsSection({
   const hasQuotes = (data.quotes?.length ?? 0) > 0;
   const hasTables = (data.tables?.length ?? 0) > 0;
   const hasCalls = (data.calls?.length ?? 0) > 0;
-  const hasAny = hasLeads || hasQuotes || hasTables || hasCalls;
+  const hasCases = (data.cases?.length ?? 0) > 0;
+  const hasOrders = (data.orders?.length ?? 0) > 0;
+  const hasPayments = (data.payments?.length ?? 0) > 0;
+  const hasAny = hasLeads || hasQuotes || hasTables || hasCalls || hasCases || hasOrders || hasPayments;
+
+  // Type picker: only the types this contact actually has records of.
+  const typeChips = [
+    { key: 'leads', label: t('tabs.leads'), icon: 'account-convert', count: data.leads?.length ?? 0 },
+    { key: 'cases', label: t('contacts.relatedCases', 'פניות'), icon: 'briefcase-outline', count: data.cases?.length ?? 0 },
+    { key: 'quotes', label: t('tabs.quotes'), icon: 'file-document-outline', count: data.quotes?.length ?? 0 },
+    { key: 'payments', label: t('contacts.relatedPayments', 'סליקה'), icon: 'credit-card-outline', count: data.payments?.length ?? 0 },
+    { key: 'calls', label: t('phoneCalls.title'), icon: 'phone-log', count: data.calls?.length ?? 0 },
+    { key: 'orders', label: t('contacts.relatedOrders', 'הזמנות'), icon: 'cart-outline', count: data.orders?.length ?? 0 },
+    { key: 'tables', label: t('contacts.relatedTables', 'טבלאות'), icon: 'table-large', count: data.tables?.length ?? 0 },
+  ].filter((c) => c.count > 0);
+  const selectedType = activeType === 'all' || typeChips.some((c) => c.key === activeType) ? activeType : 'all';
+  const show = (k: string) => selectedType === 'all' || selectedType === k;
 
   if (!hasAny) {
     return (
@@ -2083,100 +2118,28 @@ function RelatedRecordsSection({
 
   return (
     <View style={styles.sectionContent}>
-      {hasCalls ? (
-        <View style={{ marginBottom: 16 }}>
-          <View style={[styles.relatedHeader, { flexDirection }]}>
-            <MaterialCommunityIcons name="phone-log" size={18} color="#2e6155" />
-            <Text variant="titleSmall" style={{ color: theme.colors.onSurface, fontWeight: '700' }}>
-              {t('phoneCalls.title')} ({data.calls?.length ?? 0})
-            </Text>
-          </View>
-          {(data.calls ?? []).map((call: any) => {
-            const missed = call.status === 'missed';
-            const icon = missed ? 'phone-missed' : call.direction === 'inbound' ? 'phone-incoming' : 'phone-outgoing';
-            const color = missed ? '#E63946' : call.direction === 'inbound' ? '#2A9D8F' : '#2e6155';
-            const when = call.createdAt ? formatDate(/[zZ]|[+-]\d{2}:?\d{2}$/.test(call.createdAt) ? call.createdAt : call.createdAt + 'Z', 'dd/MM/yyyy HH:mm') : '';
+      {typeChips.length > 1 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.timelineFilterBar} contentContainerStyle={{ gap: 6, paddingHorizontal: 4 }}>
+          {[{ key: 'all', label: t('common.all'), icon: 'view-grid-outline', count: 0 }, ...typeChips].map((f) => {
+            const isActive = selectedType === f.key;
             return (
-              <React.Fragment key={call.id}>
               <Pressable
-                onPress={() => setOpenCallId((cur) => (cur === call.id ? null : call.id))}
-                style={[styles.relatedCard, { backgroundColor: theme.colors.surfaceVariant, flexDirection }]}
+                key={f.key}
+                onPress={() => setActiveType(f.key)}
+                style={[styles.timelineFilterChip, { backgroundColor: isActive ? theme.colors.primary : theme.colors.surfaceVariant }]}
               >
-                <MaterialCommunityIcons name={icon as any} size={20} color={color} />
-                <View style={{ flex: 1 }}>
-                  <Text variant="bodyMedium" style={{ color: theme.colors.onSurface, fontWeight: '600', textAlign: isRTL ? 'right' : 'left' }}>
-                    {t(call.direction === 'inbound' ? 'phoneCalls.inbound' : 'phoneCalls.outbound')} · {formatPhoneNumber(call.phoneNumber)}
-                  </Text>
-                  <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 2, textAlign: isRTL ? 'right' : 'left' }}>
-                    {when}{call.duration > 0 ? ` · ${Math.floor(call.duration / 60)}:${String(call.duration % 60).padStart(2, '0')}` : ''}
-                    {call.agentName && !/^gambot$/i.test(call.agentName) ? ` · ${call.agentName}` : ''}
-                  </Text>
-                </View>
-                {call.recordingUrl ? (
-                  <MaterialCommunityIcons name="microphone" size={18} color="#FF6B35" />
-                ) : null}
-                <MaterialCommunityIcons name={openCallId === call.id ? 'chevron-up' : 'chevron-down'} size={20} color={theme.colors.onSurfaceVariant} />
+                <MaterialCommunityIcons name={f.icon as any} size={14} color={isActive ? '#fff' : theme.colors.onSurfaceVariant} />
+                <Text style={[styles.timelineFilterLabel, { color: isActive ? '#fff' : theme.colors.onSurfaceVariant }]}>{f.label}</Text>
+                {f.key !== 'all' && (
+                  <Text style={[styles.timelineFilterCount, { color: isActive ? '#fff' : theme.colors.onSurfaceVariant }]}>{f.count}</Text>
+                )}
               </Pressable>
-              {openCallId === call.id ? (
-                <View style={{ paddingHorizontal: 4, paddingBottom: 8 }}>
-                  <CallDetailPanel call={call} org={orgId} isRTL={isRTL} t={t} themeColors={theme.colors} />
-                </View>
-              ) : null}
-              </React.Fragment>
             );
           })}
-        </View>
-      ) : null}
+        </ScrollView>
+      )}
 
-      {hasQuotes ? (
-        <View style={{ marginBottom: 16 }}>
-          <View style={[styles.relatedHeader, { flexDirection }]}>
-            <MaterialCommunityIcons name="file-document-outline" size={18} color="#8b5cf6" />
-            <Text variant="titleSmall" style={{ color: theme.colors.onSurface, fontWeight: '700' }}>
-              {t('tabs.quotes')} ({data.quotes?.length ?? 0})
-            </Text>
-          </View>
-          {(data.quotes ?? []).map((quote: any) => (
-            <Pressable
-              key={quote.id}
-              onPress={() => router.push({ pathname: '/(tabs)/more/quotes/[id]', params: { id: quote.id } })}
-              style={[styles.relatedCard, { backgroundColor: theme.colors.surfaceVariant, flexDirection }]}
-            >
-              <View style={{ flex: 1 }}>
-                <Text variant="bodyMedium" style={{ color: theme.colors.onSurface, fontWeight: '600', textAlign: isRTL ? 'right' : 'left' }}>
-                  {quote.title || quote.quoteNumber || quote.id}
-                </Text>
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 3, flexWrap: 'wrap' }}>
-                  {quote.status ? (
-                    <View style={{ backgroundColor: '#8b5cf620', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 }}>
-                      <Text variant="labelSmall" style={{ color: '#8b5cf6', fontWeight: '600' }}>
-                        {quote.status}
-                      </Text>
-                    </View>
-                  ) : null}
-                  {quote.total != null ? (
-                    <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                      {quote.total} {quote.currency || '₪'}
-                    </Text>
-                  ) : null}
-                  {quote.createdOn ? (
-                    <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                      {formatDate(quote.createdOn)}
-                    </Text>
-                  ) : null}
-                </View>
-              </View>
-              <MaterialCommunityIcons
-                name={isRTL ? 'chevron-left' : 'chevron-right'}
-                size={18}
-                color={theme.colors.onSurfaceVariant}
-              />
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-
-      {hasLeads ? (
+      {hasLeads && show('leads') ? (
         <View style={{ marginBottom: 16 }}>
           <View style={[styles.relatedHeader, { flexDirection }]}>
             <MaterialCommunityIcons name="account-convert" size={18} color="#2e6155" />
@@ -2227,7 +2190,219 @@ function RelatedRecordsSection({
         </View>
       ) : null}
 
-      {data.tables.map((table: any) => {
+      {hasCases && show('cases') ? (
+        <View style={{ marginBottom: 16 }}>
+          <View style={[styles.relatedHeader, { flexDirection }]}>
+            <MaterialCommunityIcons name="briefcase-outline" size={18} color="#FF6B35" />
+            <Text variant="titleSmall" style={{ color: theme.colors.onSurface, fontWeight: '700' }}>
+              {t('contacts.relatedCases', 'פניות')} ({data.cases?.length ?? 0})
+            </Text>
+          </View>
+          {(data.cases ?? []).map((c: any) => (
+            <Pressable
+              key={c.id}
+              onPress={() => router.push({ pathname: '/(tabs)/more/cases/[id]', params: { id: c.id } } as any)}
+              style={[styles.relatedCard, { backgroundColor: theme.colors.surfaceVariant, flexDirection }]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text variant="bodyMedium" style={{ color: theme.colors.onSurface, fontWeight: '600', textAlign: isRTL ? 'right' : 'left' }}>
+                  {c.title || c.subject || c.caseNumber || c.id}
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 3, flexWrap: 'wrap' }}>
+                  {(c.stageName || c.statusName || c.status) ? (
+                    <View style={{ backgroundColor: '#FF6B3520', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 }}>
+                      <Text variant="labelSmall" style={{ color: '#FF6B35', fontWeight: '600' }}>
+                        {c.stageName || c.statusName || c.status}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {(c.createdOn || c.createdAt) ? (
+                    <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                      {formatDate(c.createdOn || c.createdAt)}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+              <MaterialCommunityIcons name={isRTL ? 'chevron-left' : 'chevron-right'} size={18} color={theme.colors.onSurfaceVariant} />
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      {hasQuotes && show('quotes') ? (
+        <View style={{ marginBottom: 16 }}>
+          <View style={[styles.relatedHeader, { flexDirection }]}>
+            <MaterialCommunityIcons name="file-document-outline" size={18} color="#8b5cf6" />
+            <Text variant="titleSmall" style={{ color: theme.colors.onSurface, fontWeight: '700' }}>
+              {t('tabs.quotes')} ({data.quotes?.length ?? 0})
+            </Text>
+          </View>
+          {(data.quotes ?? []).map((quote: any) => (
+            <Pressable
+              key={quote.id}
+              onPress={() => router.push({ pathname: '/(tabs)/more/quotes/[id]', params: { id: quote.id } })}
+              style={[styles.relatedCard, { backgroundColor: theme.colors.surfaceVariant, flexDirection }]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text variant="bodyMedium" style={{ color: theme.colors.onSurface, fontWeight: '600', textAlign: isRTL ? 'right' : 'left' }}>
+                  {quote.title || quote.quoteNumber || quote.id}
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 3, flexWrap: 'wrap' }}>
+                  {quote.status ? (
+                    <View style={{ backgroundColor: '#8b5cf620', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 }}>
+                      <Text variant="labelSmall" style={{ color: '#8b5cf6', fontWeight: '600' }}>
+                        {quote.status}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {quote.total != null ? (
+                    <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                      {quote.total} {quote.currency || '₪'}
+                    </Text>
+                  ) : null}
+                  {quote.createdOn ? (
+                    <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                      {formatDate(quote.createdOn)}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+              <MaterialCommunityIcons
+                name={isRTL ? 'chevron-left' : 'chevron-right'}
+                size={18}
+                color={theme.colors.onSurfaceVariant}
+              />
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {hasPayments && show('payments') ? (
+        <View style={{ marginBottom: 16 }}>
+          <View style={[styles.relatedHeader, { flexDirection }]}>
+            <MaterialCommunityIcons name="credit-card-outline" size={18} color="#0ea5e9" />
+            <Text variant="titleSmall" style={{ color: theme.colors.onSurface, fontWeight: '700' }}>
+              {t('contacts.relatedPayments', 'סליקה')} ({data.payments?.length ?? 0})
+            </Text>
+          </View>
+          {(data.payments ?? []).map((p: any, i: number) => {
+            const paid = p.status === 'paid';
+            const color = paid ? '#2A9D8F' : p.status === 'failed' ? '#E63946' : '#f59e0b';
+            const label = paid ? t('contacts.paymentPaid', 'שולם') : p.status === 'failed' ? t('contacts.paymentFailed', 'נכשל') : t('contacts.paymentPending', 'ממתין');
+            const raw = p.paidAt || p.createdAt;
+            const sec = raw && typeof raw === 'object' ? raw._seconds : null;
+            const when = sec ? formatDate(new Date(sec * 1000).toISOString()) : typeof raw === 'string' ? formatDate(raw) : '';
+            return (
+              <View key={p.id || p.transactionId || i} style={[styles.relatedCard, { backgroundColor: theme.colors.surfaceVariant, flexDirection }]}>
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodyMedium" style={{ color: theme.colors.onSurface, fontWeight: '600', textAlign: isRTL ? 'right' : 'left' }}>
+                    ₪{p.amount}{p.description ? ` · ${p.description}` : ''}
+                  </Text>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 3, flexWrap: 'wrap' }}>
+                    <View style={{ backgroundColor: color + '20', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 }}>
+                      <Text variant="labelSmall" style={{ color, fontWeight: '600' }}>{label}</Text>
+                    </View>
+                    {p.invoiceNumber ? (
+                      <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>#{p.invoiceNumber}</Text>
+                    ) : null}
+                    {when ? (
+                      <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>{when}</Text>
+                    ) : null}
+                  </View>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {hasCalls && show('calls') ? (
+        <View style={{ marginBottom: 16 }}>
+          <View style={[styles.relatedHeader, { flexDirection }]}>
+            <MaterialCommunityIcons name="phone-log" size={18} color="#2e6155" />
+            <Text variant="titleSmall" style={{ color: theme.colors.onSurface, fontWeight: '700' }}>
+              {t('phoneCalls.title')} ({data.calls?.length ?? 0})
+            </Text>
+          </View>
+          {(data.calls ?? []).map((call: any) => {
+            const missed = call.status === 'missed';
+            const icon = missed ? 'phone-missed' : call.direction === 'inbound' ? 'phone-incoming' : 'phone-outgoing';
+            const color = missed ? '#E63946' : call.direction === 'inbound' ? '#2A9D8F' : '#2e6155';
+            const when = call.createdAt ? formatDate(/[zZ]|[+-]\d{2}:?\d{2}$/.test(call.createdAt) ? call.createdAt : call.createdAt + 'Z', 'dd/MM/yyyy HH:mm') : '';
+            return (
+              <React.Fragment key={call.id}>
+              <Pressable
+                onPress={() => setOpenCallId((cur) => (cur === call.id ? null : call.id))}
+                style={[styles.relatedCard, { backgroundColor: theme.colors.surfaceVariant, flexDirection }]}
+              >
+                <MaterialCommunityIcons name={icon as any} size={20} color={color} />
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodyMedium" style={{ color: theme.colors.onSurface, fontWeight: '600', textAlign: isRTL ? 'right' : 'left' }}>
+                    {t(call.direction === 'inbound' ? 'phoneCalls.inbound' : 'phoneCalls.outbound')} · {formatPhoneNumber(call.phoneNumber)}
+                  </Text>
+                  <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 2, textAlign: isRTL ? 'right' : 'left' }}>
+                    {when}{call.duration > 0 ? ` · ${Math.floor(call.duration / 60)}:${String(call.duration % 60).padStart(2, '0')}` : ''}
+                    {call.agentName && !/^gambot$/i.test(call.agentName) ? ` · ${call.agentName}` : ''}
+                  </Text>
+                </View>
+                {call.recordingUrl ? (
+                  <MaterialCommunityIcons name="microphone" size={18} color="#FF6B35" />
+                ) : null}
+                <MaterialCommunityIcons name={openCallId === call.id ? 'chevron-up' : 'chevron-down'} size={20} color={theme.colors.onSurfaceVariant} />
+              </Pressable>
+              {openCallId === call.id ? (
+                <View style={{ paddingHorizontal: 4, paddingBottom: 8 }}>
+                  <CallDetailPanel call={call} org={orgId} isRTL={isRTL} t={t} themeColors={theme.colors} />
+                </View>
+              ) : null}
+              </React.Fragment>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {hasOrders && show('orders') ? (
+        <View style={{ marginBottom: 16 }}>
+          <View style={[styles.relatedHeader, { flexDirection }]}>
+            <MaterialCommunityIcons name="cart-outline" size={18} color="#10b981" />
+            <Text variant="titleSmall" style={{ color: theme.colors.onSurface, fontWeight: '700' }}>
+              {t('contacts.relatedOrders', 'הזמנות')} ({data.orders?.length ?? 0})
+            </Text>
+          </View>
+          {(data.orders ?? []).map((o: any) => (
+            <Pressable
+              key={o.id}
+              onPress={() => router.push({ pathname: '/(tabs)/more/orders/[id]', params: { id: o.id } } as any)}
+              style={[styles.relatedCard, { backgroundColor: theme.colors.surfaceVariant, flexDirection }]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text variant="bodyMedium" style={{ color: theme.colors.onSurface, fontWeight: '600', textAlign: isRTL ? 'right' : 'left' }}>
+                  {o.orderNumber ? `#${o.orderNumber}` : o.id}
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 3, flexWrap: 'wrap' }}>
+                  {o.status ? (
+                    <View style={{ backgroundColor: '#10b98120', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 }}>
+                      <Text variant="labelSmall" style={{ color: '#10b981', fontWeight: '600' }}>{o.status}</Text>
+                    </View>
+                  ) : null}
+                  {(o.totalAmount ?? o.total) != null ? (
+                    <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                      {o.currency === 'ILS' || !o.currency ? '₪' : o.currency}{o.totalAmount ?? o.total}
+                    </Text>
+                  ) : null}
+                  {(o.createdAt || o.createdOn) ? (
+                    <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                      {formatDate(o.createdAt || o.createdOn)}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+              <MaterialCommunityIcons name={isRTL ? 'chevron-left' : 'chevron-right'} size={18} color={theme.colors.onSurfaceVariant} />
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      {show('tables') && data.tables.map((table: any) => {
         const records: any[] = table.records || [];
         // Collect all column keys across records to display as fields
         const columnKeys = table.columns

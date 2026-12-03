@@ -239,7 +239,7 @@ export default function AfterCallSheet({ visible, call, onDismiss, onAction }: A
                     {t('phoneCalls.aiSummary')}
                   </Text>
                 </View>
-                <Text variant="bodyMedium" style={{ color: theme.colors.onSurface, textAlign: isRTL ? 'right' : 'left', marginTop: 6 }}>
+                <Text variant="bodyMedium" style={{ color: theme.colors.onSurface, marginTop: 6, textAlign: 'auto', writingDirection: isRTL || /[\u0590-\u05FF]/.test(summary) ? 'rtl' : 'ltr' }}>
                   {summary}
                 </Text>
               </Surface>

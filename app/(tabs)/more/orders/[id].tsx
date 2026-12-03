@@ -500,7 +500,8 @@ export default function OrderDetailScreen() {
         await ordersApi.update(user.organization, id, payload, user.uID || user.userId, user.fullname);
         appCache.invalidate(`orders_${user.organization}`);
         markClean();
-        await fetchOrder();
+        // Saved an existing order → leave the form and return to where the user came from.
+        leaveScreen();
         return;
       }
 
@@ -523,7 +524,7 @@ export default function OrderDetailScreen() {
     user, formCustomerName, formCustomerPhone, formCustomerEmail, formShippingAddress,
     formStatus, formPaymentMethod, formIsPaid, formOrderNumber, formNotes,
     formItems, formDiscount, formTax, totals, router, t, dynamicData, selectedContact,
-    order, id, isNew, fetchOrder, markClean,
+    order, id, isNew, markClean, leaveScreen,
   ]);
 
   // ══ Loading / Error screens ═══════════════════════════════════════

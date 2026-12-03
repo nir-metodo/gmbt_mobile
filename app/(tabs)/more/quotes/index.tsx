@@ -30,7 +30,7 @@ import { useMultiSelect, SelectionHeader, BulkActionBar, type BulkAction } from 
 import { invoicesApi } from '../../../../services/api/invoices';
 import { usersApi } from '../../../../services/api/users';
 import { sendQuoteViaGambot } from '../../../../services/quoteWhatsApp';
-import { buildQuoteHtml, joinDocuments, openPdf } from '../../../../utils/documentPdf';
+import { buildQuoteHtml, getQuotePdfBranding, joinDocuments, openPdf } from '../../../../utils/documentPdf';
 
 const MAX_PDF_DOCS = 30;
 const STATUSES = ['draft', 'sent', 'accepted', 'awaiting_payment', 'paid', 'rejected', 'expired'] as const;
@@ -300,7 +300,7 @@ export default function QuotesListScreen() {
     setBulkBusy(true);
     try {
       setBulkProgress('מכין PDF…');
-      const branding = await invoicesApi.getBranding(org).catch(() => null);
+      const branding = await getQuotePdfBranding(org);
       await openPdf(org, joinDocuments(selectedQuotes.map((q) => buildQuoteHtml(q, branding))), `quotes_${selectedQuotes.length}`);
       clearSelection();
     } catch (e: any) {

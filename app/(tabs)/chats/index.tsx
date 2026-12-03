@@ -852,7 +852,8 @@ export default function ChatsListScreen() {
         axiosInstance.post('/api/Webhooks/GetAllLeads', {
           organization: user.organization,
           userId: user.uID || user.userId,
-          dataVisibility: 'all',
+          dataVisibility: chatsDV,
+          compact: true, // badges only need a few fields - skip the heavy lead payload
         })
           .then((leadsRes) => {
             const leads = leadsRes.data?.Data || leadsRes.data?.data || leadsRes.data || [];
@@ -2656,43 +2657,18 @@ export default function ChatsListScreen() {
               />
             </View>
           )}
-          <View style={styles.avatarWrap}>
-            {item.profilePicture ? (
-              <Avatar.Image
-                size={52}
-                source={{ uri: item.profilePicture }}
-              />
-            ) : (
-              <Avatar.Text
-                size={52}
-                label={getInitials(item.contactName)}
-                style={{ backgroundColor: theme.colors.primaryContainer }}
-                labelStyle={{
-                  color: theme.colors.primary,
-                  fontWeight: '700',
-                }}
-              />
-            )}
-            {item.isOnline && (
-              <View
-                style={[
-                  styles.onlineDot,
-                  { borderColor: theme.colors.surface },
-                ]}
-              />
-            )}
-          </View>
-
-          <View style={[styles.chatContent, { alignItems: isRTL ? 'flex-end' : 'flex-start' }]}>
+          <View style={styles.chatContent}>
             <View style={[styles.chatTopRow, { flexDirection }]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 6 }}>
+              <View style={{ flexDirection, alignItems: 'center', flex: 1, gap: 6 }}>
                 <Text
                   variant="titleMedium"
                   numberOfLines={1}
+                  ellipsizeMode="tail"
                   style={[
                     styles.contactName,
                     hasUnread && styles.contactNameUnread,
-                    { color: theme.colors.onSurface, textAlign, flexShrink: 1 },
+                    // Capped so a long name is cut with "…" and never pushes the number badge / time out of the row.
+                    { color: theme.colors.onSurface, textAlign, flexShrink: 1, maxWidth: '62%' },
                   ]}
                 >
                   {item.contactName || item.phoneNumber}
@@ -2703,7 +2679,7 @@ export default function ChatsListScreen() {
                   </View>
                 )}
                 {availableNumbers.length > 1 && chatNumberBadges.length > 0 ? (
-                  <View style={{ flexDirection: 'row', gap: 3, alignItems: 'center' }}>
+                  <View style={{ flexDirection, gap: 3, alignItems: 'center', flexShrink: 0 }}>
                     {chatNumberBadges.map((num) => {
                       const label = num!.Label || num!.label || num!.DisplayNumber || num!.displayNumber || '';
                       const color = num!.Color || num!.color || '#2e6155';
@@ -2817,6 +2793,12 @@ export default function ChatsListScreen() {
                 ]}
               >
                 {(() => {
+                  // A customer who wrote to several numbers shows up for a restricted user too, but the preview of a message
+                  // that went through a number that isn't theirs must not leak.
+                  const mineNums: string[] = user?.assignedWhatsAppNumbers || [];
+                  const lastNum = (item as any).lastFromNumberId;
+                  if (mineNums.length > 0 && lastNum && !mineNums.includes(lastNum)
+                    && (wabaNumbersList || []).some((n: any) => (n.PhoneNumberId || n.phoneNumberId) === lastNum)) return '—';
                   const msg = (item.lastMessage || '').trim();
                   if (!msg) return '';
                   const lm = msg.toLowerCase();
@@ -3055,6 +3037,116 @@ export default function ChatsListScreen() {
             >
               {t('sidebar.clearFilters', 'נקה סינון')}
             </Chip>
+          )}
+          {/* Channel + WhatsApp-number filters come FIRST (rightmost in Hebrew), before Status. Each only renders when there is more than one option. */}
+          {availableChannels.length > 1 && (
+            <Menu
+              visible={channelMenuVisible}
+              onDismiss={() => setChannelMenuVisible(false)}
+              anchor={
+                <Chip
+                  icon="message-text-outline"
+                  onPress={() => setChannelMenuVisible(true)}
+                  compact
+                  style={[
+                    styles.filterChip,
+                    channelFilter
+                      ? { backgroundColor: theme.colors.primaryContainer }
+                      : { backgroundColor: theme.colors.surfaceVariant },
+                  ]}
+                  textStyle={[
+                    styles.filterChipText,
+                    channelFilter ? { color: theme.colors.primary, fontWeight: '600' } : undefined,
+                  ]}
+                >
+                  {channelFilter ? channelLabel(channelFilter, lang) : t('chats.channel', 'ערוץ')}
+                </Chip>
+              }
+            >
+              <Menu.Item
+                title={t('common.all', 'הכל')}
+                onPress={() => { setChannelFilter(''); setChannelMenuVisible(false); }}
+                leadingIcon={!channelFilter ? 'check' : undefined}
+              />
+              {availableChannels.map((ch) => (
+                <Menu.Item
+                  key={ch}
+                  title={channelLabel(ch, lang)}
+                  onPress={() => { setChannelFilter(ch); setChannelMenuVisible(false); }}
+                  leadingIcon={channelFilter === ch ? 'check' : undefined}
+                />
+              ))}
+            </Menu>
+          )}
+
+          {availableNumbers.length > 1 && (
+            <Menu
+              visible={numberMenuVisible}
+              onDismiss={() => { setNumberMenuVisible(false); setNumberSearchQuery(''); }}
+              anchor={
+                <Chip
+                  icon="phone-outline"
+                  onPress={() => setNumberMenuVisible(true)}
+                  compact
+                  style={[
+                    styles.filterChip,
+                    numberFilter
+                      ? { backgroundColor: theme.colors.primaryContainer }
+                      : { backgroundColor: theme.colors.surfaceVariant },
+                  ]}
+                  textStyle={[
+                    styles.filterChipText,
+                    numberFilter ? { color: theme.colors.primary, fontWeight: '600' } : undefined,
+                  ]}
+                >
+                  {numberFilter
+                    ? (() => {
+                        const matched = availableNumbers.find((n) => (n.PhoneNumberId || n.phoneNumberId) === numberFilter);
+                        return matched?.Label || matched?.label || matched?.DisplayNumber || matched?.displayNumber || numberFilter.slice(-4);
+                      })()
+                    : t('chats.phoneNumber', 'מספר')}
+                </Chip>
+              }
+              contentStyle={{ maxHeight: 300 }}
+            >
+              {availableNumbers.length > 3 && (
+                <View style={{ paddingHorizontal: 12, paddingBottom: 6 }}>
+                  <TextInput
+                    placeholder={t('common.search', 'חיפוש...')}
+                    value={numberSearchQuery}
+                    onChangeText={setNumberSearchQuery}
+                    style={{ fontSize: 13, padding: 6, borderBottomWidth: 1, borderColor: theme.colors.outline }}
+                  />
+                </View>
+              )}
+              <ScrollView style={{ maxHeight: 240 }}>
+                <Menu.Item
+                  title={t('common.all', 'הכל')}
+                  onPress={() => { setNumberFilter(''); setNumberMenuVisible(false); setNumberSearchQuery(''); }}
+                  leadingIcon={!numberFilter ? 'check' : undefined}
+                />
+                {availableNumbers
+                  .filter((num) => {
+                    if (!numberSearchQuery.trim()) return true;
+                    const q = numberSearchQuery.toLowerCase();
+                    const display = (num.Label || num.label || num.DisplayNumber || num.displayNumber || '').toLowerCase();
+                    const id = (num.PhoneNumberId || num.phoneNumberId || '').toLowerCase();
+                    return display.includes(q) || id.includes(q);
+                  })
+                  .map((num) => {
+                    const id = num.PhoneNumberId || num.phoneNumberId || '';
+                    const display = num.Label || num.label || num.DisplayNumber || num.displayNumber || id;
+                    return (
+                      <Menu.Item
+                        key={id}
+                        title={display}
+                        onPress={() => { setNumberFilter(id); setNumberMenuVisible(false); setNumberSearchQuery(''); }}
+                        leadingIcon={numberFilter === id ? 'check' : undefined}
+                      />
+                    );
+                  })}
+              </ScrollView>
+            </Menu>
           )}
           {/* One "Status" dropdown instead of a chip per option (unread / mine already live in the view tabs above). */}
           <Menu
@@ -3330,115 +3422,6 @@ export default function ChatsListScreen() {
             ))}
           </Menu>
 
-          {availableChannels.length > 1 && (
-            <Menu
-              visible={channelMenuVisible}
-              onDismiss={() => setChannelMenuVisible(false)}
-              anchor={
-                <Chip
-                  icon="message-text-outline"
-                  onPress={() => setChannelMenuVisible(true)}
-                  compact
-                  style={[
-                    styles.filterChip,
-                    channelFilter
-                      ? { backgroundColor: theme.colors.primaryContainer }
-                      : { backgroundColor: theme.colors.surfaceVariant },
-                  ]}
-                  textStyle={[
-                    styles.filterChipText,
-                    channelFilter ? { color: theme.colors.primary, fontWeight: '600' } : undefined,
-                  ]}
-                >
-                  {channelFilter ? channelLabel(channelFilter, lang) : t('chats.channel', 'ערוץ')}
-                </Chip>
-              }
-            >
-              <Menu.Item
-                title={t('common.all', 'הכל')}
-                onPress={() => { setChannelFilter(''); setChannelMenuVisible(false); }}
-                leadingIcon={!channelFilter ? 'check' : undefined}
-              />
-              {availableChannels.map((ch) => (
-                <Menu.Item
-                  key={ch}
-                  title={channelLabel(ch, lang)}
-                  onPress={() => { setChannelFilter(ch); setChannelMenuVisible(false); }}
-                  leadingIcon={channelFilter === ch ? 'check' : undefined}
-                />
-              ))}
-            </Menu>
-          )}
-
-          {availableNumbers.length > 1 && (
-            <Menu
-              visible={numberMenuVisible}
-              onDismiss={() => { setNumberMenuVisible(false); setNumberSearchQuery(''); }}
-              anchor={
-                <Chip
-                  icon="phone-outline"
-                  onPress={() => setNumberMenuVisible(true)}
-                  compact
-                  style={[
-                    styles.filterChip,
-                    numberFilter
-                      ? { backgroundColor: theme.colors.primaryContainer }
-                      : { backgroundColor: theme.colors.surfaceVariant },
-                  ]}
-                  textStyle={[
-                    styles.filterChipText,
-                    numberFilter ? { color: theme.colors.primary, fontWeight: '600' } : undefined,
-                  ]}
-                >
-                  {numberFilter
-                    ? (() => {
-                        const matched = availableNumbers.find((n) => (n.PhoneNumberId || n.phoneNumberId) === numberFilter);
-                        return matched?.Label || matched?.label || matched?.DisplayNumber || matched?.displayNumber || numberFilter.slice(-4);
-                      })()
-                    : t('chats.phoneNumber', 'מספר')}
-                </Chip>
-              }
-              contentStyle={{ maxHeight: 300 }}
-            >
-              {availableNumbers.length > 3 && (
-                <View style={{ paddingHorizontal: 12, paddingBottom: 6 }}>
-                  <TextInput
-                    placeholder={t('common.search', 'חיפוש...')}
-                    value={numberSearchQuery}
-                    onChangeText={setNumberSearchQuery}
-                    style={{ fontSize: 13, padding: 6, borderBottomWidth: 1, borderColor: theme.colors.outline }}
-                  />
-                </View>
-              )}
-              <ScrollView style={{ maxHeight: 240 }}>
-                <Menu.Item
-                  title={t('common.all', 'הכל')}
-                  onPress={() => { setNumberFilter(''); setNumberMenuVisible(false); setNumberSearchQuery(''); }}
-                  leadingIcon={!numberFilter ? 'check' : undefined}
-                />
-                {availableNumbers
-                  .filter((num) => {
-                    if (!numberSearchQuery.trim()) return true;
-                    const q = numberSearchQuery.toLowerCase();
-                    const display = (num.Label || num.label || num.DisplayNumber || num.displayNumber || '').toLowerCase();
-                    const id = (num.PhoneNumberId || num.phoneNumberId || '').toLowerCase();
-                    return display.includes(q) || id.includes(q);
-                  })
-                  .map((num) => {
-                    const id = num.PhoneNumberId || num.phoneNumberId || '';
-                    const display = num.Label || num.label || num.DisplayNumber || num.displayNumber || id;
-                    return (
-                      <Menu.Item
-                        key={id}
-                        title={display}
-                        onPress={() => { setNumberFilter(id); setNumberMenuVisible(false); setNumberSearchQuery(''); }}
-                        leadingIcon={numberFilter === id ? 'check' : undefined}
-                      />
-                    );
-                  })}
-              </ScrollView>
-            </Menu>
-          )}
         </ScrollView>
       </View>
 
@@ -4737,19 +4720,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-  avatarWrap: {
-    position: 'relative',
-  },
-  onlineDot: {
-    position: 'absolute',
-    bottom: 2,
-    right: 2,
-    width: 13,
-    height: 13,
-    borderRadius: 7,
-    backgroundColor: '#4CAF50',
-    borderWidth: 2,
-  },
   chatContent: {
     flex: 1,
     justifyContent: 'center',
@@ -4761,7 +4731,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   contactName: {
-    flex: 1,
+    // No flex:1 - the name box must hug its text so it starts at the row's leading edge (right in Hebrew);
+    // a stretched box left the name floating next to the number badges in the middle of the row.
     fontSize: 16,
   },
   contactNameUnread: {

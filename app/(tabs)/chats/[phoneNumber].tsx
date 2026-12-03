@@ -89,7 +89,9 @@ import axiosInstance from '../../../services/api/axiosInstance';
 import { ENDPOINTS } from '../../../constants/api';
 import { askWonDeal, isWonStage, type WonDeal } from '../../../utils/wonDeal';
 import type { MediaType } from '../../../services/mediaCache';
-import type { Message, Template, QuickMessage, WabaNumberInfo } from '../../../types';
+import { QuickMessageMediaField, EMPTY_QUICK_MEDIA, toPermanentMediaUrl, quickMediaKind } from '../../../components/chat/QuickMessageMediaField';
+import { QuickMessageVisibilityField, EMPTY_QUICK_VISIBILITY } from '../../../components/chat/QuickMessageVisibilityField';
+import type { Message, Template, QuickMessage, QuickMessageMedia, QuickMessageVisibility, WabaNumberInfo } from '../../../types';
 
 type ListItem =
   | {
@@ -209,10 +211,19 @@ function buildTimelineText(entry: any, isHe: boolean): string {
   const assignedTo = entry?.assignedToName || entry?.assignToName || '';
   const priority = entry?.priority || 'medium';
   switch (type) {
-    case 'task_created':
+    case 'task_created': {
+      // One card per task - status / reminder are updated in place on this entry.
+      const fmt = (v: any) => { if (!v) return ''; const d = new Date(v); return isNaN(d.getTime()) ? '' : d.toLocaleString(isHe ? 'he-IL' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+      const due = fmt(entry?.dueDate);
+      const rem = fmt(entry?.reminderDate);
+      const done = String(entry?.taskStatus || entry?.status || '').toLowerCase() === 'completed';
+      const dueTxt = due ? (isHe ? ` · יעד: ${due}` : ` · Due: ${due}`) : '';
+      const remTxt = rem ? (isHe ? ` · ${entry?.reminderSent ? '🔔 תזכורת נשלחה' : '⏰ תזכורת'}: ${rem}` : ` · ${entry?.reminderSent ? '🔔 Reminder sent' : '⏰ Reminder'}: ${rem}`) : '';
+      const doneTxt = done ? (isHe ? ' · ✅ הושלמה' : ' · ✅ Completed') : '';
       return isHe
-        ? `📋 נוצרה משימה: "${taskTitle}"${assignedTo ? ` · שויך ל-${assignedTo}` : ''} · עדיפות: ${priority} · ע"י ${by}`
-        : `📋 Task created: "${taskTitle}"${assignedTo ? ` · Assigned to ${assignedTo}` : ''} · Priority: ${priority} · by ${by}`;
+        ? `📋 משימה: "${taskTitle}"${assignedTo ? ` · שויך ל-${assignedTo}` : ''} · עדיפות: ${priority}${dueTxt}${remTxt}${doneTxt} · ע"י ${by}`
+        : `📋 Task: "${taskTitle}"${assignedTo ? ` · Assigned to ${assignedTo}` : ''} · Priority: ${priority}${dueTxt}${remTxt}${doneTxt} · by ${by}`;
+    }
     case 'task_status_change':
       return `📋 ${taskTitle} — ${note || (isHe ? 'שינוי סטטוס' : 'Status changed')}`;
     case 'task_assigned':
@@ -498,6 +509,8 @@ export default function ChatConversationScreen() {
   const [editingQuickMsg, setEditingQuickMsg] = useState<any>(null);
   const [quickMsgShortcut, setQuickMsgShortcut] = useState('');
   const [quickMsgText, setQuickMsgText] = useState('');
+  const [quickMsgMedia, setQuickMsgMedia] = useState<QuickMessageMedia>({ ...EMPTY_QUICK_MEDIA });
+  const [quickMsgVisibility, setQuickMsgVisibility] = useState<QuickMessageVisibility>({ ...EMPTY_QUICK_VISIBILITY });
   const [savingQuickMsg, setSavingQuickMsg] = useState(false);
 
   // Timeline entries
@@ -682,6 +695,14 @@ export default function ChatConversationScreen() {
     });
   }, [allWabaNumbers, assignedNums]);
 
+  // Full separation between numbers: a user assigned to specific numbers lives ONLY on those numbers inside a chat - never sees
+  // messages that went through another number (even with a customer who wrote to both) and can never send from one. null = unrestricted.
+  const restrictedNumberIds = useMemo((): string[] | null => {
+    if (allWabaNumbers.length <= 1 || assignedNums.length === 0) return null;
+    const ids = wabaNumbers.map((n) => numId(n)).filter(Boolean);
+    return ids.length > 0 ? ids : null;
+  }, [allWabaNumbers, wabaNumbers, assignedNums]);
+
   // Fallback: derive the conversation's WABA number from the loaded messages.
   // Used when the chat isn't in the store yet (e.g. opened directly from a push
   // notification before the chat list has loaded). A single thread always belongs to
@@ -719,8 +740,10 @@ export default function ChatConversationScreen() {
       manualNumberPick && manualNumberPick.phone === phoneNumber &&
       wabaNumbers.some((n) => numId(n) === manualNumberPick.id)
     ) return manualNumberPick.id;
+    // The conversation's own number may belong to a number this user is not allowed to use - never view/send as it.
+    if (restrictedNumberIds && !restrictedNumberIds.includes(contactWabaId)) return restrictedNumberIds[0];
     return contactWabaId;
-  }, [manualNumberPick, phoneNumber, wabaNumbers, contactWabaId]);
+  }, [manualNumberPick, phoneNumber, wabaNumbers, contactWabaId, restrictedNumberIds]);
 
   // Per-number message filter (web parity): '' = all numbers.
   const [numberFilter, setNumberFilter] = useState('');
@@ -738,10 +761,12 @@ export default function ChatConversationScreen() {
       activeWabaNumber &&
       allWabaNumbers.some((n) => (n.PhoneNumberId || n.phoneNumberId) === activeWabaNumber)
     ) {
+      // The shared activeWabaNumber can still hold another chat's number for a moment: a restricted user never sends from a number that isn't theirs.
+      if (restrictedNumberIds && !restrictedNumberIds.includes(activeWabaNumber)) return restrictedNumberIds[0];
       return activeWabaNumber;
     }
-    return '';
-  }, [allWabaNumbers, activeWabaNumber]);
+    return restrictedNumberIds ? restrictedNumberIds[0] : '';
+  }, [allWabaNumbers, activeWabaNumber, restrictedNumberIds]);
 
   // A number the list was filtered on (navigation param) becomes the initial pick for this chat.
   useEffect(() => {
@@ -806,6 +831,22 @@ export default function ChatConversationScreen() {
   // Which inline timeline notes are expanded ("view more"). Keyed by the list item id so many
   // can be open at once across the recycling list.
   const [expandedNotes, setExpandedNotes] = useState<Set<string>>(() => new Set());
+  // One-tap "task completed" on the task card in the chat timeline.
+  const [doneTaskIds, setDoneTaskIds] = useState<Set<string>>(() => new Set());
+  const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
+  const handleCompleteTaskCard = useCallback(async (taskId: string) => {
+    if (!taskId || completingTaskId) return;
+    setCompletingTaskId(taskId);
+    try {
+      await tasksApi.complete(user?.organization || '', taskId, user?.uID || (user as any)?.userId || '', user?.fullname || (user as any)?.name || 'Gambot');
+      setDoneTaskIds((prev) => new Set(prev).add(taskId));
+    } catch {
+      Alert.alert(lang === 'he' ? 'סימון המשימה כהושלמה נכשל' : 'Failed to mark task complete');
+    } finally {
+      setCompletingTaskId(null);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, completingTaskId, lang]);
   const toggleNoteExpanded = useCallback((id: string) => {
     setExpandedNotes((prev) => {
       const next = new Set(prev);
@@ -2029,6 +2070,14 @@ export default function ChatConversationScreen() {
     if (starredFilter) {
       msgs = msgs.filter((m) => m.isStarred === true);
     }
+    // Restricted user: drop every message that went through a connected number that isn't theirs (unattributable / retired-number ones stay).
+    if (restrictedNumberIds) {
+      const knownIds = new Set(allWabaNumbers.map(numId));
+      msgs = msgs.filter((m) => {
+        const nid = inferMessageNumberId(m, allWabaNumbers);
+        return !nid || !knownIds.has(nid) || restrictedNumberIds.includes(nid);
+      });
+    }
     // Per-number filter: only messages sent FROM / received TO the chosen number. Messages that
     // can't be attributed to any number (legacy) stay visible; a retired number id counts as primary.
     if (numberFilter && allWabaNumbers.length > 1) {
@@ -2171,7 +2220,7 @@ export default function ChatConversationScreen() {
     // rendered bottom-up by the inverted list.
     items.reverse();
     return items;
-  }, [currentMessages, mergedTimeline, lang, messageMode, starredFilter, searchQuery, user, phoneNumber, numberFilter, allWabaNumbers]);
+  }, [currentMessages, mergedTimeline, lang, messageMode, starredFilter, searchQuery, user, phoneNumber, numberFilter, allWabaNumbers, restrictedNumberIds]);
 
   // Stable via ref (see handleMediaPress note) — a listData-dependent callback here would change
   // on every message change and re-render the whole list through renderItem.
@@ -2220,6 +2269,17 @@ export default function ChatConversationScreen() {
     setEditingQuickMsg(msg);
     setQuickMsgShortcut(msg?.shortcut || msg?.title || '');
     setQuickMsgText(msg?.messageText || msg?.text || msg?.message || msg?.body || '');
+    setQuickMsgMedia(msg?.mediaUrl ? {
+      mediaUrl: msg.mediaUrl,
+      mediaName: msg.mediaName || '',
+      mediaMimeType: msg.mediaMimeType || '',
+      mediaFileType: msg.mediaFileType || quickMediaKind({ mimeType: msg.mediaMimeType, name: msg.mediaName }),
+      mediaSize: Number(msg.mediaSize) || 0,
+    } : { ...EMPTY_QUICK_MEDIA });
+    setQuickMsgVisibility(msg ? {
+      visibility: msg.visibility === 'me' || msg.visibility === 'users' ? msg.visibility : 'all',
+      sharedWithUserIds: Array.isArray(msg.sharedWithUserIds) ? msg.sharedWithUserIds : [],
+    } : { ...EMPTY_QUICK_VISIBILITY });
     setShowInlineQuickMessages(false); // close the '/' picker while the editor is open
     setShowQuickMsgEditor(true);
   }, []);
@@ -2229,24 +2289,33 @@ export default function ChatConversationScreen() {
     setEditingQuickMsg(null);
     setQuickMsgShortcut('');
     setQuickMsgText('');
+    setQuickMsgMedia({ ...EMPTY_QUICK_MEDIA });
+    setQuickMsgVisibility({ ...EMPTY_QUICK_VISIBILITY });
   }, []);
 
   // Create or update a quick message straight from the chat (mirrors Settings → Quick Messages).
   const handleSaveQuickMsg = useCallback(async () => {
     const shortcut = quickMsgShortcut.trim();
     const messageText = quickMsgText.trim();
-    if (!shortcut || !messageText) {
+    const hasMedia = !!quickMsgMedia.mediaUrl;
+    if (!shortcut || (!messageText && !hasMedia)) {
       Alert.alert(
         t('common.error', 'Error'),
-        isRTL ? 'יש למלא קיצור וגם טקסט הודעה' : 'Please fill in both shortcut and message text',
+        isRTL ? 'יש למלא קיצור וגם טקסט הודעה או מדיה' : 'Please fill in a shortcut and a message text or media',
       );
       return;
     }
     if (!user?.organization) return;
     setSavingQuickMsg(true);
     try {
+      // Always store the permanent media URL (the list returns short-lived signed URLs).
+      const media: QuickMessageMedia = { ...quickMsgMedia, mediaUrl: toPermanentMediaUrl(quickMsgMedia.mediaUrl) };
+      const visibility: QuickMessageVisibility = {
+        visibility: quickMsgVisibility.visibility,
+        sharedWithUserIds: quickMsgVisibility.visibility === 'users' ? quickMsgVisibility.sharedWithUserIds : [],
+      };
       if (editingQuickMsg) {
-        await chatsApi.updateQuickMessage(user.organization, editingQuickMsg.messageId || editingQuickMsg.id, shortcut, messageText);
+        await chatsApi.updateQuickMessage(user.organization, editingQuickMsg.messageId || editingQuickMsg.id, shortcut, messageText, media, visibility);
       } else {
         await chatsApi.createQuickMessage(
           user.organization,
@@ -2254,6 +2323,8 @@ export default function ChatConversationScreen() {
           messageText,
           user?.uID || user?.userId || '',
           user?.fullname || (user as any)?.displayName || '',
+          media,
+          visibility,
         );
       }
       await reloadQuickMessages();
@@ -2264,16 +2335,7 @@ export default function ChatConversationScreen() {
     } finally {
       setSavingQuickMsg(false);
     }
-  }, [quickMsgShortcut, quickMsgText, editingQuickMsg, user?.organization, user?.uID, user?.userId, user?.fullname, reloadQuickMessages, closeQuickMsgEditor, isRTL, t]);
-
-  const handleSelectQuickMessage = useCallback((msg: QuickMessage) => {
-    setShowQuickMessages(false);
-    const text = (msg as any).messageText || (msg as any).text || (msg as any).message || (msg as any).body || '';
-    if (text) {
-      // Replaces only the "/token" at the caret (or inserts at the caret) — keeps the text around it.
-      chatInputRef.current?.insertQuickMessage(text);
-    }
-  }, []);
+  }, [quickMsgShortcut, quickMsgText, quickMsgMedia, quickMsgVisibility, editingQuickMsg, user?.organization, user?.uID, user?.userId, user?.fullname, reloadQuickMessages, closeQuickMsgEditor, isRTL, t]);
 
   // Send handler
   // When a brand-new conversation is started by typing a raw phone number (chats → new chat),
@@ -2360,7 +2422,7 @@ export default function ChatConversationScreen() {
     [user, phoneNumber, isInternalNote, sendMessage, sendInternalMessage, replyToMessage, mentionedUsers, t, activeWabaNumber, sendFromNumberId, scrollToNewest, ensureContactExists],
   );
 
-  const sendPickedMedia = useCallback(async (uri: string, fileName: string, mimeType: string, fileSize?: number) => {
+  const sendPickedMedia = useCallback(async (uri: string, fileName: string, mimeType: string, fileSize?: number, caption: string = '') => {
     if (!user?.organization || !phoneNumber) return;
     isNearBottomRef.current = true;
     scrollToNewest(false);
@@ -2376,7 +2438,7 @@ export default function ChatConversationScreen() {
         user.organization,
         phoneNumber as string,
         { uri, name: fileName, type: mimeType, size: fileSize },
-        '',
+        caption,
         user?.uID || user?.userId || '',
         // Mirror the template logic: only pass a PhoneNumberId for multi-number orgs. Passing a
         // display number here for single-number orgs makes the backend fail to resolve settings.
@@ -2388,6 +2450,47 @@ export default function ChatConversationScreen() {
       Alert.alert(t('common.error'), t('chats.sendFailed', 'Failed to send media'));
     }
   }, [user?.organization, phoneNumber, user?.uID, user?.userId, t, sendFromNumberId, addOptimisticMedia, updateMessageStatus, scrollToNewest, replyToMessage]);
+
+  // Pick a quick message: text-only ones are inserted into the composer; ones with attached media
+  // are sent (after a confirmation) as a media message whose caption is the quick-message text.
+  const handleSelectQuickMessage = useCallback((msg: QuickMessage) => {
+    setShowQuickMessages(false);
+    const q: any = msg;
+    const text = q.messageText || q.text || q.message || q.body || '';
+    if (!q.mediaUrl || !user?.organization) {
+      if (text) {
+        // Replaces only the "/token" at the caret (or inserts at the caret) — keeps the text around it.
+        chatInputRef.current?.insertQuickMessage(text);
+      }
+      return;
+    }
+    // Drop the typed "/token" (the message is sent directly, not inserted).
+    chatInputRef.current?.insertQuickMessage('');
+    const org = user.organization;
+    const send = async () => {
+      try {
+        const d = await chatsApi.downloadMediaForForward(q.mediaUrl, org);
+        if (!d?.success || !d.base64) throw new Error('media download failed');
+        const FileSystem = require('expo-file-system');
+        const name = q.mediaName || d.fileName || `quick_${Date.now()}`;
+        const fileUri = (FileSystem.cacheDirectory || '') + `qm_${Date.now()}_` + String(name).replace(/[^\w.\-]/g, '_');
+        await FileSystem.writeAsStringAsync(fileUri, d.base64, { encoding: FileSystem.EncodingType.Base64 });
+        await sendPickedMedia(fileUri, name, q.mediaMimeType || d.contentType || 'application/octet-stream', Number(q.mediaSize) || undefined, text);
+      } catch {
+        Alert.alert(t('common.error', 'Error'), isRTL ? 'שליחת ההודעה המהירה נכשלה' : 'Failed to send quick message');
+      }
+    };
+    Alert.alert(
+      isRTL ? 'שליחת הודעה מהירה' : 'Send quick message',
+      isRTL
+        ? `ההודעה המהירה כוללת מדיה (${q.mediaName || 'קובץ'}). לשלוח עכשיו?`
+        : `This quick message includes media (${q.mediaName || 'file'}). Send now?`,
+      [
+        { text: isRTL ? 'ביטול' : 'Cancel', style: 'cancel' },
+        { text: isRTL ? 'שלח' : 'Send', onPress: send },
+      ],
+    );
+  }, [user?.organization, sendPickedMedia, isRTL, t]);
 
   // One-tap retry for a failed outbound message: drop the failed bubble and re-send it the same way
   // it was first sent (text → sendMessage, picked media → sendPickedMedia).
@@ -2949,15 +3052,35 @@ export default function ChatConversationScreen() {
                   <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}>{formatMessageTime(entryTs)}</Text>
                 ) : null}
               </View>
-              {isTaskEntry ? (
-                <TouchableOpacity
-                  onPress={() => router.push({ pathname: '/(tabs)/tasks/[id]', params: { id: String(taskId) } } as any)}
-                  style={{ marginTop: 6, alignSelf: lang === 'he' ? 'flex-end' : 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#2e6155', paddingVertical: 5, paddingHorizontal: 10, borderRadius: 14 }}
-                >
-                  <MaterialCommunityIcons name="clipboard-text-outline" size={13} color="#fff" />
-                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>{lang === 'he' ? 'צפה במשימה' : 'View task'}</Text>
-                </TouchableOpacity>
-              ) : null}
+              {isTaskEntry ? (() => {
+                const taskDone = entryType === 'task_completed' || String(entry.taskStatus || entry.TaskStatus || '').toLowerCase() === 'completed' || doneTaskIds.has(String(taskId));
+                return (
+                  <View style={{ marginTop: 6, alignSelf: lang === 'he' ? 'flex-end' : 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <TouchableOpacity
+                      onPress={() => router.push({ pathname: '/(tabs)/tasks/[id]', params: { id: String(taskId) } } as any)}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#2e6155', paddingVertical: 5, paddingHorizontal: 10, borderRadius: 14 }}
+                    >
+                      <MaterialCommunityIcons name="clipboard-text-outline" size={13} color="#fff" />
+                      <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>{lang === 'he' ? 'צפה במשימה' : 'View task'}</Text>
+                    </TouchableOpacity>
+                    {taskDone ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <MaterialCommunityIcons name="check-circle" size={14} color="#059669" />
+                        <Text style={{ color: '#059669', fontSize: 12, fontWeight: '700' }}>{lang === 'he' ? 'הושלמה' : 'Done'}</Text>
+                      </View>
+                    ) : (
+                      <TouchableOpacity
+                        onPress={() => handleCompleteTaskCard(String(taskId))}
+                        disabled={completingTaskId === String(taskId)}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#10B98122', borderWidth: 1, borderColor: '#10B981', paddingVertical: 5, paddingHorizontal: 12, borderRadius: 14, opacity: completingTaskId === String(taskId) ? 0.6 : 1 }}
+                      >
+                        <MaterialCommunityIcons name="check" size={13} color="#059669" />
+                        <Text style={{ color: '#059669', fontSize: 12, fontWeight: '700' }}>{completingTaskId === String(taskId) ? '…' : (lang === 'he' ? 'סמן כהושלם' : 'Mark done')}</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                );
+              })() : null}
               {entry.relatedQuoteId ? (
                 <TouchableOpacity
                   onPress={() => router.push({ pathname: '/(tabs)/more/quotes/[id]', params: { id: String(entry.relatedQuoteId) } } as any)}
@@ -2998,7 +3121,7 @@ export default function ChatConversationScreen() {
         />
       );
     },
-  [theme, handleMessageLongPress, handleMediaPress, handleQuotedPress, handleSwipeToReply, wabaNumbers, user?.organization, lang, router, phoneNumber, confirmCancelScheduled, expandedNotes, toggleNoteExpanded, handleRetryMessage, t],
+  [theme, handleMessageLongPress, handleMediaPress, handleQuotedPress, handleSwipeToReply, wabaNumbers, user?.organization, lang, router, phoneNumber, confirmCancelScheduled, expandedNotes, toggleNoteExpanded, doneTaskIds, completingTaskId, handleCompleteTaskCard, handleRetryMessage, t],
   );
 
   const keyExtractor = useCallback((item: ListItem) => {
@@ -4358,14 +4481,16 @@ export default function ChatConversationScreen() {
                           {qm.shortcut || qm.title || qm.name || ''}
                         </Text>
                         <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 2 }} numberOfLines={2}>
-                          {qm.messageText || qm.text || qm.message || qm.body || ''}
+                          {qm.mediaUrl ? '📎 ' : ''}{qm.messageText || qm.text || qm.message || qm.body || qm.mediaName || ''}
                         </Text>
                       </Pressable>
-                      <IconButton
-                        icon="pencil-outline"
-                        size={18}
-                        onPress={() => { setShowQuickMessages(false); openQuickMsgEditor(qm); }}
-                      />
+                      {qm.canEdit !== false && (
+                        <IconButton
+                          icon="pencil-outline"
+                          size={18}
+                          onPress={() => { setShowQuickMessages(false); openQuickMsgEditor(qm); }}
+                        />
+                      )}
                     </View>
                   ))}
                 </ScrollView>
@@ -4894,17 +5019,19 @@ export default function ChatConversationScreen() {
                             /{qm.shortcut || qm.title || qm.name || ''}
                           </Text>
                           <Text variant="bodySmall" style={{ color: theme.colors.onSurface, flex: 1, marginStart: 8 }} numberOfLines={1}>
-                            {qm.messageText || qm.text || qm.message || qm.body || ''}
+                            {qm.mediaUrl ? '📎 ' : ''}{qm.messageText || qm.text || qm.message || qm.body || qm.mediaName || ''}
                           </Text>
                         </Pressable>
                         {/* Edit this quick message (does not insert it) */}
-                        <Pressable
-                          onPress={() => openQuickMsgEditor(qm)}
-                          hitSlop={8}
-                          style={({ pressed }) => [{ padding: 4, marginStart: 8 }, pressed && { opacity: 0.5 }]}
-                        >
-                          <MaterialCommunityIcons name="pencil-outline" size={18} color={theme.colors.onSurfaceVariant} />
-                        </Pressable>
+                        {qm.canEdit !== false && (
+                          <Pressable
+                            onPress={() => openQuickMsgEditor(qm)}
+                            hitSlop={8}
+                            style={({ pressed }) => [{ padding: 4, marginStart: 8 }, pressed && { opacity: 0.5 }]}
+                          >
+                            <MaterialCommunityIcons name="pencil-outline" size={18} color={theme.colors.onSurfaceVariant} />
+                          </Pressable>
+                        )}
                       </View>
                     ))}
                     {/* Last row: create a new quick message straight from the chat (no need to open Settings) */}
@@ -4941,7 +5068,7 @@ export default function ChatConversationScreen() {
             >
               <Pressable
                 onPress={() => {}}
-                style={{ width: '100%', maxWidth: 460, backgroundColor: theme.colors.surface, borderRadius: 14, padding: 20, gap: 14 }}
+                style={{ width: '100%', maxWidth: 460, maxHeight: '92%', backgroundColor: theme.colors.surface, borderRadius: 14, padding: 20, gap: 14 }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <Text variant="titleMedium" style={{ color: theme.colors.onSurface, fontWeight: '700' }}>
@@ -4954,6 +5081,7 @@ export default function ChatConversationScreen() {
                   </Pressable>
                 </View>
 
+                <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 14 }}>
                 <View style={{ gap: 6 }}>
                   <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
                     {isRTL ? 'קיצור (ללא /)' : 'Shortcut (without /)'}
@@ -4981,6 +5109,24 @@ export default function ChatConversationScreen() {
                     style={{ borderWidth: 1, borderColor: theme.colors.outline, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, color: theme.colors.onSurface, minHeight: 96, textAlignVertical: 'top', textAlign: isRTL ? 'right' : 'left' }}
                   />
                 </View>
+
+                <QuickMessageMediaField
+                  organization={user?.organization || ''}
+                  userId={user?.uID || user?.userId || ''}
+                  userName={user?.fullname || ''}
+                  value={quickMsgMedia}
+                  onChange={setQuickMsgMedia}
+                  isRTL={isRTL}
+                />
+
+                <QuickMessageVisibilityField
+                  organization={user?.organization || ''}
+                  myId={user?.uID || user?.userId || ''}
+                  value={quickMsgVisibility}
+                  onChange={setQuickMsgVisibility}
+                  isRTL={isRTL}
+                />
+                </ScrollView>
 
                 <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
                   <Button mode="text" onPress={closeQuickMsgEditor} disabled={savingQuickMsg} textColor={theme.colors.onSurfaceVariant}>

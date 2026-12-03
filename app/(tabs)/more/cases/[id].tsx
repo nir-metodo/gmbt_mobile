@@ -554,6 +554,15 @@ export default function CaseDetailScreen() {
     }
   }, [user, caseData, baselineValues, formTitle, formDescription, formStatus, formPriority, formCategory, formAssignedTo, formAssignedToId, formSource, formContactName, formContactPhone, formContactId, formDueDate, formTags, formNotes, formFollowUpEnabled, formFollowUpInterval, formFollowUpUnit, formFollowUpTemplateId, formFollowUpRepeat, formDynamicFields, buildFollowUpPayload, initFormFromCase, fetchCase, t]);
 
+  // Save button: after a successful save of an existing case, leave the form and return to where the user came from.
+  const handleSaveAndLeave = useCallback(async () => {
+    const ok = await handleSave();
+    if (!ok) return;
+    skipGuardRef.current = true;
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)/more/cases');
+  }, [handleSave, router]);
+
   // Throw away unsaved edits and restore the form from the stored case.
   const discardChanges = useCallback(() => {
     if (caseData) initFormFromCase(caseData);
@@ -1746,7 +1755,7 @@ export default function CaseDetailScreen() {
         visible={isDirty}
         saving={saving}
         disabled={!formTitle.trim()}
-        onSave={handleSave}
+        onSave={handleSaveAndLeave}
         onDiscard={discardChanges}
       />
       <PrimaryActionBar

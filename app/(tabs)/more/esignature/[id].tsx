@@ -27,6 +27,7 @@ import { useAppTheme } from '../../../../hooks/useAppTheme';
 import { useRTL } from '../../../../hooks/useRTL';
 import { esignatureApi } from '../../../../services/api/esignature';
 import { sendDocAndAlert } from '../../../../utils/sendDocAlert';
+import { sendDocumentViaGambot, MissingDefaultTemplateError } from '../../../../services/whatsappDocSender';
 import { withSharer } from '../../../../utils/esignatureLink';
 import { viewPdf } from '../../../../utils/pdfViewer';
 import { formatDate, withAlpha } from '../../../../utils/formatters';
@@ -173,8 +174,20 @@ export default function ESignatureDetailScreen() {
     }
   }, [document, t]);
 
+  // Reminder = the signing link sent again, through the org's Gambot WhatsApp number, to every signer who has not signed yet
+  // (open window → regular message, closed → default signature template). There is no server "reminder" endpoint (it returned 404).
   const handleSendReminder = useCallback(async () => {
-    if (!user?.organization || !id) return;
+    if (!user?.organization || !id || !document) return;
+    const pending: ESignatureSigner[] = (document.signers && document.signers.length > 0
+      ? document.signers
+      : [{ signerRole: 'signer1', signerName: document.contactName || '', signerPhone: document.phoneNumber, status: 'pending', signingToken: document.token } as ESignatureSigner]
+    ).filter((s) => s.status !== 'signed');
+    const targets = pending.filter((s) => s.signerPhone && getSigningUrl(s));
+    if (targets.length === 0) {
+      Alert.alert(t('common.error'), 'אין חותם שממתין לחתימה עם מספר טלפון');
+      return;
+    }
+    const docName = document.documentName || document.title || '';
     Alert.alert(
       t('esignature.sendReminder'),
       t('esignature.sendReminderConfirm'),
@@ -184,19 +197,35 @@ export default function ESignatureDetailScreen() {
           text: t('common.send'),
           onPress: async () => {
             setActionLoading('reminder');
-            try {
-              await esignatureApi.sendReminder(user.organization, id);
-              Alert.alert(t('common.success'), t('esignature.reminderSent'));
-            } catch (err: any) {
-              Alert.alert(t('common.error'), err.message || t('errors.generic'));
-            } finally {
-              setActionLoading(null);
+            let sent = 0;
+            let lastError = '';
+            for (const s of targets) {
+              try {
+                await sendDocumentViaGambot({
+                  organization: user.organization,
+                  phone: s.signerPhone!,
+                  role: 'digitalSignature',
+                  user: user as any,
+                  customerName: s.signerName,
+                  docLabel: docName,
+                  url: getSigningUrl(s)!,
+                  liveText: `שלום ${s.signerName || ''},\nתזכורת: המסמך "${docName}" עדיין ממתין לחתימתך ✍️`,
+                });
+                sent++;
+              } catch (err: any) {
+                lastError = err instanceof MissingDefaultTemplateError
+                  ? 'השיחה עם הלקוח סגורה ואין תבנית ברירת מחדל לחתימה דיגיטלית (תבניות ← ברירות מחדל)'
+                  : (err?.message || t('errors.generic'));
+              }
             }
+            setActionLoading(null);
+            if (sent === targets.length) Alert.alert(t('common.success'), t('esignature.reminderSent'));
+            else Alert.alert(t('common.error'), `${sent > 0 ? `נשלחה תזכורת ל-${sent} מתוך ${targets.length}. ` : ''}${lastError}`);
           },
         },
       ]
     );
-  }, [user?.organization, id, t]);
+  }, [user, id, document, t, orgName]);
 
   const handleCancelDocument = useCallback(async () => {
     if (!user?.organization || !id) return;

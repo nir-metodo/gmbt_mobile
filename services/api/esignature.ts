@@ -72,17 +72,6 @@ export const esignatureApi = {
     return response.data;
   },
 
-  async sendReminder(
-    organization: string,
-    documentId: string
-  ): Promise<any> {
-    const response = await axiosInstance.post(ENDPOINTS.SEND_ESIGNATURE_REMINDER, {
-      organizationName: organization,
-      documentId,
-    });
-    return response.data;
-  },
-
   async getDocumentByToken(token: string): Promise<ESignatureDocument> {
     const response = await axiosInstance.get(ENDPOINTS.GET_ESIGNATURE_DOC, {
       params: { token },

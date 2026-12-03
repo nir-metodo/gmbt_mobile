@@ -145,7 +145,6 @@ export const ENDPOINTS = {
   CREATE_ESIGNATURE_DOC_WITH_FILE: '/api/Webhooks/ESignature_CreateDocumentWithFile',
   GET_ESIGNATURE_DOCS: '/api/Webhooks/ESignature_GetAllDocuments',
   DELETE_ESIGNATURE_DOC: '/api/Webhooks/ESignature_DeleteDocument',
-  SEND_ESIGNATURE_REMINDER: '/api/Webhooks/ESignature_SendReminder',
   ESIGNATURE_CREATE_FROM_TEMPLATE: '/api/Webhooks/ESignature_CreateFromTemplate',
 
   // Document Templates (used as a source for e-signature requests)

@@ -38,7 +38,7 @@ export interface User {
   planName: string | null;
   language: 'en' | 'he';
   Language: 'en' | 'he';
-  DataVisibility?: Record<string, 'all' | 'own'>;
+  DataVisibility?: Record<string, 'all' | 'own' | 'byPhone'>;
 }
 
 export interface Contact {
@@ -491,7 +491,7 @@ export interface OrgUser {
   securityRole: 'Admin' | 'Chat' | 'Basic' | 'Custom';
   SecurityRole?: 'Admin' | 'Chat' | 'Basic' | 'Custom';
   permissions?: Record<string, boolean>;
-  dataVisibility?: Record<string, 'all' | 'own'>;
+  dataVisibility?: Record<string, 'all' | 'own' | 'byPhone'>;
   isActive: boolean;
   createdAt?: string;
   profilePicture?: string;
@@ -554,6 +554,32 @@ export interface QuickMessage {
   title: string;
   message: string;
   shortcut?: string;
+  // Optional attached media (library file or device upload) - sent together with the text as its caption.
+  messageId?: string;
+  mediaUrl?: string;
+  mediaName?: string;
+  mediaMimeType?: string;
+  mediaFileType?: string;
+  mediaSize?: number;
+  // Who may use it: 'all' (default / legacy) | 'me' (creator only) | 'users' (creator + sharedWithUserIds).
+  visibility?: 'all' | 'me' | 'users';
+  sharedWithUserIds?: string[];
+  createdById?: string;
+  canEdit?: boolean;
+}
+
+export interface QuickMessageVisibility {
+  visibility: 'all' | 'me' | 'users';
+  sharedWithUserIds: string[];
+}
+
+/** Media fields persisted on a quick message (empty mediaUrl = no media). */
+export interface QuickMessageMedia {
+  mediaUrl: string;
+  mediaName: string;
+  mediaMimeType: string;
+  mediaFileType: string;
+  mediaSize: number;
 }
 
 export interface PipelineSettings {

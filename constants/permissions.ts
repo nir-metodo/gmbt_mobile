@@ -157,7 +157,9 @@ export const getDataVisibility = (
   if (!dataVisibility) return 'all';
 
   const val = dataVisibility[feature];
-  if (val === 'byPhone') return 'byPhone';
+  // "By Phone" on leads / cases / quotes / invoices = own records + those of contacts on the user's assigned numbers.
+  // To every screen and request that is the restricted ("own") mode; the server adds the number contacts. Only chats / contacts use it raw.
+  if (val === 'byPhone') return feature === 'chats' || feature === 'contacts' ? 'byPhone' : 'own';
   if (val === 'myPhoneCalls' || val === 'own') return 'own';
   if (val === 'allPhoneCalls' || val === 'all') return 'all';
   return 'all';

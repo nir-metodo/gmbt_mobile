@@ -89,21 +89,26 @@ export default function CallDetailPanel({ call, org, isRTL, t, themeColors }: Pr
   const transcriptText: string | undefined = info?.transcription || call.transcription;
   // "Required actions" = detected but not done yet; "performed by AI" = executed ones + what the system did for the call itself.
   const allActions: any[] = (info?.extractedActions || []).map((a: any, i: number) => ({ ...a, _i: i }));
-  const pendingActions = allActions.filter((a) => a?.description && a.status !== 'executed');
+  // already_done = the team did it during / right after the call, so the AI did not repeat it (listed with the done ones; its result text says so).
+  const isDoneStatus = (s: string) => s === 'executed' || s === 'already_done';
+  const pendingActions = allActions.filter((a) => a?.description && !isDoneStatus(a.status));
   const doneActions: any[] = [
-    ...allActions.filter((a) => a?.description && a.status === 'executed'),
+    ...allActions.filter((a) => a?.description && isDoneStatus(a.status)),
     ...(Array.isArray(info?.performedActions) ? info.performedActions : []),
   ];
   const legacyItems: string[] = call.aiActionItems || [];
   const actionText = (a: any): string => a?.fields?.text || a?.fields?.message || a?.fields?.body || '';
+  // A send_message carries a ready text; a send_media names one of the Gambot AI agent's media items (video / image / document).
+  const actionMedia = (a: any): string => (a?.type === 'send_media' ? a?.fields?.mediaName || a?.fields?.media || a?.fields?.name || '' : '');
 
   const sendNow = useCallback(async (a: any) => {
     const text = actionText(a);
-    if (!text) return;
+    const mediaName = actionMedia(a);
+    if (!text && !mediaName) return;
     setSendingIdx(a._i);
     try {
       const r = await phoneCallsApi.sendCallSummaryMessage(org, {
-        callId: callKey, contactPhone: call.phoneNumber, text, actionIndex: a._i,
+        callId: callKey, contactPhone: call.phoneNumber, text, mediaName, actionIndex: a._i,
         userName: (user as any)?.fullname || (user as any)?.userName || (user as any)?.name || '',
       });
       setInfo((prev: any) => ({
@@ -119,6 +124,13 @@ export default function CallDetailPanel({ call, org, isRTL, t, themeColors }: Pr
   }, [org, callKey, call.phoneNumber, user]);
   const savedNotes: string = info?.documentation?.notes || '';
   const align = isRTL ? 'right' : 'left';
+  // Summary / transcript body text: right-to-left when the app is Hebrew (or the text itself is Hebrew). The app runs native RTL, where React Native
+  // flips an explicit textAlign 'right'/'left' back to the opposite edge on iOS, so the direction is set with writingDirection and the alignment
+  // left to 'auto', which follows it (a plain 'right' made the Hebrew text start at the left).
+  const bodyDir = (s?: string) => ({
+    textAlign: 'auto' as const,
+    writingDirection: (isRTL || /[\u0590-\u05FF]/.test(s || '') ? 'rtl' : 'ltr') as 'rtl' | 'ltr',
+  });
   const who = call.contactName || call.phoneNumber;
 
   return (
@@ -131,7 +143,7 @@ export default function CallDetailPanel({ call, org, isRTL, t, themeColors }: Pr
             <MaterialCommunityIcons name="brain" size={16} color="#7B2D8E" />
             <Text variant="labelMedium" style={{ color: '#7B2D8E', marginHorizontal: 6 }}>{t('phoneCalls.aiSummary')}</Text>
           </View>
-          <Text variant="bodySmall" style={{ color: themeColors.onSurfaceVariant, textAlign: align, marginTop: 4 }}>{summaryText}</Text>
+          <Text variant="bodySmall" style={{ color: themeColors.onSurfaceVariant, marginTop: 4, ...bodyDir(summaryText) }}>{summaryText}</Text>
         </View>
       ) : call.recordingUrl && isPbx ? (
         <View style={styles.section}>
@@ -205,10 +217,7 @@ export default function CallDetailPanel({ call, org, isRTL, t, themeColors }: Pr
             numberOfLines={showFullTranscript ? undefined : 3}
             style={{
               color: themeColors.onSurfaceVariant, marginTop: 4,
-              // Hebrew transcript on the right, English on the left (by the text itself, not the app language)
-              ...(/[\u0590-\u05FF]/.test(transcriptText)
-                ? { textAlign: 'right' as const, writingDirection: 'rtl' as const }
-                : { textAlign: 'left' as const, writingDirection: 'ltr' as const }),
+              ...bodyDir(transcriptText),
             }}
           >
             {transcriptText}
@@ -224,15 +233,24 @@ export default function CallDetailPanel({ call, org, isRTL, t, themeColors }: Pr
           </View>
           {pendingActions.map((a: any) => {
             const text = a.type === 'send_message' ? actionText(a) : '';
+            const media = actionMedia(a);
             return (
               <View key={`p${a._i}`} style={{ marginTop: 6 }}>
                 <View style={styles.actionItem}>
                   <Text variant="bodySmall" style={{ color: themeColors.onSurfaceVariant }}>•</Text>
-                  <Text variant="bodySmall" style={{ color: themeColors.onSurfaceVariant, flex: 1, marginHorizontal: 6, textAlign: align }}>{a.description}</Text>
+                  <Text variant="bodySmall" style={{ color: themeColors.onSurfaceVariant, flex: 1, marginHorizontal: 6, ...bodyDir(a.description) }}>{a.description}</Text>
                 </View>
-                {text ? (
+                {a.result ? (
+                  <Text variant="labelSmall" style={{ color: themeColors.onSurfaceVariant, opacity: 0.8, marginHorizontal: 14, marginTop: 2, ...bodyDir(a.result) }}>{a.result}</Text>
+                ) : null}
+                {text || media ? (
                   <>
-                    <Text variant="labelSmall" style={{ color: themeColors.onSurfaceVariant, marginHorizontal: 14, marginTop: 2, textAlign: align }}>{text}</Text>
+                    {media ? (
+                      <Text variant="labelSmall" style={{ color: themeColors.onSurfaceVariant, marginHorizontal: 14, marginTop: 2, ...bodyDir(media) }}>{'🎬 ' + media}</Text>
+                    ) : null}
+                    {text ? (
+                      <Text variant="labelSmall" style={{ color: themeColors.onSurfaceVariant, marginHorizontal: 14, marginTop: 2, ...bodyDir(text) }}>{text}</Text>
+                    ) : null}
                     <Button
                       mode="contained"
                       compact
@@ -253,7 +271,7 @@ export default function CallDetailPanel({ call, org, isRTL, t, themeColors }: Pr
           {legacyItems.map((item: string, idx: number) => (
             <View key={`l${idx}`} style={styles.actionItem}>
               <Text variant="bodySmall" style={{ color: themeColors.onSurfaceVariant }}>•</Text>
-              <Text variant="bodySmall" style={{ color: themeColors.onSurfaceVariant, flex: 1, marginHorizontal: 6, textAlign: align }}>{item}</Text>
+              <Text variant="bodySmall" style={{ color: themeColors.onSurfaceVariant, flex: 1, marginHorizontal: 6, ...bodyDir(item) }}>{item}</Text>
             </View>
           ))}
           {sendFailed ? (
@@ -271,7 +289,7 @@ export default function CallDetailPanel({ call, org, isRTL, t, themeColors }: Pr
           {doneActions.map((a: any, idx: number) => (
             <View key={`d${idx}`} style={styles.actionItem}>
               <Text variant="bodySmall" style={{ color: '#2A9D8F' }}>✓</Text>
-              <Text variant="bodySmall" style={{ color: themeColors.onSurfaceVariant, flex: 1, marginHorizontal: 6, textAlign: align }}>
+              <Text variant="bodySmall" style={{ color: themeColors.onSurfaceVariant, flex: 1, marginHorizontal: 6, ...bodyDir(a.description) }}>
                 {a.description}{a.result ? ` — ${a.result}` : ''}
               </Text>
             </View>

@@ -47,7 +47,9 @@ import { contactsApi } from '../../../../services/api/contacts';
 import { usersApi } from '../../../../services/api/users';
 import { formatDate, formatCurrency, getInitials } from '../../../../utils/formatters';
 import { invoicesApi } from '../../../../services/api/invoices';
-import { buildQuoteHtml, openPdf } from '../../../../utils/documentPdf';
+import { buildQuoteHtml, getQuotePdfBranding, openPdf } from '../../../../utils/documentPdf';
+import { resolveQuoteTerms } from '../../../../utils/quoteTerms';
+import { sendQuoteTemplateWithPdf } from '../../../../services/quoteWhatsApp';
 import { placeSmartCall } from '../../../../utils/phoneCall';
 import { getInvoiceParamsForStage } from '../../../../utils/quoteInvoiceStage';
 import { borderRadius } from '../../../../constants/theme';
@@ -371,7 +373,7 @@ export default function QuoteDetailScreen() {
         }
         const newQuote: Quote = {
           id: 'new',
-          title: prefillTitle || '',
+          title: prefillTitle || t('quotes.defaultTitle'),
           contactName: prefillContactName || '',
           contactPhone: prefillContactPhone || '',
           currency: defaultCurrency,
@@ -382,7 +384,7 @@ export default function QuoteDetailScreen() {
           tax: defaultTax,
           total: 0,
           notes: defaultNotes,
-          terms: defaultTerms,
+          terms: resolveQuoteTerms(defaultTerms),
           leadId: prefillLeadId || undefined,
         };
         setQuote(newQuote);
@@ -832,7 +834,9 @@ export default function QuoteDetailScreen() {
   }, [catalogColumns, catalogFieldsConfig, catalogColumnTokens, isCatalogTokenVisible, isRTL, quoteCatalog.branding]);
 
   const handleSave = useCallback(async () => {
-    if (!user?.organization || !formTitle.trim()) return;
+    if (!user?.organization) return;
+    // The title is never a blocker: an empty one falls back to the default ("הצעת מחיר"), like the web editor.
+    const quoteTitle = formTitle.trim() || t('quotes.defaultTitle');
     setSaving(true);
     try {
       // Empty add-on rows are editor-only placeholders — never saved (they would reach the PDF / public page).
@@ -853,7 +857,7 @@ export default function QuoteDetailScreen() {
         id: id === 'new' ? '' : (quote?.id || ''),
         leadId: formLeadId || undefined,
         leadTitle: formLeadTitle || undefined,
-        title: formTitle.trim(),
+        title: quoteTitle,
         contactName: formContactName.trim() || undefined,
         contactPhone: formContactPhone.trim() || undefined,
         contactId: formContactId || undefined,
@@ -1033,24 +1037,8 @@ export default function QuoteDetailScreen() {
           return;
         }
 
-        const mkEntry = (idx: number, val: string, label: string) => ({
-          index: idx, bodyVarIndex: idx, Variable: `dynamic_var${idx}`,
-          variableLabel: label, dataSource1: 'data_source1_HardCoded', dataSource2: '',
-          conditionOperator: '', parameters_hardCoded_Text: val,
-          field1: [], field2: [], table1: '', table2: '', retrieveFields: [],
-        });
-
-        await chatsApi.sendTemplateMessage(
-          user.organization,
-          phone,
-          templateId,
-          user.uID || user.userId,
-          [
-            mkEntry(1, quote!.contactName || '', 'שם לקוח'),
-            mkEntry(2, quote!.title || '', 'כותרת הצעת מחיר'),
-          ],
-          fromNumberId || undefined,
-        );
+        // The default quote template has a DOCUMENT header: the quote PDF must travel with it (same as the web).
+        await sendQuoteTemplateWithPdf(user, { ...quote!, phoneNumber: phone } as any, templateId, fromNumberId || undefined);
       }
 
       Alert.alert('נשלח בהצלחה', isLive ? 'הצעת המחיר נשלחה בוואטסאפ' : 'תבנית הצעת מחיר נשלחה בוואטסאפ');
@@ -1088,7 +1076,7 @@ export default function QuoteDetailScreen() {
     if (!quote || !user?.organization || pdfBusy) return;
     setPdfBusy(true);
     try {
-      const branding = await invoicesApi.getBranding(user.organization).catch(() => null);
+      const branding = await getQuotePdfBranding(user.organization);
       await openPdf(user.organization, buildQuoteHtml(quote, branding), `quote_${quote.quoteNumber || quote.id || 'doc'}`);
     } catch (err: any) {
       Alert.alert('שגיאה', err?.message || 'יצירת ה-PDF נכשלה');
@@ -1873,7 +1861,6 @@ export default function QuoteDetailScreen() {
         <StickySaveBar
           visible={dirty || isNewQuote}
           saving={saving}
-          disabled={!formTitle.trim()}
           onSave={handleSave}
           onDiscard={!isNewQuote && dirty ? discardChanges : undefined}
           saveLabel={isNewQuote ? t('docs.createQuote', 'צור הצעת מחיר') : undefined}

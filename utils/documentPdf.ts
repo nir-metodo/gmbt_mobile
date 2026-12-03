@@ -1,6 +1,7 @@
 import { viewPdf } from './pdfViewer';
 import axiosInstance from '../services/api/axiosInstance';
-import { DOCUMENT_TYPES, INVOICE_STATUSES, type Invoice } from '../services/api/invoices';
+import { DOCUMENT_TYPES, INVOICE_STATUSES, invoicesApi, type Invoice } from '../services/api/invoices';
+import { quotesApi } from '../services/api/quotes';
 import { formatDate, formatCurrency } from './formatters';
 import { currencySymbol } from './currency';
 
@@ -173,9 +174,34 @@ export function buildInvoiceHtml(inv: Invoice, branding: any): string {
 }
 
 // ── Quote ──────────────────────────────────────────────────────────────────────────────────────────
+/** Branding for a quote PDF: the org's invoice branding (logo / tax id) overridden by the quote branding (company name, colours…). */
+export async function getQuotePdfBranding(org: string): Promise<any> {
+  const [inv, qt] = await Promise.all([
+    invoicesApi.getBranding(org).catch(() => null),
+    quotesApi.getBranding(org).catch(() => null),
+  ]);
+  const out: any = { ...(inv || {}) };
+  Object.entries(qt || {}).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') out[k] = v; });
+  return out;
+}
+
+// Quote dates arrive in mixed formats: ISO, the server's "M/D/YYYY h:mm:ss AM" (createdOn) and "DDMMYYYY" (typed validUntil).
+function quoteDate(v: any): string {
+  if (!v) return '';
+  const s = String(v).trim();
+  const iso = formatDate(s);
+  if (iso) return iso;
+  const pad = (n: string) => n.padStart(2, '0');
+  let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return `${pad(m[2])}/${pad(m[1])}/${m[3]}`;
+  m = s.match(/^(\d{2})(\d{2})(\d{4})$/);
+  if (m) return `${m[1]}/${m[2]}/${m[3]}`;
+  return s;
+}
+
 export function buildQuoteHtml(q: any, branding: any): string {
   const sym = currencySymbol(q.currency);
-  const b = { ...(branding || {}), _sym: sym };
+  const b = { ...(branding || {}), ...(q.branding || {}), _sym: sym };
   const totals: PdfDoc['totals'] = [{ label: 'סכום ביניים', value: formatNum(q.subtotal || 0, sym) }];
   if ((q.discountAmount || 0) > 0) totals.push({ label: 'הנחה', value: `-${formatNum(q.discountAmount, sym)}`, color: '#16a34a' });
   if ((q.taxAmount || 0) > 0) totals.push({ label: `מע״מ (${q.tax || 0}%)`, value: formatNum(q.taxAmount, sym) });
@@ -205,8 +231,8 @@ export function buildQuoteHtml(q: any, branding: any): string {
     number: q.quoteNumber,
     subtitle: q.title,
     details: [
-      { label: 'תאריך', value: formatDate(q.createdOn || q.createdAt || '') || undefined },
-      { label: 'בתוקף עד', value: q.validUntil ? formatDate(q.validUntil) : undefined },
+      { label: 'תאריך', value: quoteDate(q.date || q.createdOn || q.createdAt) || undefined },
+      { label: 'בתוקף עד', value: quoteDate(q.validUntil) || undefined },
     ],
     customer: [q.contactName, q.contactPhone, q.contactEmail].filter(Boolean),
     items: (q.items || [])

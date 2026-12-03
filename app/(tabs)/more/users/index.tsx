@@ -32,6 +32,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { usersApi } from '../../../../services/api/users';
+import axiosInstance from '../../../../services/api/axiosInstance';
+import { ENDPOINTS } from '../../../../constants/api';
 import { useAppTheme } from '../../../../hooks/useAppTheme';
 import { useRTL } from '../../../../hooks/useRTL';
 import { useModalKeyboard } from '../../../../hooks/useModalKeyboard';
@@ -77,10 +79,16 @@ const DATA_VISIBILITY_KEYS = [
   'leads',
   'tasks',
   'quotes',
+  'invoices',
   'cases',
   'reports',
   'mediaManager',
 ] as const;
+
+// Pages that support "by number" (own records + those of contacts on the user's numbers). Leads are left out of the bulk
+// "all by number" button: a lead can belong to several people, so it is set to "own" there (same as the web user form).
+const BY_PHONE_FEATURES: readonly string[] = ['chats', 'contacts', 'leads', 'cases', 'quotes', 'invoices'];
+const BULK_BY_PHONE_FEATURES: readonly string[] = BY_PHONE_FEATURES.filter((k) => k !== 'leads');
 
 const LANGUAGE_OPTIONS = ['en', 'he'] as const;
 const TIMEZONE_OPTIONS = ['UTC', 'Asia/Jerusalem', 'America/New_York', 'Europe/London'] as const;
@@ -114,6 +122,19 @@ export default function UsersScreen() {
   const [saving, setSaving] = useState(false);
 
   const organization = useAuthStore((s) => s.user?.organization || '');
+
+  // "By number" only makes sense when the org has more than one WhatsApp number (same condition as the web user form).
+  const [orgWaNumbersCount, setOrgWaNumbersCount] = useState(0);
+  useEffect(() => {
+    if (!organization) return;
+    axiosInstance.get(ENDPOINTS.GET_WHATSAPP_NUMBERS, { params: { organization } })
+      .then((res) => {
+        const nums = res.data?.Numbers || res.data?.numbers || [];
+        setOrgWaNumbersCount(Array.isArray(nums) ? nums.length : 0);
+      })
+      .catch(() => {});
+  }, [organization]);
+  const multiNumber = orgWaNumbersCount > 1;
 
   const filteredUsers = useMemo(() => {
     if (!searchQuery.trim()) return users;
@@ -207,7 +228,15 @@ export default function UsersScreen() {
     );
   }, []);
 
-  const updateDataVisibility = useCallback((key: string, value: 'all' | 'own') => {
+  const setAllDataVisibility = useCallback((mode: 'all' | 'own' | 'byPhone') => {
+    const next: Record<string, 'all' | 'own' | 'byPhone'> = {};
+    DATA_VISIBILITY_KEYS.forEach((k) => {
+      next[k] = mode === 'byPhone' ? (BULK_BY_PHONE_FEATURES.includes(k) ? 'byPhone' : 'own') : mode;
+    });
+    setEditingUser((prev: Partial<OrgUser> | null) => (prev ? { ...prev, dataVisibility: next } : prev));
+  }, []);
+
+  const updateDataVisibility = useCallback((key: string, value: 'all' | 'own' | 'byPhone') => {
     setEditingUser((prev: Partial<OrgUser> | null) =>
       prev
         ? {
@@ -441,9 +470,16 @@ export default function UsersScreen() {
             <Text variant="labelLarge" style={[s.sectionLabel, { color: BRAND_COLOR, textAlign: isRTL ? 'right' : 'left' }]}>
               {t('users.dataVisibility')}
             </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+              <Chip compact onPress={() => setAllDataVisibility('all')}>{t('users.setAllVisible', 'הכול להכול')}</Chip>
+              <Chip compact onPress={() => setAllDataVisibility('own')}>{t('users.setAllOwn', 'הכול שלי בלבד')}</Chip>
+              {multiNumber ? (
+                <Chip compact onPress={() => setAllDataVisibility('byPhone')}>{t('users.setAllByPhone', 'הכול לפי מספר')}</Chip>
+              ) : null}
+            </View>
             {DATA_VISIBILITY_KEYS.map((key) => {
               const current = editingUser?.dataVisibility?.[key] || 'all';
-              const showByPhone = key === 'chats' || key === 'contacts';
+              const showByPhone = multiNumber && BY_PHONE_FEATURES.includes(key);
               return (
                 <View key={key} style={[s.permRow, { flexDirection: 'row' }]}>
                   <Text variant="bodyMedium" style={{ flex: 1, color: theme.colors.onSurface, textAlign: isRTL ? 'right' : 'left' }}>

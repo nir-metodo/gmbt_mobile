@@ -1,9 +1,38 @@
 import { chatsApi } from './api/chats';
 import { quotesApi } from './api/quotes';
+import { invoicesApi } from './api/invoices';
+import { buildQuoteHtml, getQuotePdfBranding, renderPdfUrl } from '../utils/documentPdf';
 import { resolveFromNumberId } from './whatsappDocSender';
 import { formatCurrency } from '../utils/formatters';
 import { currencySymbol } from '../utils/currency';
 import type { Quote } from '../types';
+
+/**
+ * Closed window: sends the default "sendQuote" template WITH the quote PDF as its document header (the template is created with a DOCUMENT
+ * header, so Meta rejects a send without one - "#132012 header: Format mismatch, expected DOCUMENT"). The PDF is rendered on the server from the
+ * same HTML as the quote preview; its public URL goes to the backend as the `header_document` variable (same variable the web uses with base64).
+ */
+export async function sendQuoteTemplateWithPdf(user: any, quote: Quote, templateId: string, fromNumberId?: string): Promise<void> {
+  const org = user?.organization;
+  const branding = await getQuotePdfBranding(org);
+  const fileName = `quote_${quote.quoteNumber || quote.id || 'doc'}.pdf`;
+  const pdfUrl = await renderPdfUrl(org, buildQuoteHtml(quote, branding), fileName.replace(/\.pdf$/i, ''));
+  const entry = (idx: number, val: string, label: string, variable?: string) => ({
+    index: idx, bodyVarIndex: idx, Variable: variable || `dynamic_var${idx}`,
+    variableLabel: label, dataSource1: 'data_source1_HardCoded', dataSource2: '',
+    conditionOperator: '', parameters_hardCoded_Text: val,
+    field1: [], field2: [], table1: '', table2: '', retrieveFields: [],
+  });
+  await chatsApi.sendTemplateMessage(
+    org, quote.phoneNumber || quote.contactPhone || '', templateId, user.uID || user.userId,
+    [
+      entry(1, quote.contactName || '', 'שם לקוח'),
+      entry(2, quote.quoteNumber || quote.title || '', 'מספר הצעת מחיר'),
+      { ...entry(0, pdfUrl, 'מסמך', 'header_document'), parameters_webhook_value: fileName },
+    ],
+    fromNumberId || undefined,
+  );
+}
 
 /**
  * Sends one quote to its customer through Gambot WhatsApp — the same flow as the quote screen's "send on WhatsApp":
@@ -41,17 +70,7 @@ export async function sendQuoteViaGambot(user: any, quote: Quote): Promise<'regu
     const assignment = defRes?.Data?.templates?.sendQuote;
     const templateId = Array.isArray(assignment?.templateId) ? (assignment.templateId[0] || '') : (assignment?.templateId || '');
     if (!templateId) throw new Error('השיחה סגורה ואין תבנית ברירת מחדל לשליחת הצעת מחיר');
-    const entry = (idx: number, val: string, label: string) => ({
-      index: idx, bodyVarIndex: idx, Variable: `dynamic_var${idx}`,
-      variableLabel: label, dataSource1: 'data_source1_HardCoded', dataSource2: '',
-      conditionOperator: '', parameters_hardCoded_Text: val,
-      field1: [], field2: [], table1: '', table2: '', retrieveFields: [],
-    });
-    await chatsApi.sendTemplateMessage(
-      org, phone, templateId, user.uID || user.userId,
-      [entry(1, quote.contactName || '', 'שם לקוח'), entry(2, quote.title || '', 'כותרת הצעת מחיר')],
-      fromNumberId || undefined,
-    );
+    await sendQuoteTemplateWithPdf(user, quote, templateId, fromNumberId);
     mode = 'template';
   }
 

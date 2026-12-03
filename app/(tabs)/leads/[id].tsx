@@ -918,6 +918,14 @@ export default function LeadDetailScreen() {
     else router.replace('/(tabs)/leads');
   }, [router]);
 
+  // Save button on an existing lead: after a successful save, leave the form and return to where the user came from.
+  const handleSaveAndLeave = useCallback(async () => {
+    const ok = await handleSave();
+    if (!ok) return;
+    skipGuardRef.current = true;
+    goBack();
+  }, [handleSave, goBack]);
+
   // "Create quote" from this lead (action button + the "lead saved — what now?" bar).
   const openQuoteFromLead = () => {
     router.push({
@@ -2312,7 +2320,7 @@ export default function LeadDetailScreen() {
           </Button>
           <Button
             mode="contained"
-            onPress={() => { Keyboard.dismiss(); handleSave(); }}
+            onPress={() => { Keyboard.dismiss(); handleSaveAndLeave(); }}
             loading={saving}
             disabled={saving}
             style={{ flex: 1, backgroundColor: '#2e6155' }}

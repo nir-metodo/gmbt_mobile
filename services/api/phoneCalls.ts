@@ -93,7 +93,7 @@ export const phoneCallsApi = {
   /** Sends the WhatsApp the AI suggested during a call (server respects the 24h window: closed window -> opening template). */
   async sendCallSummaryMessage(
     organization: string,
-    payload: { callId: string; contactPhone: string; text: string; actionIndex: number; userName?: string }
+    payload: { callId: string; contactPhone: string; text: string; mediaName?: string; actionIndex: number; userName?: string }
   ): Promise<{ Success: boolean; Status: string; Result: string }> {
     const response = await axiosInstance.post(ENDPOINTS.SEND_CALL_SUMMARY_MESSAGE, { organization, ...payload });
     return response.data;

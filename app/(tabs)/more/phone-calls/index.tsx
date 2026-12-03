@@ -653,10 +653,8 @@ export default function PhoneCallsTabScreen() {
   useFocusEffect(
     useCallback(() => {
       fetchCalls();
-      // Opening the screen with unanswered calls waiting: show them first, then clear the "More" badge.
-      const missedStore = useMissedCallsStore.getState();
-      if (missedStore.unseen > 0) setFilter('missed');
-      missedStore.markSeen();
+      // Opening the screen clears the "More" badge; the list always opens on "all" (no auto-switch to missed).
+      useMissedCallsStore.getState().markSeen();
     }, [fetchCalls])
   );
 

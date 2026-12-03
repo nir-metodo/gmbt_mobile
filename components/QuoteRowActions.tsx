@@ -8,7 +8,7 @@ import { useAppTheme } from '../hooks/useAppTheme';
 import { quotesApi } from '../services/api/quotes';
 import { invoicesApi } from '../services/api/invoices';
 import { sendQuoteViaGambot } from '../services/quoteWhatsApp';
-import { buildQuoteHtml, openPdf } from '../utils/documentPdf';
+import { buildQuoteHtml, getQuotePdfBranding, openPdf } from '../utils/documentPdf';
 import type { Quote } from '../types';
 
 // Only the content the quote form edits is copied (not runtime state like views / signatures / invoice link) — same list as the web.
@@ -75,7 +75,7 @@ export function QuoteRowActions({ quote, user, onChanged }: Props) {
     setBusy('pdf');
     try {
       const [branding, full] = await Promise.all([
-        invoicesApi.getBranding(org).catch(() => null),
+        getQuotePdfBranding(org),
         quotesApi.getById(org, quote.id).catch(() => null),
       ]);
       await openPdf(org, buildQuoteHtml({ ...quote, ...(full || {}) } as Quote, branding), `quote_${quote.quoteNumber || quote.id || 'doc'}`);

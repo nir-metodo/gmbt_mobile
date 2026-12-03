@@ -65,11 +65,20 @@ export default function ActiveCallBar() {
   useEffect(() => {
     if (!callId || !organization) return undefined;
     let stopped = false;
+    let misses = 0;
     const poll = async () => {
       try {
         const s = await phoneCallsApi.sipCallControl(organization, callId, 'status');
         if (stopped) return;
-        if (s.active === false) { clear(); return; }
+        // Same rule as the web softphone: a single "not active" answer (gateway still setting the call up) or one carrying an
+        // `error` (a server hiccup - the backend also answers active:false+error on any exception) must not close the call page.
+        // Only two consecutive clean "call no longer exists" answers mean the call really ended.
+        if (s.active === false) {
+          if (s.error || ++misses < 2) return;
+          clear();
+          return;
+        }
+        misses = 0;
         // Handed over to a colleague: the call goes on without us.
         if (s.transfer === 'done') { clear(); return; }
         setTransfer((s.transfer as TransferState) || '');
