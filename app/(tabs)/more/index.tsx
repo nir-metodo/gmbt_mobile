@@ -51,7 +51,7 @@ const MENU_SECTIONS: MenuSection[] = [
       { key: 'quotes', icon: 'file-document-outline', labelKey: 'more.quotes', route: '/(tabs)/more/quotes', color: '#7B2D8E', permission: 'quotes', featureKey: 'enableQuotes', featureDefault: true },
       { key: 'orders', icon: 'cart-outline', labelKey: 'more.orders', route: '/(tabs)/more/orders', color: '#E67E22', permission: 'orders', featureKey: 'enableOrders', featureDefault: true },
       { key: 'catalog', icon: 'tag-multiple-outline', labelKey: 'more.catalog', route: '/(tabs)/more/catalog', color: '#8B5CF6', permission: 'catalog', featureKey: 'enableCatalog', featureDefault: true },
-      { key: 'inventory', icon: 'warehouse', labelKey: 'more.inventory', route: '/(tabs)/more/inventory', color: '#059669', permission: 'inventory', featureKey: 'enableInventory', featureDefault: false },
+      { key: 'inventory', icon: 'warehouse', labelKey: 'more.inventory', route: '/(tabs)/more/inventory', color: '#059669', permission: 'inventory', featureKey: 'enableInventory', featureDefault: true },
     ],
   },
   // Finance: same grouping as the web portal (income documents, expenses, clearing, purchasing side).
@@ -62,8 +62,8 @@ const MENU_SECTIONS: MenuSection[] = [
       { key: 'invoices', icon: 'receipt-text-outline', labelKey: 'more.invoices', route: '/(tabs)/more/invoices', color: '#2e6155', permission: 'invoices', featureKey: 'enableInvoices', featureDefault: true },
       { key: 'transactions', icon: 'credit-card-outline', labelKey: 'more.transactions', route: '/(tabs)/more/transactions', color: '#2e6155', permission: 'quotes', featureKey: 'enableTransactions', featureDefault: true },
       { key: 'expenses', icon: 'cash-minus', labelKey: 'more.expenses', route: '/(tabs)/more/expenses', color: '#dc2626', permission: 'invoices', featureKey: 'enableExpenses', featureDefault: true },
-      { key: 'suppliers', icon: 'store-outline', labelKey: 'more.suppliers', route: '/(tabs)/more/suppliers', color: '#7C3AED', permission: 'purchasing', featureKey: 'enableSuppliers', featureDefault: false },
-      { key: 'purchaseOrders', icon: 'truck-delivery-outline', labelKey: 'more.purchaseOrders', route: '/(tabs)/more/purchasing', color: '#D97706', permission: 'purchasing', featureKey: 'enablePurchaseOrders', featureDefault: false },
+      { key: 'suppliers', icon: 'store-outline', labelKey: 'more.suppliers', route: '/(tabs)/more/suppliers', color: '#7C3AED', permission: 'purchasing', featureKey: 'enableSuppliers', featureDefault: true },
+      { key: 'purchaseOrders', icon: 'truck-delivery-outline', labelKey: 'more.purchaseOrders', route: '/(tabs)/more/purchasing', color: '#D97706', permission: 'purchasing', featureKey: 'enablePurchaseOrders', featureDefault: true },
     ],
   },
   {
