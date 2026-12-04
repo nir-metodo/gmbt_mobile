@@ -25,6 +25,7 @@ export default function MoreLayout() {
       <Stack.Screen name="employees" />
       <Stack.Screen name="orders" />
       <Stack.Screen name="catalog" />
+      <Stack.Screen name="expenses" />
       <Stack.Screen name="transactions" />
       <Stack.Screen name="calendar" />
       <Stack.Screen name="email" />

@@ -2789,7 +2789,11 @@ export default function ChatsListScreen() {
                 numberOfLines={1}
                 style={[
                   styles.lastMessage,
-                  { color: theme.colors.onSurfaceVariant, textAlign },
+                  // Hebrew UI: the app forces native RTL, where an explicit textAlign 'right' can flip to the left
+                  // (same issue fixed in CallDetailPanel). RTL writing direction + 'auto' aligns the preview to the right.
+                  isRTL
+                    ? { color: theme.colors.onSurfaceVariant, textAlign: 'auto', writingDirection: 'rtl' }
+                    : { color: theme.colors.onSurfaceVariant, textAlign },
                 ]}
               >
                 {(() => {

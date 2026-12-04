@@ -208,6 +208,19 @@ export default function SuppliersScreen() {
             </Text>
           ) : null}
         </View>
+        {/* Supplier's expenses (same as the web "Expenses" tab) + snap an invoice for this supplier */}
+        <IconButton
+          icon="camera-plus-outline"
+          size={20}
+          iconColor={BRAND_COLOR}
+          onPress={() => router.push({ pathname: '/(tabs)/more/expenses/[id]', params: { id: 'new', capture: 'camera', supplierId: item.id } } as any)}
+        />
+        <IconButton
+          icon="cash-minus"
+          size={20}
+          iconColor={BRAND_COLOR}
+          onPress={() => router.push({ pathname: '/(tabs)/more/expenses', params: { supplierId: item.id, supplierName: item.name } } as any)}
+        />
         <IconButton icon="delete-outline" size={20} onPress={() => handleDelete(item)} iconColor="#F44336" />
       </View>
       {(item.phone || item.email) && (
@@ -227,7 +240,7 @@ export default function SuppliersScreen() {
         </View>
       )}
     </Pressable>
-  ), [theme, flexDirection, textAlign, t]);
+  ), [theme, flexDirection, textAlign, t, router]);
 
   if (loading && suppliers.length === 0) {
     return (

@@ -326,6 +326,14 @@ export const ENDPOINTS = {
   UPDATE_SUPPLIER: '/api/Suppliers/UpdateSupplier',
   DELETE_SUPPLIER: '/api/Suppliers/DeleteSupplier',
 
+  // Expenses (invoice files live in a private bucket; opened via short-lived signed links)
+  GET_EXPENSES: '/api/Expenses/GetExpenses',
+  CREATE_EXPENSE: '/api/Expenses/CreateExpense',
+  UPDATE_EXPENSE: '/api/Expenses/UpdateExpense',
+  DELETE_EXPENSE: '/api/Expenses/DeleteExpense',
+  UPLOAD_EXPENSE_FILE: '/api/Expenses/UploadExpenseFile',
+  GET_EXPENSE_FILE_URL: '/api/Expenses/GetExpenseFileUrl',
+
   // Payments / Clearing
   GET_CLEARING_SETTINGS: '/api/Webhooks/GetClearingSettings',
   CREATE_PAYMENT_LINK: '/api/Webhooks/CreatePaymentLink',
