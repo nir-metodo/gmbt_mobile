@@ -53,6 +53,13 @@ const EMPTY_VIEW_COUNTS: ViewCounts = {
   __optedout: 0,
 };
 
+// The mailing list currently shown as a tab: members are a JSON array of phones (see WhereContext.memberJson).
+export interface ActiveMailingList {
+  id: string;
+  name: string;
+  memberJson: string;
+}
+
 interface ContactState {
   contacts: Contact[];
   isLoading: boolean;
@@ -64,6 +71,7 @@ interface ContactState {
   searchQuery: string;
   selectedContact: Contact | null;
   filters: ContactFilters;
+  mailingList: ActiveMailingList | null;
   facets: Facets;
 
   organization: string;
@@ -83,7 +91,10 @@ interface ContactState {
   setCurrentUserId: (userId: string) => void;
   setSelectedContact: (contact: Contact | null) => void;
   setFilters: (partial: Partial<ContactFilters>) => void;
-  replaceFilters: (filters: ContactFilters) => void;
+  // Replaces the filters and leaves the mailing list (unless keepList).
+  replaceFilters: (filters: ContactFilters, keepList?: boolean) => void;
+  // Shows exactly the members of a mailing list (newest modified first); null leaves the list.
+  setMailingList: (list: { id: string; name: string; phones: string[] } | null) => void;
   createContact: (organization: string, contact: Partial<Contact>, userId?: string, userName?: string) => Promise<Contact>;
   updateContact: (organization: string, contact: Partial<Contact>, userId?: string, userName?: string) => Promise<void>;
   deleteContact: (organization: string, contactId: string) => Promise<void>;
@@ -101,6 +112,7 @@ function buildQuery(state: ContactState): {
     scopeOwnerId: state.scopeOwnerId,
     currentUserId: state.currentUserId,
     search: state.searchQuery,
+    memberJson: state.mailingList?.memberJson,
   });
   return { where, params, orderBy: buildContactOrder(state.filters.sortBy) };
 }
@@ -127,6 +139,7 @@ export const useContactStore = create<ContactState>((set, get) => ({
   searchQuery: '',
   selectedContact: null,
   filters: { ...EMPTY_FILTERS },
+  mailingList: null,
   facets: { tags: [], owners: [], statuses: [] },
 
   organization: '',
@@ -135,6 +148,8 @@ export const useContactStore = create<ContactState>((set, get) => ({
 
   loadContacts: async (organization, userId, dataVisibility) => {
     const scopeOwnerId = dataVisibility === 'own' ? userId || '' : '';
+    // A mailing list belongs to one organization.
+    if (get().organization && get().organization !== organization) set({ mailingList: null });
     set({
       organization,
       scopeOwnerId,
@@ -293,8 +308,25 @@ export const useContactStore = create<ContactState>((set, get) => ({
     get().reloadWindow(true);
   },
 
-  replaceFilters: (filters) => {
-    set({ filters: { ...EMPTY_FILTERS, ...filters } });
+  replaceFilters: (filters, keepList = false) => {
+    set({ filters: { ...EMPTY_FILTERS, ...filters }, ...(keepList ? {} : { mailingList: null }) });
+    get().reloadWindow(true);
+  },
+
+  setMailingList: (list) => {
+    if (!list) {
+      set({ mailingList: null });
+    } else {
+      const next = { id: list.id, name: list.name, memberJson: JSON.stringify(list.phones) };
+      if (get().mailingList?.id === list.id) {
+        // Same list re-fetched (pull to refresh): update the members, keep the user's filters.
+        set({ mailingList: next });
+        get().reloadWindow();
+        return;
+      }
+      // A list opens with no other filters, newest modified first (sortBy '' = modifiedOn DESC).
+      set({ mailingList: next, filters: { ...EMPTY_FILTERS } });
+    }
     get().reloadWindow(true);
   },
 

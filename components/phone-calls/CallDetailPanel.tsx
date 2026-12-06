@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Text, TextInput } from 'react-native-paper';
 import type { MD3Theme } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { phoneCallsApi } from '../../services/api/phoneCalls';
+import { useRouter } from 'expo-router';
+import { phoneCallsApi, type CallLink } from '../../services/api/phoneCalls';
 import { useAuthStore } from '../../stores/authStore';
 import { RecordingPlayer } from './RecordingPlayer';
 import AddTaskSheet from '../AddTaskSheet';
@@ -17,15 +18,37 @@ interface Props {
   isRTL: boolean;
   t: (key: string, fallback?: string) => string;
   themeColors: MD3Theme['colors'];
+  /** The contact card already IS the contact - no "open contact" button there. */
+  hideContactLink?: boolean;
 }
 
+// What each AI action looks like in the "performed by AI" list (type = ExtractedAction.Type / the system's own entries).
+const ACTION_ICONS: Record<string, string> = {
+  update_lead_stage: 'swap-horizontal',
+  update_lead_notes: 'note-text-outline',
+  create_lead: 'account-plus-outline',
+  update_contact: 'account-edit-outline',
+  follow_up_task: 'clipboard-check-outline',
+  schedule_meeting: 'calendar-check-outline',
+  send_message: 'whatsapp',
+  send_media: 'whatsapp',
+};
+const LINK_META: Record<CallLink['type'], { icon: string; key: string; fallback: string }> = {
+  contact: { icon: 'account-outline', key: 'phoneCalls.linkContact', fallback: 'איש קשר' },
+  lead: { icon: 'target', key: 'phoneCalls.linkLead', fallback: 'ליד' },
+  case: { icon: 'lifebuoy', key: 'phoneCalls.linkCase', fallback: 'פנייה' },
+  order: { icon: 'package-variant-closed', key: 'phoneCalls.linkOrder', fallback: 'הזמנה' },
+};
+
 /**
- * Everything about one call, in one place (the calls list, the contact card): the recording player, the AI summary
- * (with a "summarize with AI" button when there is a recording but no summary yet), the agent's editable notes,
- * the transcript, the AI's action items and "add task". Same record as the web call page.
+ * Everything about one call, in one place (the calls list, the contact card): the contact / lead it belongs to (one tap to open),
+ * the recording player, the AI summary (with a "summarize with AI" button when there is a recording but no summary yet),
+ * the agent's editable notes, the transcript, the AI's action items and everything the AI already did (stage moved, task created
+ * and for whom, notes, meeting...), plus "add task". Same record as the web call page.
  */
-export default function CallDetailPanel({ call, org, isRTL, t, themeColors }: Props) {
+export default function CallDetailPanel({ call, org, isRTL, t, themeColors, hideContactLink }: Props) {
   const user = useAuthStore((s) => s.user);
+  const router = useRouter();
   const [showFullTranscript, setShowFullTranscript] = useState(false);
   const [info, setInfo] = useState<any | null>(null);
   const [notesDraft, setNotesDraft] = useState('');
@@ -48,6 +71,31 @@ export default function CallDetailPanel({ call, org, isRTL, t, themeColors }: Pr
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [isPbx, callKey, org]);
+
+  // The records this call belongs to. Office-number calls: from the server (contact by the customer's number + the lead / case / order it was
+  // dialed from). Calls logged from the phone's own dialer carry their ids themselves.
+  const [links, setLinks] = useState<CallLink[]>([]);
+  useEffect(() => {
+    if (!isPbx || !callKey) return undefined;
+    let cancelled = false;
+    phoneCallsApi.getCallLinks(org, call.phoneNumber, callKey).then((l) => { if (!cancelled) setLinks(l); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [isPbx, callKey, org, call.phoneNumber]);
+  const ownLinks: CallLink[] = [];
+  if (!isPbx) {
+    const rel = call.relatedTo;
+    const contactId = call.contactId || (rel?.type === 'contact' ? rel.entityId : undefined);
+    const leadId = call.leadId || (rel?.type === 'lead' ? rel.entityId : undefined);
+    if (contactId) ownLinks.push({ type: 'contact', id: contactId, name: call.contactName });
+    if (leadId) ownLinks.push({ type: 'lead', id: leadId, name: rel?.type === 'lead' ? rel.entityName : undefined });
+  }
+  const shownLinks = (isPbx ? links : ownLinks).filter((l) => LINK_META[l.type] && !(hideContactLink && l.type === 'contact'));
+  const openLink = useCallback((l: CallLink) => {
+    if (l.type === 'contact') router.push({ pathname: '/(tabs)/contacts/[id]', params: { id: l.id } });
+    else if (l.type === 'lead') router.push({ pathname: '/(tabs)/leads/[id]', params: { id: l.id } });
+    else if (l.type === 'case') router.push({ pathname: '/(tabs)/more/cases/[id]', params: { id: l.id } });
+    else if (l.type === 'order') router.push({ pathname: '/(tabs)/more/orders/[id]', params: { id: l.id } });
+  }, [router]);
 
   const saveNotes = useCallback(async () => {
     setNotesState('saving');
@@ -135,6 +183,28 @@ export default function CallDetailPanel({ call, org, isRTL, t, themeColors }: Pr
 
   return (
     <View>
+      {shownLinks.length > 0 ? (
+        <View style={styles.linksRow}>
+          {shownLinks.map((l) => {
+            const meta = LINK_META[l.type];
+            const label = t(meta.key, meta.fallback) + (l.name ? `: ${l.name}` : '');
+            return (
+              <Button
+                key={`${l.type}-${l.id}`}
+                mode="contained-tonal"
+                compact
+                icon={meta.icon}
+                style={styles.linkBtn}
+                labelStyle={{ fontSize: 12 }}
+                onPress={() => openLink(l)}
+              >
+                {label}
+              </Button>
+            );
+          })}
+        </View>
+      ) : null}
+
       {call.recordingUrl ? <RecordingPlayer uri={call.recordingUrl} durationSec={call.duration} /> : null}
 
       {summaryText ? (
@@ -288,10 +358,13 @@ export default function CallDetailPanel({ call, org, isRTL, t, themeColors }: Pr
           </View>
           {doneActions.map((a: any, idx: number) => (
             <View key={`d${idx}`} style={styles.actionItem}>
-              <Text variant="bodySmall" style={{ color: '#2A9D8F' }}>✓</Text>
-              <Text variant="bodySmall" style={{ color: themeColors.onSurfaceVariant, flex: 1, marginHorizontal: 6, ...bodyDir(a.description) }}>
-                {a.description}{a.result ? ` — ${a.result}` : ''}
-              </Text>
+              <MaterialCommunityIcons name={(ACTION_ICONS[a.type] || 'check-circle-outline') as any} size={16} color="#2A9D8F" style={{ marginTop: 1 }} />
+              <View style={{ flex: 1, marginHorizontal: 6 }}>
+                <Text variant="bodySmall" style={{ color: themeColors.onSurface, fontWeight: '600', ...bodyDir(a.description) }}>{a.description}</Text>
+                {a.result ? (
+                  <Text variant="bodySmall" style={{ color: themeColors.onSurfaceVariant, ...bodyDir(a.result) }}>{a.result}</Text>
+                ) : null}
+              </View>
             </View>
           ))}
         </View>
@@ -319,4 +392,6 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: 'row', alignItems: 'center' },
   actionItem: { flexDirection: 'row', marginTop: 4, alignItems: 'flex-start' },
   taskBtn: { alignSelf: 'flex-start', marginTop: 10, borderRadius: 20 },
+  linksRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
+  linkBtn: { borderRadius: 20 },
 });

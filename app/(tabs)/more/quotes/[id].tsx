@@ -227,6 +227,8 @@ export default function QuoteDetailScreen() {
   const [formDiscount, setFormDiscount] = useState('0');
   const [formDiscountType, setFormDiscountType] = useState<'percent' | 'fixed'>('fixed');
   const [formTax, setFormTax] = useState('18');
+  // Line prices already include VAT (see calculatedTotals). A new quote starts from the org default (Settings → quotes).
+  const [formInclVat, setFormInclVat] = useState(false);
   const [formCurrency, setFormCurrency] = useState('ILS');
   const [formStatus, setFormStatus] = useState<string>('draft');
   const [formSalesperson, setFormSalesperson] = useState('');
@@ -265,13 +267,14 @@ export default function QuoteDetailScreen() {
         di: formDiscount,
         dt: formDiscountType,
         tx: formTax,
+        iv: formInclVat,
         cu: formCurrency,
         sp: formSalespersonId || formSalesperson,
         it: formItems
           .filter((i) => lineText(i).trim())
           .map((i) => [lineText(i), i.quantity, i.unitPrice, i.discount || 0, i.type || '', i.lineKind || '']),
       }),
-    [formTitle, formContactName, formContactPhone, formContactId, formNotes, formTerms, formDate, formValidUntil, formDiscount, formDiscountType, formTax, formCurrency, formSalesperson, formSalespersonId, formItems],
+    [formTitle, formContactName, formContactPhone, formContactId, formNotes, formTerms, formDate, formValidUntil, formDiscount, formDiscountType, formTax, formInclVat, formCurrency, formSalesperson, formSalespersonId, formItems],
   );
   const { dirty, markClean } = useDirtyTracker(formSnapshot);
   const dirtyRef = useRef(false);
@@ -350,6 +353,7 @@ export default function QuoteDetailScreen() {
         let defaultTerms = '';
         let defaultTax = 18;
         let defaultCurrency = 'ILS';
+        let defaultInclVat = false;
         try {
           const branding = await quotesApi.getBranding(user.organization);
           if (branding) {
@@ -357,6 +361,7 @@ export default function QuoteDetailScreen() {
             defaultTerms = branding.defaultTerms || '';
             defaultTax = branding.defaultTax ?? 18;
             defaultCurrency = branding.defaultCurrency || 'ILS';
+            defaultInclVat = branding.pricesIncludeVatDefault === true;
           }
         } catch { /* use defaults */ }
         // Quote opened from a lead: pull the lead's chosen catalog products in (with their delivery /
@@ -382,6 +387,7 @@ export default function QuoteDetailScreen() {
           subtotal: 0,
           discount: 0,
           tax: defaultTax,
+          pricesIncludeVat: defaultInclVat,
           total: 0,
           notes: defaultNotes,
           terms: resolveQuoteTerms(defaultTerms),
@@ -468,6 +474,7 @@ export default function QuoteDetailScreen() {
     setFormDiscount(String(q.discount || 0));
     setFormDiscountType(q.discountType || 'fixed');
     setFormTax(String(q.tax ?? 18));
+    setFormInclVat(q.pricesIncludeVat === true);
     setFormCurrency(q.currency || 'ILS');
     setFormStatus(q.status || 'draft');
     setFormSalesperson(q.salespersonName || '');
@@ -530,18 +537,31 @@ export default function QuoteDetailScreen() {
 
   const calculatedTotals = useMemo(() => {
     // Priced lines add up; promotion lines (type 'discount') are subtracted before tax — same maths as the web.
-    const { subtotal, lineDiscounts } = quoteItemTotals(formItems);
+    const { subtotal: rawSum, lineDiscounts } = quoteItemTotals(formItems);
     const discountValue = parseFloat(formDiscount) || 0;
     const generalDiscount = formDiscountType === 'percent'
-      ? subtotal * (discountValue / 100)
+      ? rawSum * (discountValue / 100)
       : discountValue;
-    const discountAmount = generalDiscount + lineDiscounts;
+    const grossDiscount = generalDiscount + lineDiscounts;
     const taxRate = parseFloat(formTax) || 0;
-    const afterDiscount = Math.max(subtotal - discountAmount, 0);
+    if (formInclVat) {
+      // Prices already include VAT: the total stays what the customer pays and VAT is backed out of it; subtotal / discount /
+      // afterDiscount are stored net (the invoice model) — same maths as the web (gmbt_frontend utils/quoteColumns.js computeQuoteTotals).
+      const div = 1 + taxRate / 100;
+      const grossTotal = Math.max(rawSum - grossDiscount, 0);
+      const afterDiscount = grossTotal / div;
+      return {
+        subtotal: rawSum / div, discountAmount: grossDiscount / div, afterDiscount, taxAmount: grossTotal - afterDiscount, total: grossTotal,
+        grossSubtotal: rawSum, grossDiscount,
+      };
+    }
+    const afterDiscount = Math.max(rawSum - grossDiscount, 0);
     const taxAmount = afterDiscount * (taxRate / 100);
-    const total = afterDiscount + taxAmount;
-    return { subtotal, discountAmount, afterDiscount, taxAmount, total };
-  }, [formItems, formDiscount, formDiscountType, formTax]);
+    return {
+      subtotal: rawSum, discountAmount: grossDiscount, afterDiscount, taxAmount, total: afterDiscount + taxAmount,
+      grossSubtotal: rawSum, grossDiscount,
+    };
+  }, [formItems, formDiscount, formDiscountType, formTax, formInclVat]);
 
   const updateItem = useCallback((index: number, field: keyof QuoteItem, value: any) => {
     setFormItems((prev) => {
@@ -873,6 +893,7 @@ export default function QuoteDetailScreen() {
         discountAmount: calculatedTotals.discountAmount,
         afterDiscount: calculatedTotals.afterDiscount,
         tax: parseFloat(formTax) || 0,
+        pricesIncludeVat: formInclVat,
         taxAmount: calculatedTotals.taxAmount,
         total: calculatedTotals.total,
         currency: formCurrency,
@@ -927,7 +948,7 @@ export default function QuoteDetailScreen() {
     } finally {
       setSaving(false);
     }
-  }, [user, quote, id, formTitle, formContactName, formContactPhone, formContactId, formNotes, formTerms, formDate, formValidUntil, formItems, calculatedTotals, formDiscount, formDiscountType, formTax, formCurrency, formSalesperson, formSalespersonId, formLeadId, formLeadTitle, fetchQuote, fetchQuoteTimeline, leaveScreen, markClean, router, t]);
+  }, [user, quote, id, formTitle, formContactName, formContactPhone, formContactId, formNotes, formTerms, formDate, formValidUntil, formItems, calculatedTotals, formDiscount, formDiscountType, formTax, formInclVat, formCurrency, formSalesperson, formSalespersonId, formLeadId, formLeadTitle, fetchQuote, fetchQuoteTimeline, leaveScreen, markClean, router, t]);
 
   // One-tap status change (chips / primary button). Saved immediately, rolled back on failure.
   const handleChangeStatus = useCallback(async (newStatus: string) => {
@@ -1585,14 +1606,25 @@ export default function QuoteDetailScreen() {
               style={{ marginBottom: 12 }}
             />
 
+            {/* Are the line prices ex-VAT (VAT added on top) or already gross? New quotes start from Settings → quotes. */}
+            <SegmentedButtons
+              value={formInclVat ? 'incl' : 'excl'}
+              onValueChange={(v) => setFormInclVat(v === 'incl')}
+              buttons={[
+                { value: 'excl', label: isRTL ? 'מחירים לפני מע״מ' : 'Prices ex-VAT' },
+                { value: 'incl', label: isRTL ? 'מחירים כולל מע״מ' : 'Prices incl. VAT' },
+              ]}
+              style={{ marginBottom: 12 }}
+            />
+
             <Divider style={{ marginVertical: 8, backgroundColor: theme.colors.outlineVariant }} />
 
             <View style={styles.summaryRow}>
               <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-                {t('quotes.subtotal')}
+                {t('quotes.subtotal')}{formInclVat ? (isRTL ? ' (כולל מע״מ)' : ' (incl. VAT)') : ''}
               </Text>
               <Text variant="bodyMedium" style={{ color: theme.colors.onSurface }}>
-                {formatCurrency(calculatedTotals.subtotal, editCurrSymbol)}
+                {formatCurrency(formInclVat ? calculatedTotals.grossSubtotal : calculatedTotals.subtotal, editCurrSymbol)}
               </Text>
             </View>
             {calculatedTotals.discountAmount > 0 && (
@@ -1601,14 +1633,24 @@ export default function QuoteDetailScreen() {
                   {t('quotes.discount')} {formDiscountType === 'percent' ? `(${formDiscount}%)` : ''}
                 </Text>
                 <Text variant="bodyMedium" style={{ color: '#F44336' }}>
-                  -{formatCurrency(calculatedTotals.discountAmount, editCurrSymbol)}
+                  -{formatCurrency(formInclVat ? calculatedTotals.grossDiscount : calculatedTotals.discountAmount, editCurrSymbol)}
+                </Text>
+              </View>
+            )}
+            {formInclVat && calculatedTotals.taxAmount > 0 && (
+              <View style={styles.summaryRow}>
+                <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                  {isRTL ? 'סכום לפני מע״מ' : 'Amount before VAT'}
+                </Text>
+                <Text variant="bodyMedium" style={{ color: theme.colors.onSurface }}>
+                  {formatCurrency(calculatedTotals.afterDiscount, editCurrSymbol)}
                 </Text>
               </View>
             )}
             {calculatedTotals.taxAmount > 0 && (
               <View style={styles.summaryRow}>
                 <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-                  {t('quotes.tax')} ({formTax}%)
+                  {formInclVat ? (isRTL ? 'מתוכו מע״מ' : 'Of which VAT') : t('quotes.tax')} ({formTax}%)
                 </Text>
                 <Text variant="bodyMedium" style={{ color: theme.colors.onSurface }}>
                   {formatCurrency(calculatedTotals.taxAmount, editCurrSymbol)}

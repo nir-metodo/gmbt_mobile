@@ -331,6 +331,8 @@ export interface Quote {
   discount?: number;
   discountType?: 'percent' | 'fixed';
   tax?: number;
+  /** true = the line prices already include VAT (VAT is backed out of `total`); missing/false = prices are ex-VAT. */
+  pricesIncludeVat?: boolean;
   subtotal?: number;
   discountAmount?: number;
   afterDiscount?: number;

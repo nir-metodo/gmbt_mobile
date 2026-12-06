@@ -109,6 +109,9 @@ export function QuoteRowActions({ quote, user, onChanged }: Props) {
       try { full = { ...quote, ...(await quotesApi.getById(org, quote.id)) }; } catch { /* use the row */ }
       const data: any = {};
       DUPLICATE_FIELDS.forEach((k) => { if (full[k] !== undefined) data[k] = full[k]; });
+      // Keep the original's VAT mode. Always explicit: without it the backend applies the org default and recomputes the totals,
+      // which would silently change the price of an older ex-VAT quote.
+      data.pricesIncludeVat = full.pricesIncludeVat === true;
       data.title = `${full.title || ''} (העתק)`;
       data.status = 'draft';
       data.leadId = '';

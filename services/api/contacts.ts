@@ -10,6 +10,21 @@ const CONTACT_VIEW_ENDPOINTS = {
   DELETE: '/api/Webhooks/DeleteContactView',
 };
 
+// Mailing lists (רשימות דיוור) = named, saved contact filters managed on the web (Contacts → Broadcast Lists).
+// Membership is live: the server re-evaluates the filter on every call.
+const MAILING_LIST_ENDPOINTS = {
+  GET: '/api/Webhooks/GetMailingLists',
+  MEMBERS: '/api/Webhooks/GetMailingListMembers',
+};
+
+export interface MailingList {
+  id: string;
+  name: string;
+  description?: string;
+  memberCount?: number | null;
+  filters?: any;
+}
+
 export interface ContactView {
   id: string;
   name: string;
@@ -22,6 +37,31 @@ export interface ContactView {
 }
 
 export const contactsApi = {
+  async getMailingLists(organization: string): Promise<MailingList[]> {
+    const response = await axiosInstance.post(MAILING_LIST_ENDPOINTS.GET, { organization, withCounts: true });
+    const raw = response.data;
+    if (!Array.isArray(raw)) throw new Error(raw?.message || 'GetMailingLists failed');
+    return raw.filter((l: any) => l && l.id && l.name) as MailingList[];
+  },
+
+  // Phone numbers of everyone currently on the list.
+  async getMailingListMembers(organization: string, list: MailingList): Promise<string[]> {
+    try {
+      const response = await axiosInstance.post(MAILING_LIST_ENDPOINTS.MEMBERS, { organization, listId: list.id });
+      const phones = response.data?.phones;
+      if (Array.isArray(phones)) return phones.map((p: any) => String(p)).filter(Boolean);
+    } catch {
+      // GetMailingListMembers is newer than some backend deployments - evaluate the list's saved filter instead.
+    }
+    const res = await axiosInstance.post(
+      '/api/Webhooks/ExecuteAdvancedContactFilter',
+      { organizationName: organization, filtersObject: list.filters ?? { filters: [], logic: 'AND' } },
+      { timeout: 180000 },
+    );
+    if (!Array.isArray(res.data)) throw new Error(res.data?.error || 'ExecuteAdvancedContactFilter failed');
+    return res.data.map((c: any) => String(c?.id || c?.phoneNumber || '')).filter(Boolean);
+  },
+
   async getViews(organization: string, userId?: string): Promise<ContactView[]> {
     const response = await axiosInstance.post(CONTACT_VIEW_ENDPOINTS.GET, { organization, userId: userId || '' });
     const raw = response.data;

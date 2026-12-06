@@ -2351,7 +2351,7 @@ function RelatedRecordsSection({
               </Pressable>
               {openCallId === call.id ? (
                 <View style={{ paddingHorizontal: 4, paddingBottom: 8 }}>
-                  <CallDetailPanel call={call} org={orgId} isRTL={isRTL} t={t} themeColors={theme.colors} />
+                  <CallDetailPanel call={call} org={orgId} isRTL={isRTL} t={t} themeColors={theme.colors} hideContactLink />
                 </View>
               ) : null}
               </React.Fragment>

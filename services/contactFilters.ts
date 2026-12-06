@@ -270,6 +270,9 @@ export interface WhereContext {
   scopeOwnerId?: string; // data-visibility = own
   currentUserId?: string;
   search?: string;
+  // Mailing list: JSON array of the member phones/ids (the server evaluates the list). Passed as ONE
+  // param and expanded with json_each, so a list of thousands never hits SQLite's variable limit.
+  memberJson?: string;
 }
 
 export function buildContactWhere(
@@ -278,6 +281,12 @@ export function buildContactWhere(
 ): { where: string; params: (string | number | null)[] } {
   const where: string[] = ['organization = ?'];
   const params: (string | number | null)[] = [ctx.organization];
+
+  // The contact id on the server is the phone number; match either column.
+  if (ctx.memberJson != null) {
+    where.push('(id IN (SELECT value FROM json_each(?)) OR phoneNumber IN (SELECT value FROM json_each(?)))');
+    params.push(ctx.memberJson, ctx.memberJson);
+  }
 
   if (ctx.scopeOwnerId) {
     where.push('ownerId = ?');

@@ -139,12 +139,11 @@ interface CallItemProps {
   isRTL: boolean;
   t: (key: string) => string;
   themeColors: MD3Theme['colors'];
-  onQuickAction: (action: string, call: PhoneCall) => void;
   onDial: (phone: string) => void;
   org: string;
 }
 
-function CallHistoryItem({ call, expanded, onPress, isRTL, t, themeColors, onQuickAction, onDial, org }: CallItemProps) {
+function CallHistoryItem({ call, expanded, onPress, isRTL, t, themeColors, onDial, org }: CallItemProps) {
   const dirIcon = getDirectionIcon(call.direction, call.status);
   return (
     <Surface style={[itemStyles.card, { backgroundColor: themeColors.surface }]} elevation={1}>
@@ -227,35 +226,6 @@ function CallHistoryItem({ call, expanded, onPress, isRTL, t, themeColors, onQui
           ) : null}
 
           <CallDetailPanel call={call} org={org} isRTL={isRTL} t={t as any} themeColors={themeColors} />
-
-          <Divider style={{ marginVertical: 8 }} />
-
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={[itemStyles.quickActions, { flexDirection: 'row' }]}
-          >
-            <Button
-              icon="account-edit"
-              mode="contained-tonal"
-              compact
-              style={itemStyles.quickBtn}
-              labelStyle={itemStyles.quickBtnLabel}
-              onPress={() => onQuickAction('updateLead', call)}
-            >
-              {t('phoneCalls.updateLead')}
-            </Button>
-            <Button
-              icon="swap-horizontal"
-              mode="contained-tonal"
-              compact
-              style={itemStyles.quickBtn}
-              labelStyle={itemStyles.quickBtnLabel}
-              onPress={() => onQuickAction('moveStage', call)}
-            >
-              {t('phoneCalls.moveStage')}
-            </Button>
-          </ScrollView>
         </View>
       )}
     </Surface>
@@ -278,9 +248,6 @@ const itemStyles = StyleSheet.create({
   section: { marginTop: 10, padding: 10, backgroundColor: '#F8F9FA', borderRadius: 10 },
   sectionHeader: { alignItems: 'center' },
   actionItem: { marginTop: 4, alignItems: 'flex-start' },
-  quickActions: { gap: 8, paddingVertical: 4 },
-  quickBtn: { borderRadius: 20 },
-  quickBtnLabel: { fontSize: 11 },
 });
 
 interface RuleItemProps {
@@ -828,40 +795,6 @@ export default function PhoneCallsTabScreen() {
     }
   }, [org, user, t, fetchCalls, isRTL, router]);
 
-  const handleQuickAction = useCallback((action: string, call: PhoneCall) => {
-    switch (action) {
-      case 'playRecording':
-        // Recordings play inside the app (RecordingPlayer in the expanded call card) - never open the browser.
-        break;
-      case 'createFollowUp':
-        router.push({
-          pathname: '/(tabs)/tasks',
-          params: {
-            prefillTitle: `${t('phoneCalls.followUp')} - ${call.contactName || call.phoneNumber}`,
-            prefillPhone: call.phoneNumber,
-            prefillType: 'phone_call',
-          },
-        });
-        break;
-      case 'updateLead':
-        if (call.relatedTo?.type === 'lead' && call.relatedTo?.entityId) {
-          router.push({
-            pathname: '/(tabs)/leads/[id]',
-            params: { id: call.relatedTo.entityId },
-          });
-        }
-        break;
-      case 'moveStage':
-        if (call.relatedTo?.type === 'lead' && call.relatedTo?.entityId) {
-          router.push({
-            pathname: '/(tabs)/leads/[id]',
-            params: { id: call.relatedTo.entityId },
-          });
-        }
-        break;
-    }
-  }, [router, t]);
-
   const openAddRule = useCallback(() => {
     setEditingRule(null);
     setRuleModalVisible(true);
@@ -881,12 +814,11 @@ export default function PhoneCallsTabScreen() {
         isRTL={isRTL}
         t={t}
         themeColors={theme.colors}
-        onQuickAction={handleQuickAction}
         onDial={handleRowDial}
         org={org}
       />
     ),
-    [expandedCallId, isRTL, t, theme.colors, handleExpandCall, handleQuickAction, handleRowDial, org],
+    [expandedCallId, isRTL, t, theme.colors, handleExpandCall, handleRowDial, org],
   );
 
   const renderRuleItem = useCallback(

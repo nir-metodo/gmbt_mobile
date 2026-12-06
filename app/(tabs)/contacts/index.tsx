@@ -47,7 +47,7 @@ import InternalMessagesHub from '../../../components/InternalMessagesHub';
 import NotesHub from '../../../components/NotesHub';
 import ContactFiltersSheet from '../../../components/contacts/ContactFiltersSheet';
 import HighlightText, { phoneMatchRanges, textMatchRanges } from '../../../components/contacts/HighlightText';
-import { useContactViews, useRecentSearches } from '../../../components/contacts/useContactViews';
+import { useContactViews, useMailingLists, useRecentSearches } from '../../../components/contacts/useContactViews';
 import {
   BUILTIN_VIEW_FILTERS,
   EMPTY_FILTERS,
@@ -62,7 +62,7 @@ import {
   type ContactSort,
   type DateFilter,
 } from '../../../services/contactFilters';
-import type { ContactView } from '../../../services/api/contacts';
+import type { ContactView, MailingList } from '../../../services/api/contacts';
 import type { Contact } from '../../../types';
 
 function extractContactTags(keys: string[] | string | undefined): string[] {
@@ -183,6 +183,8 @@ export default function ContactsListScreen() {
   const storeSetSearchQuery = useContactStore((s) => s.setSearchQuery);
   const setStoreFilters = useContactStore((s) => s.setFilters);
   const replaceFilters = useContactStore((s) => s.replaceFilters);
+  const mailingList = useContactStore((s) => s.mailingList);
+  const setMailingList = useContactStore((s) => s.setMailingList);
   const setCurrentUserId = useContactStore((s) => s.setCurrentUserId);
   const loadContacts = useContactStore((s) => s.loadContacts);
   const loadMore = useContactStore((s) => s.loadMore);
@@ -252,6 +254,9 @@ export default function ContactsListScreen() {
     currentUserId,
     userIsAdmin,
   );
+  const { lists: mailingLists, refresh: refreshMailingLists } = useMailingLists(organization);
+  // Tab that was tapped while its members are still being fetched (shows a spinner).
+  const [pendingListId, setPendingListId] = useState<string | null>(null);
   const [lastViewId, setLastViewId] = useState<string | null>(null);
   const [saveDialogVisible, setSaveDialogVisible] = useState(false);
   const [newViewName, setNewViewName] = useState('');
@@ -290,8 +295,9 @@ export default function ContactsListScreen() {
         lastFocusSyncRef.current = Date.now();
         loadContacts(organization, ownScope ? currentUserId : '', ownScope ? 'own' : 'all');
         refreshViews();
+        refreshMailingLists();
       }
-    }, [organization, loadContacts, ownScope, currentUserId, refreshViews]),
+    }, [organization, loadContacts, ownScope, currentUserId, refreshViews, refreshMailingLists]),
   );
 
   // Facets (tags/owners) come from the store, which derives them from the whole DB rather than
@@ -318,18 +324,21 @@ export default function ContactsListScreen() {
   }, [contacts, user?.assignedWhatsAppNumbers]);
 
   // ── Active view / filters ───────────────────────────────────────────────────────────────────
+  // While a mailing list is open, none of the filter-based tabs is the active one.
   const activeBuiltIn = useMemo(
-    () => BUILTIN_ORDER.find((id) => filtersEqual(filters, BUILTIN_VIEW_FILTERS[id], false)) ?? null,
-    [filters],
+    () => (mailingList ? null : BUILTIN_ORDER.find((id) => filtersEqual(filters, BUILTIN_VIEW_FILTERS[id], false)) ?? null),
+    [filters, mailingList],
   );
   const activeSaved = useMemo(
-    () => parsedViews.find((pv) => filtersEqual(pv.state, filters, false))?.view ?? null,
-    [parsedViews, filters],
+    () => (mailingList ? null : parsedViews.find((pv) => filtersEqual(pv.state, filters, false))?.view ?? null),
+    [parsedViews, filters, mailingList],
   );
   const activeGroups = countActiveFilterGroups(filters);
   // The "New this week" tab is one self-explanatory filter, so the badge only counts "extra" filters.
   const isCustom = activeGroups > 0 && activeBuiltIn !== '__new';
   const filterBadge = isCustom ? activeGroups : 0;
+  // A saved view stores filters only, so it cannot capture an open mailing list.
+  const canSaveView = !mailingList && (isCustom || !!filters.sortBy);
   const hasSearch = debouncedSearch.trim().length > 0;
   const lastView = lastViewId ? views.find((v) => v.id === lastViewId) ?? null : null;
   const canUpdateLastView = !!lastView && !activeSaved && isCustom && canEdit(lastView);
@@ -338,7 +347,7 @@ export default function ContactsListScreen() {
   const phoneQuery = useMemo(() => (hasSearch ? parsePhoneQuery(debouncedSearch) : null), [hasSearch, debouncedSearch]);
 
   // Back to the top whenever the result set changes underneath the user.
-  const queryKey = `${debouncedSearch.trim()}|${JSON.stringify(filters)}`;
+  const queryKey = `${debouncedSearch.trim()}|${JSON.stringify(filters)}|${mailingList?.id ?? ''}`;
   useEffect(() => {
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [queryKey]);
@@ -359,10 +368,29 @@ export default function ContactsListScreen() {
     [replaceFilters],
   );
 
+  // Clears the filters only - an open mailing list stays (leave it by tapping another tab).
   const clearFilters = useCallback(() => {
     setLastViewId(null);
-    replaceFilters({ ...EMPTY_FILTERS, sortBy: useContactStore.getState().filters.sortBy });
+    replaceFilters({ ...EMPTY_FILTERS, sortBy: useContactStore.getState().filters.sortBy }, true);
   }, [replaceFilters]);
+
+  // Opens a mailing list: the server evaluates its filter, the list shows exactly those contacts.
+  const selectMailingList = useCallback(
+    async (list: MailingList) => {
+      if (pendingListId) return;
+      setLastViewId(null);
+      setPendingListId(list.id);
+      try {
+        const phones = await contactsApi.getMailingListMembers(organization, list);
+        setMailingList({ id: list.id, name: list.name, phones });
+      } catch {
+        Alert.alert(L('לא ניתן לטעון את הרשימה', 'Could not load the list'), L('בדוק חיבור לאינטרנט ונסה שוב.', 'Check your connection and try again.'));
+      } finally {
+        setPendingListId(null);
+      }
+    },
+    [organization, pendingListId, setMailingList, L],
+  );
 
   const openSaveDialog = useCallback(() => {
     setMenuVisible(false);
@@ -443,9 +471,21 @@ export default function ContactsListScreen() {
     if (organization) {
       await loadContacts(organization, ownScope ? currentUserId : '', ownScope ? 'own' : 'all');
       refreshViews();
+      refreshMailingLists();
+      // The open list is live: pick up contacts that joined / left it.
+      const open = useContactStore.getState().mailingList;
+      const openDef = open ? mailingLists.find((l) => l.id === open.id) : undefined;
+      if (open && openDef) {
+        try {
+          const phones = await contactsApi.getMailingListMembers(organization, openDef);
+          if (useContactStore.getState().mailingList?.id === open.id) setMailingList({ id: open.id, name: open.name, phones });
+        } catch {
+          // keep the members we already have
+        }
+      }
     }
     setRefreshing(false);
-  }, [organization, loadContacts, ownScope, currentUserId, refreshViews]);
+  }, [organization, loadContacts, ownScope, currentUserId, refreshViews, refreshMailingLists, mailingLists, setMailingList]);
 
   const handleCall = useCallback(
     (contact: Contact) => {
@@ -1194,8 +1234,8 @@ export default function ContactsListScreen() {
                   leadingIcon="refresh"
                   onPress={() => { setMenuVisible(false); onRefresh(); }}
                 />
-                {isCustom || filters.sortBy ? <Divider /> : null}
-                {isCustom || filters.sortBy ? (
+                {canSaveView ? <Divider /> : null}
+                {canSaveView ? (
                   <Menu.Item title={L('שמור כתצוגה', 'Save as view')} leadingIcon="content-save-outline" onPress={openSaveDialog} />
                 ) : null}
                 {canUpdateLastView && lastView ? (
@@ -1302,6 +1342,34 @@ export default function ContactsListScreen() {
                   </Pressable>
                 );
               })}
+              {mailingLists.map((list) => {
+                const active = mailingList?.id === list.id;
+                const fg = active ? theme.colors.primary : theme.colors.onSurfaceVariant;
+                const n = list.memberCount == null ? null : Number(list.memberCount);
+                return (
+                  <Pressable
+                    key={list.id}
+                    onPress={() => selectMailingList(list)}
+                    style={[styles.viewTab, active && { borderBottomColor: theme.colors.primary, borderBottomWidth: 2 }]}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      {pendingListId === list.id ? (
+                        <ActivityIndicator size={14} color={theme.colors.primary} />
+                      ) : (
+                        <MaterialCommunityIcons name="email-multiple-outline" size={15} color={fg} />
+                      )}
+                      <Text style={[styles.viewTabText, { color: fg }]} numberOfLines={1}>
+                        {list.name}
+                      </Text>
+                      {n != null ? (
+                        <View style={{ backgroundColor: withAlpha(theme.colors.primary, active ? 0.2 : 0.12), borderRadius: 9, minWidth: 18, paddingHorizontal: 5, paddingVertical: 1, alignItems: 'center' }}>
+                          <Text style={{ color: theme.colors.primary, fontSize: 10, fontWeight: '700' }}>{n > 9999 ? '9999+' : n.toLocaleString()}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  </Pressable>
+                );
+              })}
               {parsedViews.map(({ view }) => {
                 const active = activeSaved?.id === view.id;
                 return (
@@ -1327,7 +1395,7 @@ export default function ContactsListScreen() {
                   </Pressable>
                 );
               })}
-              {isCustom || filters.sortBy ? (
+              {canSaveView ? (
                 <Pressable onPress={openSaveDialog} style={[styles.viewTab, { flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
                   <MaterialCommunityIcons name="bookmark-plus-outline" size={18} color={theme.colors.primary} />
                   <Text style={[styles.viewTabText, { color: theme.colors.primary }]}>{L('שמור תצוגה', 'Save view')}</Text>
@@ -1472,6 +1540,7 @@ export default function ContactsListScreen() {
           {/* Summary line: count  +  sort */}
           <View style={[styles.summaryRow, { flexDirection, backgroundColor: theme.colors.surface, borderBottomColor: theme.colors.outline }]}>
             <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, flexShrink: 1 }} numberOfLines={1}>
+              {mailingList ? <Text style={{ fontWeight: '700', color: theme.colors.primary }}>{`${mailingList.name} · `}</Text> : null}
               <Text style={{ fontWeight: '700', color: theme.colors.onSurface }}>
                 {countShown.toLocaleString()}
                 {assignedNums.length > 0 && hasMore ? '+' : ''}

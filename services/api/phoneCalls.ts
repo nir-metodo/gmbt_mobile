@@ -2,6 +2,15 @@ import axiosInstance from './axiosInstance';
 import { ENDPOINTS } from '../../constants/api';
 import type { PhoneCall, CallRule } from '../../types';
 
+/** A CRM record a call is tied to (from GetCallById `links`). */
+export interface CallLink {
+  type: 'contact' | 'lead' | 'case' | 'order';
+  id: string;
+  name?: string;
+  /** Contact: phone, lead / case: stage, order: customer. */
+  sub?: string;
+}
+
 export interface GetAppCallsOptions {
   userId?: string;
   [key: string]: any;
@@ -103,6 +112,16 @@ export const phoneCallsApi = {
   async getCallSummary(organization: string, callId: string): Promise<any | null> {
     const response = await axiosInstance.post(ENDPOINTS.GET_CALL_SUMMARY, { organization, callId });
     return response.data?.Success && response.data?.Data ? response.data.Data : null;
+  },
+
+  /**
+   * The CRM records a call belongs to (same `links` the web call page shows): always the contact, plus the lead / case / order the call was
+   * dialed from. `phone` = the customer's number (the call is stored under it), any format.
+   */
+  async getCallLinks(organization: string, phone: string, callId: string): Promise<CallLink[]> {
+    const response = await axiosInstance.post(ENDPOINTS.GET_CALL_BY_ID, { organization, to: phone, callId });
+    const links = response.data?.links;
+    return Array.isArray(links) ? links.filter((l: any) => l?.id && l?.type) : [];
   },
 
   /** Transcribes + summarizes a call's recording on demand (calls that got no automatic summary) and saves it on the call. */

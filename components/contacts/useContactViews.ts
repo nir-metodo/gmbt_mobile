@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { contactsApi, type ContactView } from '../../services/api/contacts';
+import { contactsApi, type ContactView, type MailingList } from '../../services/api/contacts';
 import { toWebViewFilters, type ContactFilterState } from '../../services/contactFilters';
 
 // Saved contact views, synced with the server (same `ContactViews` collection the web uses).
@@ -103,6 +103,52 @@ export function useContactViews(organization: string, userId: string, isAdmin: b
   );
 
   return { views, refresh, saveView, updateView, deleteView, canEdit };
+}
+
+// Mailing lists (רשימות דיוור) of the organization, shown as tabs next to the saved views.
+// Cached like the views so the tabs render instantly, then refreshed in the background.
+export function useMailingLists(organization: string) {
+  const [lists, setLists] = useState<MailingList[]>([]);
+  const cacheKey = `contacts_mailing_lists_cache_v1:${organization}`;
+  const seq = useRef(0);
+
+  const refresh = useCallback(async () => {
+    if (!organization) return;
+    const s = ++seq.current;
+    try {
+      const fresh = await contactsApi.getMailingLists(organization);
+      if (s !== seq.current) return;
+      setLists(fresh);
+      AsyncStorage.setItem(cacheKey, JSON.stringify(fresh)).catch(() => {});
+    } catch {
+      // offline / server error: keep what we have
+    }
+  }, [organization, cacheKey]);
+
+  useEffect(() => {
+    setLists([]);
+    if (!organization) return undefined;
+    let cancelled = false;
+    AsyncStorage.getItem(cacheKey)
+      .then((raw) => {
+        if (cancelled || !raw) return;
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) setLists((cur) => (cur.length ? cur : parsed));
+        } catch {
+          // ignore corrupt cache
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) refresh();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [organization, cacheKey, refresh]);
+
+  return { lists, refresh };
 }
 
 // Per-organization recent search terms (most recent first).
