@@ -22,7 +22,7 @@
     "expo-av": "~16.0.8",
     "expo-calendar": "~15.0.8",
     "expo-clipboard": "~8.0.8",
-    "expo-constants": "~18.0.13",
+    "expo-constants": "~58.0.16",
     "expo-crypto": "~15.0.9",
     "expo-device": "~8.0.10",
     "expo-document-picker": "~14.0.8",
