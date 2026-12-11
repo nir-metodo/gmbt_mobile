@@ -31,6 +31,7 @@ import {
   EXPENSE_CATEGORIES,
   VAT_RATE,
   formatMoney,
+  matchSupplierByName,
 } from '../../../../services/api/expenses';
 import { appCache } from '../../../../services/cache';
 
@@ -49,6 +50,9 @@ const suggestVat = (amountText: string) => {
 };
 
 const isImage = (f: ExpenseFile) => (f.mimeType || '').startsWith('image/');
+
+/** Photos / PDFs the AI can read (HEIC and office files are skipped). */
+const EXTRACTABLE_MIME = /^(image\/(jpeg|jpg|png|webp|gif)|application\/pdf)$/;
 
 export default function ExpenseFormScreen() {
   const router = useRouter();
@@ -86,6 +90,11 @@ export default function ExpenseFormScreen() {
   const [datePicker, setDatePicker] = useState(false);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const snapshotRef = useRef('');
+  const [extracting, setExtracting] = useState(false);
+  const [extractMsg, setExtractMsg] = useState('');
+  // Latest form values for the async invoice reading (the picker callbacks hold stale closures).
+  const formRef = useRef({ date, amount, vatTouched, supplierId, supplierName, category, description, invoiceNumber, notes, suppliers });
+  formRef.current = { date, amount, vatTouched, supplierId, supplierName, category, description, invoiceNumber, notes, suppliers };
 
   const formState = useMemo(
     () => JSON.stringify({ date, amount, vat, supplierId, supplierName, category, description, invoiceNumber, status, notes }),
@@ -157,14 +166,50 @@ export default function ExpenseFormScreen() {
     appCache.invalidate(`expenses_${org}`);
   };
 
+  // Reads the uploaded invoice with AI and fills only the EMPTY fields (never overwrites what the user typed).
+  // A failed read never blocks anything - the user just fills the form by hand.
+  const extractFromInvoice = async (file: ExpenseFile) => {
+    setExtracting(true);
+    setExtractMsg('');
+    const d = await expensesApi.extractInvoice(org, file.bucketPath);
+    setExtracting(false);
+    if (!d) { setExtractMsg(t('expenses.extractFailed')); return; }
+
+    const cur = formRef.current; // latest values - the user may have kept typing while the file was being read
+    const isEmpty = (v: string) => !v.trim();
+    let filled = 0;
+    if (d.amount > 0 && !(parseFloat(cur.amount) > 0)) {
+      setAmount(String(d.amount));
+      filled++;
+      if (d.vatAmount > 0) { setVat(String(d.vatAmount)); setVatTouched(true); }
+      else if (!cur.vatTouched) setVat(suggestVat(String(d.amount)));
+    }
+    if (d.date && isNew && cur.date === toYmd(new Date())) { setDate(d.date); filled++; }
+    if (!cur.supplierId && isEmpty(cur.supplierName) && d.supplierName) {
+      const s = matchSupplierByName(d.supplierName, cur.suppliers);
+      setSupplierId(s ? s.id : '');
+      setSupplierName(s ? s.name : d.supplierName);
+      filled++;
+    }
+    if (d.category && !cur.category) { setCategory(d.category); filled++; }
+    if (d.description && isEmpty(cur.description)) { setDescription(d.description); filled++; }
+    if (d.invoiceNumber && isEmpty(cur.invoiceNumber)) { setInvoiceNumber(d.invoiceNumber); filled++; }
+    if (d.notes && isEmpty(cur.notes)) { setNotes(d.notes); filled++; }
+    setExtractMsg(filled > 0 ? t('expenses.extracted') : t('expenses.extractNothing'));
+  };
+
   const uploadAssets = async (assets: { uri: string; name: string; mimeType: string }[]) => {
     if (!assets.length) return;
     setUploading(true);
+    setExtractMsg('');
+    let toExtract: ExpenseFile | null = null;
     try {
       const added: ExpenseFile[] = [];
       for (const a of assets) {
         const res = await expensesApi.uploadFile(org, a, user?.fullname);
         added.push(...res.files);
+        // the first photo / PDF is read for its details (judged by the picked file's type, not its name)
+        if (!toExtract && res.files[0] && EXTRACTABLE_MIME.test((a.mimeType || '').toLowerCase())) toExtract = res.files[0];
         if (res.rejected.length) Alert.alert(t('common.error'), t('expenses.fileRejected', { name: res.rejected.join(', ') }));
       }
       if (!added.length) return;
@@ -173,9 +218,16 @@ export default function ExpenseFormScreen() {
       // An existing expense saves its attachments right away so a photo is never left dangling.
       await persistFiles(next);
     } catch (err: any) {
+      toExtract = null;
       Alert.alert(t('common.error'), err.message || t('expenses.uploadFailed'));
     } finally {
       setUploading(false);
+    }
+    if (toExtract) {
+      const cur = formRef.current;
+      const hasGaps = !(parseFloat(cur.amount) > 0) || (!cur.supplierId && !cur.supplierName.trim())
+        || !cur.description.trim() || !cur.invoiceNumber.trim() || !cur.category;
+      if (hasGaps) await extractFromInvoice(toExtract);
     }
   };
 
@@ -357,6 +409,14 @@ export default function ExpenseFormScreen() {
               <Text style={{ color: theme.colors.onSurfaceVariant }}>{t('expenses.uploading')}</Text>
             </View>
           ) : null}
+          {extracting ? (
+            <View style={[styles.uploadingRow, { flexDirection }]}>
+              <ActivityIndicator size="small" color={BRAND_COLOR} />
+              <Text style={{ color: theme.colors.onSurfaceVariant }}>{t('expenses.extracting')}</Text>
+            </View>
+          ) : extractMsg ? (
+            <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12, textAlign }}>{extractMsg}</Text>
+          ) : null}
           {files.map((f) => (
             <View key={f.bucketPath} style={[styles.fileRow, { flexDirection, borderColor: theme.colors.outlineVariant }]}>
               <Pressable style={[styles.fileMain, { flexDirection }]} onPress={() => openFile(f)}>
@@ -483,7 +543,7 @@ export default function ExpenseFormScreen() {
       <StickySaveBar
         visible={dirty}
         saving={saving}
-        disabled={uploading || !canSave}
+        disabled={uploading || extracting || !canSave}
         onSave={onSave}
         saveLabel={isNew ? t('expenses.saveExpense') : undefined}
       />

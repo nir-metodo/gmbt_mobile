@@ -1676,6 +1676,9 @@ export default function ChatsListScreen() {
   // It used to list every distinct `ownerName` string stored on the chats, so one person appeared several times
   // ("Nir" / "Nir Segas" / "ניר סגס", "Gambot Ai" / "Gambot AI") plus users that no longer exist.
   const [orgOwnerUsers, setOrgOwnerUsers] = useState<any[]>([]);
+  // Always-current copy, readable inside the owner-picker callbacks without re-creating them.
+  const orgOwnerUsersRef = useRef<any[]>([]);
+  orgOwnerUsersRef.current = orgOwnerUsers;
   useEffect(() => {
     if (!user?.organization) return;
     let cancelled = false;
@@ -1952,41 +1955,53 @@ export default function ChatsListScreen() {
   const openBulkOwner = useCallback(async () => {
     setShowBulkOwnerModal(true);
     if (!user?.organization) return;
-    setLoadingBulkOwners(true);
+    // Org users are already prefetched (orgOwnerUsers) - show them instantly, refresh silently in the background.
+    const cached = orgOwnerUsersRef.current;
+    if (cached.length > 0) setBulkOwners(cached);
+    else setLoadingBulkOwners(true);
     try {
       const users = await usersApi.getAll(user.organization);
       setBulkOwners(Array.isArray(users) ? users : []);
     } catch {
-      setBulkOwners([]);
+      if (cached.length === 0) setBulkOwners([]);
     } finally {
       setLoadingBulkOwners(false);
     }
   }, [user?.organization]);
 
+  // Optimistic + parallel: the list updates and the sheet closes on tap; the server calls run together in the
+  // background and only the chats whose call failed are restored (with an error).
   const handleBulkAssignOwner = useCallback(
-    async (ownerId: string, ownerName: string) => {
+    (ownerId: string, ownerName: string) => {
       if (!user?.organization || selectedPhones.length === 0) return;
-      setBulkBusy(true);
-      try {
-        for (const phone of selectedPhones) {
-          await contactsApi.updateOwner(
-            user.organization,
-            phone,
-            ownerId,
-            user.fullname || 'system',
-          );
-          addOrUpdateChat({ phoneNumber: phone, ownerId, ownerName } as any);
+      const org = user.organization;
+      const phones = [...selectedPhones];
+      const prevByPhone = new Map<string, { ownerId: string; ownerName: string }>();
+      const keyNorm = (p: string) => String(p || '').replace(/\D/g, '');
+      phones.forEach((phone) => {
+        const c = chats.find((x) => keyNorm(x.phoneNumber) === keyNorm(phone));
+        prevByPhone.set(phone, { ownerId: c?.ownerId || '', ownerName: c?.ownerName || '' });
+        addOrUpdateChat({ phoneNumber: phone, ownerId, ownerName } as any);
+      });
+      setShowBulkOwnerModal(false);
+      exitSelection();
+      Promise.allSettled(
+        phones.map((phone) => contactsApi.updateOwner(org, phone, ownerId, user.fullname || 'system')),
+      ).then((results) => {
+        let failed = 0;
+        results.forEach((r, i) => {
+          if (r.status === 'rejected') {
+            failed += 1;
+            const prev = prevByPhone.get(phones[i]);
+            addOrUpdateChat({ phoneNumber: phones[i], ownerId: prev?.ownerId || '', ownerName: prev?.ownerName || '' } as any);
+          }
+        });
+        if (failed > 0) {
+          Alert.alert(isRTL ? 'שגיאה' : 'Error', isRTL ? 'שיוך הבעלות נכשל' : 'Failed to assign owner');
         }
-        Alert.alert('✅', isRTL ? `הבעלות שויכה ל-${ownerName}` : `Assigned to ${ownerName}`);
-      } catch {
-        Alert.alert(isRTL ? 'שגיאה' : 'Error', isRTL ? 'שיוך הבעלות נכשל' : 'Failed to assign owner');
-      } finally {
-        setBulkBusy(false);
-        setShowBulkOwnerModal(false);
-        exitSelection();
-      }
+      });
     },
-    [user?.organization, selectedPhones, addOrUpdateChat, isRTL, exitSelection],
+    [user?.organization, user?.fullname, selectedPhones, chats, addOrUpdateChat, isRTL, exitSelection],
   );
 
   // ---- Bulk: update conversation status ----
@@ -2288,48 +2303,46 @@ export default function ChatsListScreen() {
     setRowCase(null);
   }, []);
 
-  const rowTakeOwnership = useCallback(async () => {
+  // Optimistic owner change from a row: the list updates and the sheet closes immediately; the server call runs in
+  // the background and the previous owner is restored (with an error) only if it fails.
+  const applyRowOwner = useCallback((ownerId: string, ownerName: string, failMsg: string) => {
     if (!user?.organization || !rowActionChat) return;
-    const myId = user.uID || user.userId || '';
-    const myName = user.fullname || user.name || 'system';
-    setRowActionBusy(true);
-    try {
-      await contactsApi.updateOwner(user.organization, rowActionChat.phoneNumber, myId, myName);
-      addOrUpdateChat({ phoneNumber: rowActionChat.phoneNumber, ownerId: myId, ownerName: myName } as any);
-      Alert.alert('✅', isRTL ? 'לקחת בעלות על השיחה' : 'You took ownership');
-    } catch {
-      Alert.alert(isRTL ? 'שגיאה' : 'Error', isRTL ? 'הפעולה נכשלה' : 'Action failed');
-    } finally {
-      setRowActionBusy(false);
-      closeRowActions();
-    }
+    const phone = rowActionChat.phoneNumber;
+    const prevOwnerId = rowActionChat.ownerId || '';
+    const prevOwnerName = rowActionChat.ownerName || '';
+    addOrUpdateChat({ phoneNumber: phone, ownerId, ownerName } as any);
+    closeRowActions();
+    contactsApi
+      .updateOwner(user.organization, phone, ownerId, user.fullname || user.name || 'system')
+      .catch(() => {
+        addOrUpdateChat({ phoneNumber: phone, ownerId: prevOwnerId, ownerName: prevOwnerName } as any);
+        Alert.alert(isRTL ? 'שגיאה' : 'Error', failMsg);
+      });
   }, [user, rowActionChat, addOrUpdateChat, isRTL, closeRowActions]);
+
+  const rowTakeOwnership = useCallback(() => {
+    const myId = user?.uID || user?.userId || '';
+    const myName = user?.fullname || user?.name || 'system';
+    applyRowOwner(myId, myName, isRTL ? 'הפעולה נכשלה' : 'Action failed');
+  }, [user, applyRowOwner, isRTL]);
 
   const openRowOwner = useCallback(async () => {
     setRowActionKind('owner');
     if (!user?.organization) return;
+    // Org users are already prefetched (orgOwnerUsers) - show them instantly, refresh silently in the background.
+    const cached = orgOwnerUsersRef.current;
+    if (cached.length > 0) setRowOwners(cached);
     try {
       const users = await usersApi.getAll(user.organization);
       setRowOwners(Array.isArray(users) ? users : []);
     } catch {
-      setRowOwners([]);
+      if (cached.length === 0) setRowOwners([]);
     }
   }, [user?.organization]);
 
-  const rowAssignOwner = useCallback(async (ownerId: string, ownerName: string) => {
-    if (!user?.organization || !rowActionChat) return;
-    setRowActionBusy(true);
-    try {
-      await contactsApi.updateOwner(user.organization, rowActionChat.phoneNumber, ownerId, user.fullname || 'system');
-      addOrUpdateChat({ phoneNumber: rowActionChat.phoneNumber, ownerId, ownerName } as any);
-      Alert.alert('✅', isRTL ? `הבעלות שויכה ל-${ownerName}` : `Assigned to ${ownerName}`);
-    } catch {
-      Alert.alert(isRTL ? 'שגיאה' : 'Error', isRTL ? 'שיוך הבעלות נכשל' : 'Failed to assign owner');
-    } finally {
-      setRowActionBusy(false);
-      closeRowActions();
-    }
-  }, [user, rowActionChat, addOrUpdateChat, isRTL, closeRowActions]);
+  const rowAssignOwner = useCallback((ownerId: string, ownerName: string) => {
+    applyRowOwner(ownerId, ownerName, isRTL ? 'שיוך הבעלות נכשל' : 'Failed to assign owner');
+  }, [applyRowOwner, isRTL]);
 
   const rowSetStatus = useCallback(async (status: string) => {
     if (!user?.organization || !rowActionChat) return;

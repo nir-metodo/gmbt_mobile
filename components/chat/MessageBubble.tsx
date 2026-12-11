@@ -13,7 +13,9 @@ import type { Message, WabaNumberInfo } from '../../types';
 import type { AppTheme } from '../../constants/theme';
 import { formatMessageTime } from '../../utils/formatters';
 import { useCachedMedia } from '../../hooks/useCachedMedia';
+import { chatsApi } from '../../services/api/chats';
 import type { MediaType } from '../../services/mediaCache';
+import { SharedContactItem } from './SharedContactItem';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const MAX_BUBBLE_WIDTH = SCREEN_WIDTH * 0.78;
@@ -71,6 +73,8 @@ interface MessageBubbleProps {
   showTail: boolean;
   theme: AppTheme;
   organization?: string;
+  /** The chat's id (contact phone number / chat key) — needed to transcribe voice messages. */
+  chatPhone?: string;
   onLongPress?: (message: Message) => void;
   onMediaPress?: (message: Message) => void;
   onQuotedPress?: (contextMessageId: string) => void;
@@ -88,6 +92,7 @@ function MessageBubbleInner({
   showTail,
   theme,
   organization,
+  chatPhone,
   onLongPress,
   onMediaPress,
   onQuotedPress,
@@ -129,6 +134,16 @@ function MessageBubbleInner({
   const [audioRate, setAudioRate] = useState(1);
   const audioRateRef = useRef(1);
   const durationLoaded = useRef(false);
+  // Voice-message transcription: the server saves the text on the message (mediaTranscription) the first
+  // time it is requested, so afterwards the text is only shown / hidden (same behaviour as the web app).
+  const [audioTranscript, setAudioTranscript] = useState<string>((message as any).mediaTranscription || '');
+  const [showAudioTranscript, setShowAudioTranscript] = useState(false);
+  const [transcribingAudio, setTranscribingAudio] = useState(false);
+  const [audioTranscriptError, setAudioTranscriptError] = useState(false);
+  useEffect(() => {
+    const saved = (message as any).mediaTranscription;
+    if (saved) setAudioTranscript(saved);
+  }, [(message as any).mediaTranscription]);
 
   const translateX = useSharedValue(0);
   const swipeTriggered = useRef(false);
@@ -238,6 +253,10 @@ function MessageBubbleInner({
     setAudioPlaying(false);
     setAudioPosition(0);
     setAudioDuration(0);
+    setAudioTranscript((message as any).mediaTranscription || '');
+    setShowAudioTranscript(false);
+    setTranscribingAudio(false);
+    setAudioTranscriptError(false);
     setFetchedTemplateData(null);
     setFetchedMediaUrl('');
     durationLoaded.current = false;
@@ -422,6 +441,67 @@ function MessageBubbleInner({
   const cacheType: MediaType = (['image', 'video', 'audio', 'document'].includes(msgType) ? msgType : 'image') as MediaType;
   const { uri: cachedMediaUri, isLoading: mediaLoading } = useCachedMedia(mediaUrl, cacheType);
   const effectiveMediaUrl = cachedMediaUri || mediaUrl;
+
+  // Voice-message transcription (POST TranscribeMessageAudio — same call as the web "Transcribe" button)
+  const handleTranscribeAudio = useCallback(async () => {
+    const msgId = message.messageId;
+    const phone = chatPhone || message.to || message.from;
+    if (transcribingAudio || !organization || !phone || !msgId) return;
+    setTranscribingAudio(true);
+    setAudioTranscriptError(false);
+    try {
+      const text = await chatsApi.transcribeMessageAudio(organization, phone, msgId);
+      // The row may have been recycled to another message while the request was running.
+      if (prevMessageIdRef.current !== msgId) return;
+      if (text) {
+        setAudioTranscript(text);
+        setShowAudioTranscript(true);
+      } else {
+        setAudioTranscriptError(true);
+      }
+    } catch (err) {
+      console.error('[Audio] transcription error:', err);
+      if (prevMessageIdRef.current === msgId) setAudioTranscriptError(true);
+    } finally {
+      if (prevMessageIdRef.current === msgId) setTranscribingAudio(false);
+    }
+  }, [transcribingAudio, organization, chatPhone, message.messageId, message.to, message.from]);
+
+  const renderAudioTranscript = () => {
+    if (!message.messageId || !organization) return null;
+    const btnColor = isOutbound ? (isDark ? '#b4dfc9' : '#075e54') : (isDark ? '#8696a0' : '#2e6155');
+    const label = transcribingAudio
+      ? t('chats.transcribing', 'מתמלל...')
+      : audioTranscript
+        ? (showAudioTranscript ? t('chats.hideTranscript', 'הסתר טקסט') : t('chats.viewTranscript', 'צפה בטקסט'))
+        : t('chats.transcribe', 'תמלול');
+    const icon = audioTranscript ? (showAudioTranscript ? 'eye-off-outline' : 'text-box-outline') : 'text-recognition';
+    return (
+      <View style={{ paddingBottom: 4 }}>
+        <Pressable
+          onPress={audioTranscript ? () => setShowAudioTranscript((v) => !v) : handleTranscribeAudio}
+          disabled={transcribingAudio}
+          hitSlop={8}
+          style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5 }}
+        >
+          {transcribingAudio ? (
+            <ActivityIndicator size="small" color={btnColor} />
+          ) : (
+            <MaterialCommunityIcons name={icon as any} size={16} color={btnColor} />
+          )}
+          <Text style={{ fontSize: 12, fontWeight: '700', color: btnColor }}>{label}</Text>
+        </Pressable>
+        {audioTranscript && showAudioTranscript ? (
+          <Text selectable style={[styles.body, { color: textColor, marginTop: 4 }]}>{audioTranscript}</Text>
+        ) : null}
+        {audioTranscriptError && !audioTranscript ? (
+          <Text style={{ fontSize: 12, color: '#c0392b', marginTop: 4 }}>
+            {t('chats.transcribeFailed', 'לא ניתן לתמלל את ההודעה הקולית')}
+          </Text>
+        ) : null}
+      </View>
+    );
+  };
 
   // Audio playback
   const handleAudioPlay = useCallback(async () => {
@@ -636,6 +716,7 @@ function MessageBubbleInner({
         const waveActiveColor = isOutbound ? '#25D366' : '#2e6155';
         const WAVE_BARS = 28;
         return (
+          <View>
           <View style={styles.audioContainer}>
             <Pressable onPress={handleAudioPlay} disabled={mediaLoading} style={[styles.audioPlayBtn, { backgroundColor: isOutbound ? '#075e54' : '#2e6155' }]}>
               {mediaLoading ? (
@@ -686,6 +767,8 @@ function MessageBubbleInner({
                 </View>
               </View>
             </View>
+          </View>
+          {renderAudioTranscript()}
           </View>
         );
 
@@ -971,22 +1054,18 @@ function MessageBubbleInner({
 
     return (
       <View style={[styles.contactCardContainer, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#f8fafc' }]}>
-        {contacts.map((contact: any, idx: number) => {
-          const name = contact.name?.formatted_name || `${contact.name?.first_name || ''} ${contact.name?.last_name || ''}`.trim() || t('chats.contact', 'Contact');
-          const phone = contact.phones?.[0]?.phone || '';
-          return (
-            <Pressable key={idx} onPress={() => { if (phone) Linking.openURL(`tel:${phone}`).catch(() => {}); }} style={styles.contactCardItem}>
-              <View style={[styles.contactCardAvatar, { backgroundColor: isDark ? '#2e6155' : '#d1fae5' }]}>
-                <MaterialCommunityIcons name="account" size={22} color={isDark ? '#fff' : '#065f46'} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.contactCardName, { color: textColor }]} numberOfLines={1}>{name}</Text>
-                {phone ? <Text style={[styles.contactCardPhone, { color: timeColor }]}>{phone}</Text> : null}
-              </View>
-              {phone ? <MaterialCommunityIcons name="message-text-outline" size={18} color={theme.colors.primary} /> : null}
-            </Pressable>
-          );
-        })}
+        {contacts.map((contact: any, idx: number) => (
+          <SharedContactItem
+            key={idx}
+            contact={contact}
+            organization={organization}
+            textColor={textColor}
+            subColor={timeColor}
+            primaryColor={theme.colors.primary}
+            avatarBg={isDark ? '#2e6155' : '#d1fae5'}
+            avatarFg={isDark ? '#fff' : '#065f46'}
+          />
+        ))}
       </View>
     );
   };
@@ -1618,27 +1697,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
     marginBottom: 4,
     minWidth: 200,
-  },
-  contactCardItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 10,
-    gap: 10,
-  },
-  contactCardAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  contactCardName: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  contactCardPhone: {
-    fontSize: 12,
-    marginTop: 1,
   },
 });
 

@@ -27,7 +27,6 @@ export function getOpenBalance(inv: Invoice): number {
 export const BULK_DERIVE: Record<string, { targetType: string; label: string; icon: string }[]> = {
   tax_invoice: [
     { targetType: 'receipt', label: 'הפק קבלות', icon: 'receipt' },
-    { targetType: 'combined', label: 'חשבונית מס קבלה', icon: 'file-check-outline' },
   ],
   combined: [{ targetType: 'receipt', label: 'הפק קבלות', icon: 'receipt' }],
   transaction: [{ targetType: 'tax_invoice', label: 'הפק חשבוניות מס', icon: 'file-document-outline' }],

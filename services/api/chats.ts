@@ -19,6 +19,25 @@ export const chatsApi = {
     return Array.isArray(items) ? items : [];
   },
 
+  /**
+   * Transcribe a voice message (same endpoint as the web "Transcribe" button).
+   * The server saves the text on the message the first time and returns the saved text afterwards.
+   * Returns '' when the audio could not be transcribed.
+   */
+  async transcribeMessageAudio(
+    organization: string,
+    phoneNumber: string,
+    messageId: string,
+  ): Promise<string> {
+    const response = await axiosInstance.post(ENDPOINTS.TRANSCRIBE_MESSAGE_AUDIO, {
+      organizationId: organization,
+      phoneNumber,
+      messageId,
+    });
+    const data = response.data;
+    return data?.success && data?.mediaTranscription ? String(data.mediaTranscription) : '';
+  },
+
   async sendMessage(
     organization: string,
     to: string,

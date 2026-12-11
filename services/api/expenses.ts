@@ -26,6 +26,18 @@ export interface Expense {
   createdOn?: string;
 }
 
+/** What the AI read from an invoice (already validated by the server; empty string / 0 = not found). */
+export interface ExtractedInvoice {
+  supplierName: string;
+  invoiceNumber: string;
+  date: string; // yyyy-MM-dd or ''
+  amount: number;
+  vatAmount: number;
+  description: string;
+  category: string;
+  notes: string;
+}
+
 /** Israeli VAT - only a suggestion for the VAT field, which stays editable. */
 export const VAT_RATE = 0.18;
 
@@ -50,6 +62,26 @@ export const formatMoney = (n: number | undefined): string =>
 export const categoryLabel = (key: string | undefined, lang: string): string => {
   const c = EXPENSE_CATEGORIES.find((x) => x.key === key);
   return c ? (lang === 'he' ? c.he : c.en) : key || '';
+};
+
+const normName = (s: string) =>
+  (s || '')
+    .toLowerCase()
+    .replace(/בע["״']?מ|\b(ltd|inc|llc|co)\b\.?/g, ' ')
+    .replace(/[^a-z0-9\u0590-\u05ff]+/g, '');
+
+/** Finds the saved supplier an invoice was issued by (exact name, then "one contains the other"). */
+export const matchSupplierByName = <T extends { id: string; name: string }>(name: string, suppliers: T[]): T | null => {
+  const n = normName(name);
+  if (n.length < 2) return null;
+  return (
+    suppliers.find((s) => normName(s.name) === n) ||
+    suppliers.find((s) => {
+      const m = normName(s.name);
+      return m.length >= 3 && n.length >= 3 && (m.includes(n) || n.includes(m));
+    }) ||
+    null
+  );
 };
 
 const EXT_BY_MIME: Record<string, string> = {
@@ -118,6 +150,23 @@ export const expensesApi = {
     );
     const data = ensureOk(response.data, 'upload failed');
     return { files: data.files || [], rejected: data.rejected || [] };
+  },
+
+  /**
+   * Reads an uploaded invoice photo / PDF with AI. Resolves to null (never throws) when the file cannot be read,
+   * so a failed read never blocks the upload - the user just fills the form by hand.
+   */
+  async extractInvoice(organization: string, bucketPath: string): Promise<ExtractedInvoice | null> {
+    try {
+      const response = await axiosInstance.post(
+        ENDPOINTS.EXTRACT_EXPENSE_INVOICE,
+        { organization, bucketPath },
+        { timeout: 90000 }
+      );
+      return response.data?.success ? (response.data.data as ExtractedInvoice) : null;
+    } catch {
+      return null;
+    }
   },
 
   /** Short-lived (15 min) signed link - the bucket is private, so a file can only be opened through this. */

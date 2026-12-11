@@ -446,6 +446,9 @@ export default function ChatConversationScreen() {
   // @mentions
   const [orgUsers, setOrgUsers] = useState<any[]>([]);
   const [orgUsersLoading, setOrgUsersLoading] = useState(false);
+  // Always-current copy of the prefetched org users, readable inside callbacks without re-creating them.
+  const orgUsersRef = useRef<any[]>([]);
+  orgUsersRef.current = orgUsers;
   const [showMentionPicker, setShowMentionPicker] = useState(false);
   const [mentionQuery, setMentionQuery] = useState('');
   const [mentionedUsers, setMentionedUsers] = useState<{ userId: string; userName: string }[]>([]);
@@ -563,8 +566,6 @@ export default function ChatConversationScreen() {
   const [showAssignOwnerModal, setShowAssignOwnerModal] = useState(false);
   const [availableOwners, setAvailableOwners] = useState<any[]>([]);
   const [isLoadingOwners, setIsLoadingOwners] = useState(false);
-  const [assigningOwner, setAssigningOwner] = useState(false);
-
   // Create Task from chat
   // Create-task from chat now reuses the shared AddTaskSheet (same bottom sheet as the Lead flow),
   // so we only need a visibility flag here — title/time/reminder/assignee are handled inside the sheet.
@@ -1385,12 +1386,16 @@ export default function ChatConversationScreen() {
   // Load available owners for assign
   const handleOpenAssignOwner = useCallback(async () => {
     if (!user?.organization) return;
-    setIsLoadingOwners(true);
+    // The org users are prefetched when the chat opens (loadOrgUsers) - show them instantly with no spinner,
+    // and only refresh silently in the background. Spinner only if nothing was prefetched yet.
+    const cached = orgUsersRef.current;
+    if (cached.length > 0) setAvailableOwners(cached);
+    else setIsLoadingOwners(true);
     try {
       const users = await usersApi.getAll(user.organization);
       setAvailableOwners(Array.isArray(users) ? users : []);
     } catch {
-      setAvailableOwners([]);
+      if (cached.length === 0) setAvailableOwners([]);
     } finally {
       setIsLoadingOwners(false);
     }
@@ -1400,20 +1405,21 @@ export default function ChatConversationScreen() {
     if (showAssignOwnerModal) handleOpenAssignOwner();
   }, [showAssignOwnerModal, handleOpenAssignOwner]);
 
-  const handleAssignOwner = useCallback(async (ownerId: string, ownerName: string) => {
+  // Optimistic: the owner chip + chat list update and the sheet closes on tap (instant); the server call runs in
+  // the background and the previous owner is restored (with an error) only if it fails.
+  const handleAssignOwner = useCallback((ownerId: string, ownerName: string) => {
     if (!user?.organization || !phoneNumber) return;
-    setAssigningOwner(true);
-    try {
-      await contactsApi.updateOwner(user.organization, phoneNumber as string, ownerId, user.fullname || user.displayName || 'system');
-      addOrUpdateChat({ phoneNumber: phoneNumber as string, ownerId, ownerName } as any);
-      setShowAssignOwnerModal(false);
-      Alert.alert('✅', isRTL ? `בעלות שויכה ל-${ownerName}` : `Assigned to ${ownerName}`);
-    } catch {
-      Alert.alert(isRTL ? 'שגיאה' : 'Error', isRTL ? 'שיוך הבעלות נכשל' : 'Failed to assign owner');
-    } finally {
-      setAssigningOwner(false);
-    }
-  }, [user?.organization, phoneNumber, isRTL, addOrUpdateChat]);
+    const prevOwnerId = chat?.ownerId || '';
+    const prevOwnerName = chat?.ownerName || '';
+    addOrUpdateChat({ phoneNumber: phoneNumber as string, ownerId, ownerName } as any);
+    setShowAssignOwnerModal(false);
+    contactsApi
+      .updateOwner(user.organization, phoneNumber as string, ownerId, user.fullname || user.displayName || 'system')
+      .catch(() => {
+        addOrUpdateChat({ phoneNumber: phoneNumber as string, ownerId: prevOwnerId, ownerName: prevOwnerName } as any);
+        Alert.alert(isRTL ? 'שגיאה' : 'Error', isRTL ? 'שיוך הבעלות נכשל' : 'Failed to assign owner');
+      });
+  }, [user?.organization, user?.fullname, user?.displayName, phoneNumber, isRTL, addOrUpdateChat, chat?.ownerId, chat?.ownerName]);
 
   const isStatusLoading = conversationLive === null;
 
@@ -3111,6 +3117,7 @@ export default function ChatConversationScreen() {
           showTail={item.showTail}
           theme={theme}
           organization={user?.organization}
+          chatPhone={phoneNumber ? String(phoneNumber) : undefined}
           onLongPress={handleMessageLongPress}
           onMediaPress={handleMediaPress}
           onQuotedPress={handleQuotedPress}
@@ -4590,7 +4597,6 @@ export default function ChatConversationScreen() {
                       <Pressable
                         key={ownerId}
                         onPress={() => handleAssignOwner(ownerId, ownerName)}
-                        disabled={assigningOwner}
                         style={({ pressed }) => [
                           styles.templateItem,
                           { flexDirection: 'row', alignItems: 'center' },

@@ -116,7 +116,6 @@ function catBuildTitle(item: any, columns: CatalogCustomColumn[], cfg: CatalogFi
 const DERIVED_ACTIONS: Record<string, { targetType: string; label: string; icon: string }[]> = {
   tax_invoice: [
     { targetType: 'receipt', label: 'הפק קבלה', icon: 'receipt' },
-    { targetType: 'combined', label: 'הפק חשבונית מס קבלה', icon: 'file-check-outline' },
     { targetType: 'credit_invoice', label: 'הפק זיכוי', icon: 'undo-variant' },
   ],
   combined: [

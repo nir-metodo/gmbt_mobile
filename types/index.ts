@@ -87,6 +87,8 @@ export interface Message {
   /** User-given name for a media message (searchable) and the media-library folder it is filed under. */
   mediaTitle?: string;
   mediaFolderId?: string;
+  /** Saved text of a voice message (set by the server on the first "Transcribe"). */
+  mediaTranscription?: string;
   isStarred?: boolean;
   quotedMessage?: Message;
   ContextMessageId?: string;

@@ -30,6 +30,8 @@ export const ENDPOINTS = {
 
   // Messages / Chats
   GET_MESSAGES: '/api/Webhooks/GetMessagesByPhoneNumber',
+  // Voice-message transcription (saved on the message by the server on the first request, then cached)
+  TRANSCRIBE_MESSAGE_AUDIO: '/api/Webhooks/TranscribeMessageAudio',
   // Multi-channel chats (Facebook Messenger / Instagram / website chatbot)
   META_SOCIAL_CHANNELS: '/api/meta-social/channels',
   META_SOCIAL_SEND: '/api/meta-social/send',
@@ -333,6 +335,7 @@ export const ENDPOINTS = {
   DELETE_EXPENSE: '/api/Expenses/DeleteExpense',
   UPLOAD_EXPENSE_FILE: '/api/Expenses/UploadExpenseFile',
   GET_EXPENSE_FILE_URL: '/api/Expenses/GetExpenseFileUrl',
+  EXTRACT_EXPENSE_INVOICE: '/api/Expenses/ExtractInvoiceData',
 
   // Payments / Clearing
   GET_CLEARING_SETTINGS: '/api/Webhooks/GetClearingSettings',
