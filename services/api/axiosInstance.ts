@@ -77,8 +77,19 @@ const processQueue = (error: any, token: string | null = null) => {
   failedQueue = [];
 };
 
+// Thrown only when the server says the session is really over (refresh token revoked / user disabled / organization blocked).
+// Every other refresh failure (no network, timeout, server hiccup, keychain unreadable while the phone is locked) is transient and
+// must NOT sign the user out - that is what used to throw people to the login screen whenever the app was woken in the background.
+class SessionExpiredError extends Error {
+  readonly sessionExpired = true;
+}
+const isSessionExpired = (e: any): boolean => e?.sessionExpired === true;
+
+// Messages of /refresh-token that mean "this session is dead": Google's refresh errors, a missing token, a blocked organization ("Account ...").
+const DEAD_SESSION_RE = /INVALID_REFRESH_TOKEN|TOKEN_EXPIRED|USER_DISABLED|USER_NOT_FOUND|MISSING_REFRESH_TOKEN|INVALID_GRANT_TYPE|Missing refreshToken|^Account /i;
+
 const forceLogout = async () => {
-  await appStorage.clearAll();
+  try { await appStorage.clearAll(); } catch { /* keychain unreadable - the in-memory session is still dropped below */ }
   delete axiosInstance.defaults.headers.common['Authorization'];
   try { getAuthStore().setState({ user: null, error: null }); } catch {}
   router.replace('/(auth)/login');
@@ -152,28 +163,47 @@ const responseSignalsExpiredToken = (data: any): boolean => {
 // Performs the actual refresh-token exchange and propagates the new token to all
 // caches/stores. Throws if it can't obtain a fresh token.
 const performTokenRefresh = async (): Promise<string> => {
-  const refreshToken = await secureStorage.getRefreshToken();
-  if (!refreshToken) throw new Error('No refresh token');
+  const storedUser = await appStorage.getUser().catch(() => null);
 
-  const storedUser = await appStorage.getUser();
-  const res = await axios.post(`${API_BASE_URL}${ENDPOINTS.REFRESH_TOKEN}`, {
-    refreshToken,
-    organization: storedUser?.organization, // lets the server refuse refresh for cancelled / trial-expired orgs
-  });
+  let refreshToken: string | null;
+  try {
+    refreshToken = await secureStorage.getRefreshToken();
+  } catch {
+    // The keychain cannot be read right now (phone locked / just rebooted): the copy saved with the user at login is the same token.
+    refreshToken = storedUser?.refreshToken || null;
+    if (!refreshToken) throw new Error('Keychain unavailable'); // transient: the user stays signed in
+  }
+  if (!refreshToken) throw new SessionExpiredError('No refresh token');
+
+  let res;
+  try {
+    res = await axios.post(`${API_BASE_URL}${ENDPOINTS.REFRESH_TOKEN}`, {
+      refreshToken,
+      organization: storedUser?.organization, // lets the server refuse refresh for cancelled / trial-expired orgs
+    });
+  } catch (e: any) {
+    const st = e?.response?.status;
+    if (st === 401 || st === 403) throw new SessionExpiredError(`Refresh refused (${st})`);
+    throw e; // network error / timeout / 5xx: try again later, keep the session
+  }
 
   if (!res?.data?.IdToken) {
-    throw new Error('No IdToken in refresh response');
+    // The endpoint answers HTTP 200 + Success=false for a refused refresh AND for any internal hiccup - only the refusals end the session.
+    const msg = String(res?.data?.Message || '');
+    if (res?.data?.Success === false && DEAD_SESSION_RE.test(msg)) throw new SessionExpiredError(msg);
+    throw new Error(msg || 'No IdToken in refresh response');
   }
 
   const newToken = res.data.IdToken;
   _cachedToken = newToken;
-  await secureStorage.setToken(newToken);
+  // The new token is already usable in memory; a failed write (keychain busy) must not turn a successful refresh into an error.
+  try { await secureStorage.setToken(newToken); } catch { /* the in-memory copy + the user record below still carry it */ }
 
   // Persist the (possibly rotated) refresh token so both the JS layer and the native Call2Chat
   // background refresher always hold the current one — keeps the device authenticated for years.
   const rotatedRefresh = res.data.RefreshToken;
   if (rotatedRefresh && rotatedRefresh !== refreshToken) {
-    await secureStorage.setRefreshToken(rotatedRefresh);
+    try { await secureStorage.setRefreshToken(rotatedRefresh); } catch { /* retried with the next refresh */ }
   }
 
   const user = await appStorage.getUser();
@@ -237,7 +267,8 @@ const refreshAndRetry = async (originalRequest: any) => {
     originalRequest.headers['Authorization'] = 'Bearer ' + newToken;
     return axiosInstance(originalRequest);
   } catch (refreshError) {
-    await forceLogout();
+    // Sign out only when the server confirmed the session is over; a transient failure leaves the user signed in (see SessionExpiredError).
+    if (isSessionExpired(refreshError)) await forceLogout();
     return Promise.reject(refreshError);
   }
 };
@@ -251,7 +282,15 @@ axiosInstance.interceptors.request.use(
       );
     }
 
-    let token = _cachedToken ?? await secureStorage.getToken();
+    let token = _cachedToken;
+    if (!token) {
+      try {
+        token = await secureStorage.getToken();
+      } catch {
+        // Keychain unreadable (phone locked): the token saved with the user is the last one we had - an expired one just triggers a refresh.
+        token = (await appStorage.getUser().catch(() => null))?.authToken || null;
+      }
+    }
 
     // Proactively refresh an expired/expiring token before the request goes out,
     // so writes like "create task" never travel with a dead token (which would

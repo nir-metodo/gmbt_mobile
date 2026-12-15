@@ -34,6 +34,7 @@ import { Audio } from 'expo-av';
 import { RINGTONES, getRingtone } from '../../../../utils/ringtones';
 import { CallUi } from '../../../../modules/call-ui';
 import { CallEvents } from '../../../../modules/call-events';
+import { getCallReadiness, enableIncomingCalls, type CallReadiness } from '../../../../services/callReadiness';
 
 const BRAND_COLOR = '#2e6155';
 
@@ -105,6 +106,16 @@ export default function SettingsScreen() {
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active') check(); });
     return () => sub.remove();
   }, []);
+  // iPhone: is everything a call needs to ring on a closed / locked app on (call screen, VoIP token, microphone, notifications)?
+  const [iosCalls, setIosCalls] = useState<CallReadiness | null>(null);
+  const [iosCallsBusy, setIosCallsBusy] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return undefined;
+    const check = () => { getCallReadiness().then(setIosCalls).catch(() => {}); };
+    check();
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') check(); });
+    return () => sub.remove();
+  }, []);
   const previewRef = React.useRef<Audio.Sound | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [cacheSize, setCacheSize] = useState<string>('...');
@@ -170,6 +181,43 @@ export default function SettingsScreen() {
     }
     setDefaultScreenDialogVisible(false);
   }, [settings]);
+
+  // iPhone: one tap switches on everything an incoming call needs while the app is closed (asks for the microphone + notifications,
+  // registers the call token) and says plainly what is still off. A permission the user refused in the iOS prompt can only be turned
+  // back on in the iPhone settings - that is the single case where the button to open them is offered.
+  const handleEnableIosCalls = useCallback(async () => {
+    if (!user?.organization || iosCallsBusy) return;
+    setIosCallsBusy(true);
+    try {
+      const r = await enableIncomingCalls(user.organization, user.uID || user.userId || '');
+      setIosCalls(r);
+      const title = t('phoneCalls.incomingWhenClosed', 'שיחות נכנסות כשהאפליקציה סגורה');
+      if (r.ready) {
+        Alert.alert(title, isRTL ? 'הכול פעיל. שיחה נכנסת תצלצל גם כשהאפליקציה סגורה והמסך נעול.' : 'Everything is on. Incoming calls ring even when the app is closed and the screen is locked.');
+        return;
+      }
+      const missing: string[] = [];
+      if (!r.callScreen) missing.push(isRTL ? 'גרסת האפליקציה הזו לא כוללת את מסך השיחה - יש לעדכן את האפליקציה.' : 'This app version has no call screen - please update the app.');
+      if (r.microphone !== 'granted') missing.push(isRTL ? 'מיקרופון כבוי - בלעדיו אי אפשר לענות לשיחה.' : 'Microphone is off - you cannot answer a call without it.');
+      if (r.notifications !== 'granted') missing.push(isRTL ? 'התראות כבויות.' : 'Notifications are off.');
+      if (r.callScreen && !r.voipToken) missing.push(isRTL ? 'ה-iPhone עדיין לא קיבל אישור שיחות מ-Apple - נסו שוב בעוד דקה.' : 'The iPhone has not received its call token from Apple yet - try again in a minute.');
+      const needsSettings = (r.microphone === 'denied' && !r.microphoneCanAsk) || (r.notifications === 'denied' && !r.notificationsCanAsk);
+      Alert.alert(
+        title,
+        missing.join('\n') + (needsSettings ? (isRTL ? '\n\nסירבתם להרשאה בעבר - את זה אפשר להפעיל רק בהגדרות ה-iPhone: לחצו "פתחו הגדרות" והפעילו את המיקרופון וההתראות של Gambot.' : '\n\nYou declined a permission earlier - it can only be turned on in the iPhone settings: tap "Open settings" and enable Gambot\'s microphone and notifications.') : ''),
+        needsSettings
+          ? [
+              { text: isRTL ? 'פתחו הגדרות' : 'Open settings', onPress: () => { Linking.openSettings().catch(() => {}); } },
+              { text: isRTL ? 'סגור' : 'Close', style: 'cancel' },
+            ]
+          : [{ text: isRTL ? 'אישור' : 'OK' }],
+      );
+    } catch {
+      /* the next tap tries again */
+    } finally {
+      setIosCallsBusy(false);
+    }
+  }, [user, iosCallsBusy, isRTL, t]);
 
   // Dialer every "call" button opens first (chats, contacts, leads, cases, quotes...): the organization's system dialer or the phone's own.
   const currentDialer: 'system' | 'phone' = settings.telephonySolutionAvailable && settings.defaultDialer !== 'phone' ? 'system' : 'phone';
@@ -514,6 +562,27 @@ export default function SettingsScreen() {
                 onPress={() => setRingtoneDialogVisible(true)}
                 right={<MaterialCommunityIcons name="chevron-right" size={22} color={theme.colors.onSurfaceVariant} style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }} />}
               />
+              {Platform.OS === 'ios' && settings.telephonyProvider === 'sip' && (
+                <>
+                  <Divider style={s.divider} />
+                  <SettingRow
+                    icon={iosCalls?.ready ? 'phone-ring' : 'phone-alert'}
+                    iconColor={iosCalls?.ready ? '#16a34a' : '#dc2626'}
+                    label={t('phoneCalls.incomingWhenClosed', 'שיחות נכנסות כשהאפליקציה סגורה')}
+                    description={iosCallsBusy
+                      ? (isRTL ? 'מפעיל...' : 'Turning on...')
+                      : iosCalls?.ready
+                        ? t('phoneCalls.incomingWhenClosedOk', 'פעיל - שיחה תקפוץ גם כשהמסך נעול')
+                        : (isRTL ? 'לא הכול פעיל - לחצו כאן והאפליקציה תפעיל הכול (מיקרופון, התראות ושיחות) בלחיצה אחת' : 'Not everything is on - tap here and the app turns everything on (microphone, notifications, calls) in one tap')}
+                    isRTL={isRTL}
+                    themeColors={theme.colors}
+                    onPress={handleEnableIosCalls}
+                    right={iosCallsBusy
+                      ? <ActivityIndicator size="small" color={theme.colors.primary} />
+                      : <MaterialCommunityIcons name="chevron-right" size={22} color={theme.colors.onSurfaceVariant} style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }} />}
+                  />
+                </>
+              )}
               {Platform.OS === 'android' && CallUi.isSupported() && settings.telephonyProvider === 'sip' && (
                 <>
                   <Divider style={s.divider} />

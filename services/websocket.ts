@@ -71,7 +71,12 @@ class WebSocketService {
   }
 
   private async initWebSocket() {
-    const token = await secureStorage.getToken();
+    let token: string | null = null;
+    try {
+      token = await secureStorage.getToken();
+    } catch {
+      // Keychain unreadable (phone locked): connect later, when the app is opened again.
+    }
     if (!token) return;
 
     const params = new URLSearchParams({

@@ -26,13 +26,46 @@ const STORAGE_KEYS = {
 
 // expo-secure-store has no web implementation (it throws "getValueWithKeyAsync is not a function"), so on web
 // (the browser dev preview) fall back to AsyncStorage (localStorage). iOS/Android keep using the secure keychain/keystore.
+//
+// iPhone keychain: expo-secure-store's default accessibility is WHEN_UNLOCKED, i.e. the tokens cannot be read while the phone is locked.
+// The app is woken while locked all the time (an incoming call's VoIP push, a push that opens the app in the background); every read then
+// threw, so the app saw "no session" and dropped the user to the login screen / signed him out, and the call could not fetch its SIP login
+// either. AFTER_FIRST_UNLOCK keeps the same protection (encrypted, never leaves the device unless restored from a backup) but stays
+// readable in the background once the phone was unlocked after boot - Apple's recommendation for credentials that background work needs.
+// Items written with the old default stay in the old keychain service; a different service name is how the new accessibility is applied
+// (SecItemUpdate cannot change it), and reads fall back to the old service and migrate the value on the first successful read.
+const IOS_OPTS: ExpoSecureStore.SecureStoreOptions | undefined =
+  Platform.OS === 'ios'
+    ? { keychainAccessible: ExpoSecureStore.AFTER_FIRST_UNLOCK, keychainService: 'gambot.secure' }
+    : undefined;
+
 const SecureStore = {
-  setItemAsync: (key: string, value: string) =>
-    Platform.OS === 'web' ? AsyncStorage.setItem(key, value) : ExpoSecureStore.setItemAsync(key, value),
-  getItemAsync: (key: string) =>
-    Platform.OS === 'web' ? AsyncStorage.getItem(key) : ExpoSecureStore.getItemAsync(key),
-  deleteItemAsync: (key: string) =>
-    Platform.OS === 'web' ? AsyncStorage.removeItem(key) : ExpoSecureStore.deleteItemAsync(key),
+  setItemAsync: async (key: string, value: string) => {
+    if (Platform.OS === 'web') return AsyncStorage.setItem(key, value);
+    await ExpoSecureStore.setItemAsync(key, value, IOS_OPTS);
+    // The old-accessibility copy must not survive: it would be read back (and re-migrated) after the value changes or is cleared.
+    if (IOS_OPTS) await ExpoSecureStore.deleteItemAsync(key).catch(() => {});
+  },
+  // Throws when the keychain cannot be read (phone locked before the first unlock) - callers must treat that as "unavailable",
+  // never as "signed out". null means the item really is not there.
+  getItemAsync: async (key: string): Promise<string | null> => {
+    if (Platform.OS === 'web') return AsyncStorage.getItem(key);
+    const current = await ExpoSecureStore.getItemAsync(key, IOS_OPTS);
+    if (current != null || !IOS_OPTS) return current;
+    const legacy = await ExpoSecureStore.getItemAsync(key);
+    if (legacy != null) {
+      try {
+        await ExpoSecureStore.setItemAsync(key, legacy, IOS_OPTS);
+        await ExpoSecureStore.deleteItemAsync(key);
+      } catch { /* migrate on a later read */ }
+    }
+    return legacy;
+  },
+  deleteItemAsync: async (key: string) => {
+    if (Platform.OS === 'web') return AsyncStorage.removeItem(key);
+    await ExpoSecureStore.deleteItemAsync(key, IOS_OPTS);
+    if (IOS_OPTS) await ExpoSecureStore.deleteItemAsync(key).catch(() => {});
+  },
 };
 
 export const secureStorage = {

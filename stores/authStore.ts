@@ -104,12 +104,34 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   initialize: async () => {
     try {
-      const [user, token] = await Promise.all([
-        appStorage.getUser(),
-        secureStorage.getToken(),
-      ]);
+      const user = await appStorage.getUser();
+      let token: string | null = null;
+      let keychainUnavailable = false;
+      try {
+        token = await secureStorage.getToken();
+      } catch {
+        // The keychain cannot be read right now - the phone is locked (the app was started in the background by an incoming call /
+        // push). That is NOT "signed out": keep the session using the token saved with the user, and re-read the keychain shortly.
+        keychainUnavailable = true;
+        token = user?.authToken || null;
+      }
 
       if (user && token) {
+        if (keychainUnavailable) {
+          const retry = (attempt: number) => setTimeout(async () => {
+            try {
+              const fresh = await secureStorage.getToken();
+              if (fresh) {
+                setTokenCache(fresh);
+                const cur = get().user;
+                if (cur && cur.authToken !== fresh) set({ user: { ...cur, authToken: fresh } });
+              }
+            } catch {
+              if (attempt < 8) retry(attempt + 1);
+            }
+          }, Math.min(5_000 * attempt, 30_000));
+          retry(1);
+        }
         user.authToken = token;
         setTokenCache(token);
         const lang = await appStorage.getLanguage();
