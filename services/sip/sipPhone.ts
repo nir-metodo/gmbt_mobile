@@ -75,7 +75,30 @@ class SipPhone {
   pickUpNativeAnswer(): boolean {
     const p = CallUi.consumePendingAction();
     if (!p || p.action !== 'answer') return false;
+    // The app was already registered, so the call is already ringing here (in-app ring screen) when the user answers on the system call
+    // screen: arming the auto-answer would wait for an INVITE that never comes - nothing answered, and 25 s later the system call was
+    // dropped ("answer hangs up"). Answer the ringing call now.
+    if (this.answerRingingFromNative(p)) return true;
     this.armAutoAnswer({ callId: p.callId, from: p.from, name: p.name });
+    return true;
+  }
+
+  private answerRingingFromNative(p: { callId: string; from: string; name: string }): boolean {
+    const incoming = useSipPhoneStore.getState().incoming;
+    if (!this.session || !incoming) return false;
+    if (p.callId && incoming.callId && p.callId !== incoming.callId) return false;
+    this.answerIncoming().then((ok) => {
+      if (!ok) { CallUi.endCall(p.callId); return; }
+      const org = this.startedFor;
+      const callId = incoming.callId || p.callId;
+      useSipPhoneStore.getState().setIncoming(null);
+      // Same as the in-app Answer: the ring screen (a Modal) must be gone before the call page (another Modal) opens.
+      if (callId && org) {
+        setTimeout(() => {
+          useActiveCallStore.getState().start({ callId, organization: org, phoneNumber: incoming.from || p.from, name: incoming.name || p.name, answered: true });
+        }, 500);
+      }
+    }).catch(() => { CallUi.endCall(p.callId); });
     return true;
   }
 
@@ -232,7 +255,10 @@ class SipPhone {
       if (!(await ensureMicPermission())) { decline(); return; }
       try {
         session.answer(this.answerOptions());
-        CallUi.cancelIncoming(callId);
+        // Android: drop the call notification. iPhone: the system call (CallKit) the user just answered IS the in-call screen and carries
+        // the audio session - ending it here hung the call up the moment it connected (the end fires onCallEnded -> hangup). It is ended
+        // by done() when the SIP call ends.
+        if (Platform.OS !== 'ios') CallUi.cancelIncoming(callId);
         const org = this.startedFor;
         if (callId && org) useActiveCallStore.getState().start({ callId, organization: org, phoneNumber: from || aa.from, name: name || aa.name, answered: true });
       } catch { decline(); }
@@ -240,7 +266,8 @@ class SipPhone {
     }
 
     // A real incoming call: ring in the app until the agent answers / declines (or it is answered elsewhere / hung up).
-    this.bind(session);
+    // callId: when this call is answered on the iPhone's system call screen instead, that call is ended together with the SIP call.
+    this.bind(session, callId);
     useSipPhoneStore.getState().setIncoming({ from, name, callId });
   }
 
