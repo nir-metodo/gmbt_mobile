@@ -57,6 +57,7 @@ import {
 import { spacing, borderRadius } from '../../../constants/theme';
 import ContactLookup from '../../../components/ContactLookup';
 import AddTaskSheet from '../../../components/AddTaskSheet';
+import { CustomerLinkCard } from '../../../components/customers/CustomerLinkCard';
 import {
   DynamicFieldsSectionView,
   DynamicFieldsSectionForm,
@@ -2194,6 +2195,21 @@ export default function LeadDetailScreen() {
               />
             ) : null}
           </View>
+        ) : null}
+
+        {/* Customers module: "convert to customer", or the customer this lead already belongs to */}
+        {!isNew && lead ? (
+          <CustomerLinkCard
+            kind="lead"
+            recordKey={lead.id}
+            customerId={(lead as any).customerId}
+            customerName={(lead as any).customerEntityName}
+            onConverted={(c) =>
+              useLeadStore.setState((s) => ({
+                leads: s.leads.map((l) => (l.id === lead.id ? ({ ...l, customerId: c.id, customerEntityName: c.name } as typeof l) : l)),
+              }))
+            }
+          />
         ) : null}
 
         {/* Contact link */}

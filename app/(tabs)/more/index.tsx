@@ -48,6 +48,8 @@ const MENU_SECTIONS: MenuSection[] = [
     titleKey: 'more.sectionSales',
     items: [
       { key: 'campaigns', icon: 'bullhorn-outline', labelKey: 'more.campaigns', route: '/(tabs)/more/campaigns', color: BRAND_COLOR, permission: 'campaigns' },
+      // Customers: a new module that stays OFF until an admin switches `enableCustomers` on (BE default = off).
+      { key: 'customers', icon: 'account-star-outline', labelKey: 'more.customers', route: '/(tabs)/more/customers', color: '#0D9488', permission: 'customers', featureKey: 'enableCustomers', featureDefault: false },
       { key: 'quotes', icon: 'file-document-outline', labelKey: 'more.quotes', route: '/(tabs)/more/quotes', color: '#7B2D8E', permission: 'quotes', featureKey: 'enableQuotes', featureDefault: true },
       { key: 'orders', icon: 'cart-outline', labelKey: 'more.orders', route: '/(tabs)/more/orders', color: '#E67E22', permission: 'orders', featureKey: 'enableOrders', featureDefault: true },
       { key: 'catalog', icon: 'tag-multiple-outline', labelKey: 'more.catalog', route: '/(tabs)/more/catalog', color: '#8B5CF6', permission: 'catalog', featureKey: 'enableCatalog', featureDefault: true },

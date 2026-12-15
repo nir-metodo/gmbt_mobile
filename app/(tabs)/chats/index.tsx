@@ -49,8 +49,6 @@ import { formatChatTime, getInitials, withAlpha } from '../../../utils/formatter
 import { getConversationWaiting, formatWaiting, resolveBusinessHours, MessageSlaConfig } from '../../../utils/messageSla';
 import {
   getChatConversationStatus,
-  isChatClosed,
-  isChatOpen,
   conversationStatusLabel,
   conversationStatusColors,
   normalizeConversationStatus,
@@ -204,10 +202,13 @@ const BULK_VAR_SOURCES: { key: string; he: string; en: string; entity: string; f
 
 const BULK_STATUS_OPTIONS = ['Open', 'In Process', 'Closed'] as const;
 
-// Order matters — chips render left-to-right (RTL-aware) in this order, and the Category dropdown
-// follows immediately after. 'notReviewedByHuman' is placed LAST so it sits right next to Category
-// (more accessible); 'internal' takes its former slot.
-const STATUS_OPTIONS = ['all', 'open', 'closed', 'internal', 'notReviewedByHuman'] as const;
+// Quick-filter chips (same set + colours as the web sidebar). They toggle fields of the web-format
+// `viewFilters`, so clear-all, "save as view" and the filtering itself all run through the existing paths.
+const QUICK_STATUS_CHIPS = [
+  { value: 'Open', labelKey: 'chats.open', fallback: 'פתוח', color: '#16a34a' },
+  { value: 'In Process', labelKey: 'chats.inProcess', fallback: 'בטיפול', color: '#ca8a04' },
+  { value: 'Closed', labelKey: 'chats.closed', fallback: 'סגור', color: '#64748b' },
+] as const;
 
 interface SavedView {
   id: string;
@@ -247,6 +248,56 @@ type ViewTab = {
 
 const ChatDivider = () => <Divider style={{ marginStart: 78 }} />;
 const chatKeyExtractor = (item: Chat) => item.phoneNumber;
+
+// Toggle chip for the quick filters (status / SLA / not-reviewed / internal) — the same look as the
+// Paper filter chips beside it, plus an optional coloured status dot and a count badge like the web.
+const QuickFilterChip = React.memo(function QuickFilterChip({
+  label,
+  active,
+  onPress,
+  color,
+  icon,
+  dot,
+  count,
+  rowDirection,
+  theme,
+}: {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+  color: string;
+  icon?: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+  dot?: boolean;
+  count?: number;
+  rowDirection: 'row' | 'row-reverse';
+  theme: ReturnType<typeof useAppTheme>;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      style={[
+        styles.quickChip,
+        { flexDirection: rowDirection },
+        active
+          ? { backgroundColor: withAlpha(color, 0.14), borderColor: color }
+          : { backgroundColor: theme.colors.surfaceVariant, borderColor: 'transparent' },
+      ]}
+    >
+      {dot ? <View style={[styles.quickChipDot, { backgroundColor: color }]} /> : null}
+      {icon ? <MaterialCommunityIcons name={icon} size={16} color={active ? color : theme.colors.onSurfaceVariant} /> : null}
+      <Text style={[styles.filterChipText, active ? { color, fontWeight: '600' } : { color: theme.colors.onSurfaceVariant }]}>
+        {label}
+      </Text>
+      {count ? (
+        <View style={[styles.quickChipBadge, { backgroundColor: color }]}>
+          <Text style={styles.quickChipBadgeText}>{count > 99 ? '99+' : count}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+});
 
 export default function ChatsListScreen() {
   const router = useRouter();
@@ -357,7 +408,6 @@ export default function ChatsListScreen() {
 
   const [categoryMenuVisible, setCategoryMenuVisible] = useState(false);
   const [ownerMenuVisible, setOwnerMenuVisible] = useState(false);
-  const [statusMenuVisible, setStatusMenuVisible] = useState(false);
   const [groupMenuVisible, setGroupMenuVisible] = useState(false);
   const [leadStageMenuVisible, setLeadStageMenuVisible] = useState(false);
   const [newChatVisible, setNewChatVisible] = useState(false);
@@ -1078,9 +1128,6 @@ export default function ChatsListScreen() {
       alsoInclude: filter === 'toHandle' ? ['unassigned', 'botOwned'] : base.alsoInclude,
       unassigned: base.unassigned,
       unread: base.unread || filter === 'unread',
-      internalMessages: base.internalMessages || filter === 'internal',
-      notReviewedByHuman: base.notReviewedByHuman || filter === 'notReviewedByHuman',
-      status: filter === 'open' ? ['Open', 'In Process'] : filter === 'closed' ? ['Closed'] : base.status,
       category: categoryFilter !== 'all' ? [categoryFilter] : base.category,
       // Same token the web's built-in "לא הוקצתה" tab uses.
       owner: ownerId ? [ownerId] : filter === 'unassigned' ? ['__unassigned__'] : base.owner,
@@ -1712,16 +1759,16 @@ export default function ChatsListScreen() {
   const CHATS_PAGE_SIZE = 50;
   const [displayLimit, setDisplayLimit] = useState(CHATS_PAGE_SIZE);
 
-  const filteredChats = useMemo(() => {
-    let result = chats;
-
+  // Chats this user may see at all — channel switched on for the org + permitted for the user, and the
+  // assigned-WhatsApp-numbers restriction. The quick-filter counts and the list both start from here.
+  const permittedChats = useMemo(() => {
     // Channel scoping: a Messenger / Instagram / website chat shows only when its channel is switched on for the org
-    // and permitted for this user; the channel chip then narrows the list to one channel.
-    result = result.filter((c) => {
+    // and permitted for this user.
+    let result = chats.filter((c) => {
       const ch = channelOfKey(c.phoneNumber, (c as any).channel);
       if (ch !== 'whatsapp' && !availableChannels.includes(ch)) return false;
       if (ch === 'whatsapp' && !isChannelAllowed(user?.allowedChannels, 'whatsapp')) return false;
-      return !channelFilter || channelFilter === ch;
+      return true;
     });
 
     // Auto-filter by assignedWhatsAppNumbers when DataVisibility is 'byPhone' or user has assigned numbers
@@ -1736,17 +1783,17 @@ export default function ChatsListScreen() {
         return eff.some((id) => assignedNums.includes(id));
       });
     }
+    return result;
+  }, [chats, availableChannels, user?.allowedChannels, user?.assignedWhatsAppNumbers, numberFilter, wabaNumbersList]);
+
+  const filteredChats = useMemo(() => {
+    // The channel chip narrows the permitted list to one channel.
+    let result = channelFilter
+      ? permittedChats.filter((c) => channelOfKey(c.phoneNumber, (c as any).channel) === channelFilter)
+      : permittedChats;
 
     if (filter === 'unread') {
       result = result.filter((c) => c.unreadCount > 0 || c.isRead === false);
-    } else if (filter === 'notReviewedByHuman') {
-      // Mirrors web: only conversations explicitly flagged humanReviewed === false
-      // (undefined/true means a human has already reviewed it).
-      result = result.filter((c) => c.humanReviewed === false);
-    } else if (filter === 'open') {
-      result = result.filter((c) => isChatOpen(c));
-    } else if (filter === 'closed') {
-      result = result.filter((c) => isChatClosed(c));
     } else if (filter === 'toHandle') {
       // Mirrors the web "לטיפול" built-in: conversations that are mine OR not assigned to a
       // human (unassigned / bot-owned) — i.e. everything that still needs a human to handle it.
@@ -1757,8 +1804,6 @@ export default function ChatsListScreen() {
       result = result.filter((c) => c.ownerId === userId);
     } else if (filter === 'unassigned') {
       result = result.filter((c) => !c.ownerId);
-    } else if (filter === 'internal') {
-      result = result.filter((c) => (c as any).usersWithUnreadInternalMessages?.includes(user?.uID || user?.userId));
     }
 
     // Active saved view / overridden built-in view (web-format filters, web semantics).
@@ -1849,7 +1894,40 @@ export default function ChatsListScreen() {
     // "list re-sorts wrong after entering a chat and coming back" report. Sorting the (already
     // filtered) copy here makes the displayed order correct no matter what.
     return [...result].sort((a, b) => chatActivityMs(b) - chatActivityMs(a));
-  }, [chats, filter, viewFilters, debouncedSearch, categoryFilter, ownerFilter, groupFilter, leadStageFilter, caseStageFilter, numberFilter, activityFilter, user, contactLeadMap, contactCaseMap, leadStages, messageSla, wabaNumbersList, channelFilter, availableChannels]);
+  }, [permittedChats, filter, viewFilters, debouncedSearch, categoryFilter, ownerFilter, groupFilter, leadStageFilter, caseStageFilter, numberFilter, activityFilter, user, contactLeadMap, contactCaseMap, leadStages, messageSla, wabaNumbersList, channelFilter]);
+
+  // ── Quick-filter chips (web parity) ──────────────────────────────────────────────────────────────
+  // Counts mirror the web: SLA-breached conversations and unread internal messages addressed to me.
+  const meId = user?.uID || user?.userId || '';
+  const slaEnabled = messageSla?.enabled !== false;
+  const slaBreachedCount = useMemo(
+    () => (slaEnabled ? permittedChats.filter((c) => getConversationWaiting(c, messageSla)?.level === 'breach').length : 0),
+    [permittedChats, messageSla, slaEnabled],
+  );
+  const internalUnreadMineCount = useMemo(
+    () => (meId ? permittedChats.filter((c) => ((c as any).usersWithUnreadInternalMessages || []).includes(meId)).length : 0),
+    [permittedChats, meId],
+  );
+
+  // Edits the web-format filter set. When the active tab is a saved view (or an admin-overridden built-in
+  // one) it detaches from it — otherwise the view-sync effect would re-apply the stored definition on the
+  // next refetch and silently undo the chip.
+  const updateQuickFilters = useCallback((patch: (f: WebViewFilters) => WebViewFilters) => {
+    orgDefaultAppliedRef.current = true;
+    const next = patch(viewFilters || normalizeWebFilters({}));
+    setViewFilters(hasWebFilterConstraints(next) ? next : null);
+    if (activeViewId && activeViewId !== '__all__' && (!activeViewId.startsWith('__') || orgViewOverrides[activeViewId])) {
+      setActiveViewId('');
+    }
+  }, [viewFilters, activeViewId, orgViewOverrides]);
+  const toggleStatusChip = useCallback((value: string) => updateQuickFilters((f) => ({
+    ...f,
+    status: f.status.includes(value) ? f.status.filter((s) => s !== value) : [...f.status, value],
+  })), [updateQuickFilters]);
+  const toggleFlagChip = useCallback((key: 'slaBreached' | 'notReviewedByHuman' | 'internalMessages') => updateQuickFilters((f) => ({
+    ...f,
+    [key]: !f[key],
+  })), [updateQuickFilters]);
 
   // When searching, show all results; otherwise paginate for smooth scrolling
   const displayedChats = useMemo(() => {
@@ -1860,7 +1938,6 @@ export default function ChatsListScreen() {
   const hasMoreChats = !debouncedSearch.trim() && displayLimit < filteredChats.length;
 
   // Any non-default filter active → surfaces the "נקה סינון" (clear) chip, mirroring the web panel.
-  const statusActive = (STATUS_OPTIONS as readonly string[]).includes(filter) && filter !== 'all';
   const hasActiveFilters =
     !!viewFilters ||
     filter !== 'all' ||
@@ -3165,45 +3242,50 @@ export default function ChatsListScreen() {
               </ScrollView>
             </Menu>
           )}
-          {/* One "Status" dropdown instead of a chip per option (unread / mine already live in the view tabs above). */}
-          <Menu
-            visible={statusMenuVisible}
-            onDismiss={() => setStatusMenuVisible(false)}
-            anchor={
-              <Chip
-                icon="flag-outline"
-                onPress={() => setStatusMenuVisible(true)}
-                compact
-                style={[
-                  styles.filterChip,
-                  statusActive
-                    ? { backgroundColor: theme.colors.primaryContainer }
-                    : { backgroundColor: theme.colors.surfaceVariant },
-                ]}
-                textStyle={[
-                  styles.filterChipText,
-                  statusActive && { color: theme.colors.primary, fontWeight: '600' },
-                ]}
-              >
-                {statusActive ? t(`chats.${filter}`) : vt('סטטוס', 'Status')}
-              </Chip>
-            }
-          >
-            {STATUS_OPTIONS.map((f) => (
-              <Menu.Item
-                key={f}
-                title={f === 'all' ? t('common.all') : t(`chats.${f}`)}
-                leadingIcon={(f === 'all' ? !statusActive : filter === f) ? 'check' : undefined}
-                onPress={() => {
-                  orgDefaultAppliedRef.current = true;
-                  setViewFilters(null);
-                  setFilter(f);
-                  setActiveViewId('');
-                  setStatusMenuVisible(false);
-                }}
-              />
-            ))}
-          </Menu>
+          {/* Quick filters — same chips as the web sidebar (unread / mine already live in the view tabs above). */}
+          {QUICK_STATUS_CHIPS.map((s) => (
+            <QuickFilterChip
+              key={s.value}
+              label={t(s.labelKey, s.fallback)}
+              color={s.color}
+              dot
+              active={!!viewFilters?.status.includes(s.value)}
+              onPress={() => toggleStatusChip(s.value)}
+              rowDirection={scrollRowDirection}
+              theme={theme}
+            />
+          ))}
+          {slaEnabled && (
+            <QuickFilterChip
+              label={t('chats.slaBreached', 'בחריגה')}
+              color="#dc2626"
+              icon="clock-alert-outline"
+              count={slaBreachedCount}
+              active={!!viewFilters?.slaBreached}
+              onPress={() => toggleFlagChip('slaBreached')}
+              rowDirection={scrollRowDirection}
+              theme={theme}
+            />
+          )}
+          <QuickFilterChip
+            label={t('chats.notReviewedByHuman', 'לא נקרא ע"י גורם אנושי')}
+            color={theme.colors.primary}
+            icon="account-question-outline"
+            active={!!viewFilters?.notReviewedByHuman}
+            onPress={() => toggleFlagChip('notReviewedByHuman')}
+            rowDirection={scrollRowDirection}
+            theme={theme}
+          />
+          <QuickFilterChip
+            label={t('chats.internalUnreadMine', 'הודעות פנימיות שלא נקראו (אליי)')}
+            color="#9333ea"
+            icon="message-lock-outline"
+            count={internalUnreadMineCount}
+            active={!!viewFilters?.internalMessages}
+            onPress={() => toggleFlagChip('internalMessages')}
+            rowDirection={scrollRowDirection}
+            theme={theme}
+          />
 
           {categories.length > 1 && (
             <Menu
@@ -4663,6 +4745,33 @@ const styles = StyleSheet.create({
   },
   filterChipText: {
     fontSize: 13,
+  },
+  quickChip: {
+    height: 32,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    gap: 6,
+  },
+  quickChipDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  quickChipBadge: {
+    minWidth: 20,
+    height: 18,
+    paddingHorizontal: 5,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickChipBadgeText: {
+    color: '#fff',
+    fontSize: 11,
+    fontWeight: '700',
+    lineHeight: 14,
   },
   listContent: {
     paddingBottom: 100,

@@ -130,6 +130,7 @@ export const ENDPOINTS = {
   GET_QUOTE_BY_ID: '/api/Webhooks/GetQuoteById',
   CREATE_QUOTE: '/api/Webhooks/CreateQuote',
   UPDATE_QUOTE: '/api/Webhooks/UpdateQuote',
+  MARK_QUOTE_SENT: '/api/Webhooks/MarkQuoteSent',
   DELETE_QUOTE: '/api/Webhooks/DeleteQuote',
 
   GET_QUOTE_BRANDING: '/api/Webhooks/GetQuoteBranding',
@@ -327,6 +328,23 @@ export const ENDPOINTS = {
   CREATE_SUPPLIER: '/api/Suppliers/CreateSupplier',
   UPDATE_SUPPLIER: '/api/Suppliers/UpdateSupplier',
   DELETE_SUPPLIER: '/api/Suppliers/DeleteSupplier',
+
+  // Customers (companies / private people that already bought; feature toggle enableCustomers)
+  GET_CUSTOMERS: '/api/Customers/GetCustomers',
+  SEARCH_CUSTOMERS: '/api/Customers/SearchCustomers',
+  GET_CUSTOMER: '/api/Customers/GetCustomer',
+  GET_CUSTOMER_OVERVIEW: '/api/Customers/GetCustomerOverview',
+  GET_CUSTOMER_CONTACTS: '/api/Customers/GetCustomerContacts',
+  GET_CUSTOMER_SETTINGS: '/api/Customers/GetCustomerSettings',
+  CREATE_CUSTOMER: '/api/Customers/CreateCustomer',
+  UPDATE_CUSTOMER: '/api/Customers/UpdateCustomer',
+  DELETE_CUSTOMER: '/api/Customers/DeleteCustomer',
+  ADD_CUSTOMER_ACTIVITY: '/api/Customers/AddCustomerActivity',
+  LINK_CUSTOMER_CONTACT: '/api/Customers/LinkContact',
+  UNLINK_CUSTOMER_CONTACT: '/api/Customers/UnlinkContact',
+  CONVERT_CONTACT_TO_CUSTOMER: '/api/Customers/ConvertContactToCustomer',
+  CONVERT_LEAD_TO_CUSTOMER: '/api/Customers/ConvertLeadToCustomer',
+  SET_CUSTOMER_RECORD: '/api/Customers/SetRecordCustomer',
 
   // Expenses (invoice files live in a private bucket; opened via short-lived signed links)
   GET_EXPENSES: '/api/Expenses/GetExpenses',

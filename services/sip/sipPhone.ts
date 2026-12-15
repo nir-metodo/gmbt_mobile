@@ -1,4 +1,4 @@
-import { PermissionsAndroid, Platform } from 'react-native';
+import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import { phoneCallsApi } from '../api/phoneCalls';
 import { useSipPhoneStore } from '../../stores/sipPhoneStore';
 import { useActiveCallStore } from '../../stores/activeCallStore';
@@ -55,6 +55,8 @@ class SipPhone {
   private bridgeUntil = 0;
   /** The user pressed Answer on the native call screen (app was closed / locked): the INVITE that follows is answered without ringing. */
   private autoAnswer: { callId: string; from: string; name: string; until: number } | null = null;
+  /** The call the user pressed Answer on in the system call screen (iPhone): that system call carries the audio, so it must never be dismissed. */
+  private nativeAnsweredCallId = '';
 
   /** Arm the auto-answer for the call the user accepted on the native call screen (see modules/call-ui). */
   armAutoAnswer(a: { callId: string; from: string; name: string }) {
@@ -75,6 +77,7 @@ class SipPhone {
   pickUpNativeAnswer(): boolean {
     const p = CallUi.consumePendingAction();
     if (!p || p.action !== 'answer') return false;
+    this.nativeAnsweredCallId = p.callId || '';
     // The app was already registered, so the call is already ringing here (in-app ring screen) when the user answers on the system call
     // screen: arming the auto-answer would wait for an INVITE that never comes - nothing answered, and 25 s later the system call was
     // dropped ("answer hangs up"). Answer the ringing call now.
@@ -269,6 +272,25 @@ class SipPhone {
     // callId: when this call is answered on the iPhone's system call screen instead, that call is ended together with the SIP call.
     this.bind(session, callId);
     useSipPhoneStore.getState().setIncoming({ from, name, callId });
+    if (Platform.OS === 'ios' && callId) this.dismissRedundantSystemRing(session, callId);
+  }
+
+  /**
+   * iPhone, app in front: the in-app ring screen is the ring. The gateway ALSO sends the VoIP push (it cannot tell that this phone is
+   * already registered), and iOS makes the app show every VoIP push as a system call (CallKit) - a second ring for the same call. Answering
+   * on it opens the system call screen instead of the app's call page, and a second audio owner competes with the in-app call. The push
+   * lands a moment after the INVITE, so the system call is dismissed again and again for the first seconds.
+   * Not when the app is locked / in the background: there the system call screen is the only ring the user can see.
+   */
+  private dismissRedundantSystemRing(session: any, callId: string) {
+    if (AppState.currentState !== 'active') return;
+    let tries = 0;
+    const tick = () => {
+      if (this.session !== session || this.nativeAnsweredCallId === callId || ++tries > 12) return;
+      CallUi.endCall(callId);
+      setTimeout(tick, 500);
+    };
+    tick();
   }
 
   async answerIncoming(): Promise<boolean> {

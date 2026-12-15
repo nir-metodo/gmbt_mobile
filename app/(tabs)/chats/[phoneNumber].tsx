@@ -2150,9 +2150,14 @@ export default function ChatConversationScreen() {
       : 0;
     const visibleTimeline = msgs.length === 0
       ? mergedTimeline
-      : mergedTimeline.filter((entry: any) =>
-          parseTimestamp(entry.createdOn || entry.timestamp || entry.CreatedOn) >= oldestMsgTs,
-        );
+      : mergedTimeline.filter((entry: any) => {
+          // The lead-source card (website / Facebook / Instagram form, ad click, site widget) is written seconds BEFORE the first message
+          // of the conversation (e.g. the bot's greeting), so the window rule below always dropped it. Once the oldest page of messages is
+          // loaded it belongs at the top of the chat.
+          const ty = String(entry?.timelineType || entry?.TimelineType || entry?.type || '').toLowerCase();
+          if (ty === 'lead_source_form' && !hasMoreMessages) return true;
+          return parseTimestamp(entry.createdOn || entry.timestamp || entry.CreatedOn) >= oldestMsgTs;
+        });
 
     const combined: Combined[] = [
       ...msgs.map((msg, idx) => ({
@@ -2226,7 +2231,7 @@ export default function ChatConversationScreen() {
     // rendered bottom-up by the inverted list.
     items.reverse();
     return items;
-  }, [currentMessages, mergedTimeline, lang, messageMode, starredFilter, searchQuery, user, phoneNumber, numberFilter, allWabaNumbers, restrictedNumberIds]);
+  }, [currentMessages, mergedTimeline, hasMoreMessages, lang, messageMode, starredFilter, searchQuery, user, phoneNumber, numberFilter, allWabaNumbers, restrictedNumberIds]);
 
   // Stable via ref (see handleMediaPress note) — a listData-dependent callback here would change
   // on every message change and re-render the whole list through renderItem.

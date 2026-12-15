@@ -33,17 +33,17 @@ function getSectionLabel(section: DynamicSection, lang: 'en' | 'he'): string {
   return section.label || 'Section';
 }
 
-function getFieldLabel(field: DynamicField, lang: 'en' | 'he'): string {
+export function getFieldLabel(field: DynamicField, lang: 'en' | 'he'): string {
   if (lang === 'he' && field.labelHe) return field.labelHe;
   if (field.labelEn) return field.labelEn;
   return field.label || '';
 }
 
-function getOrderedFields(section: DynamicSection): [string, DynamicField][] {
+export function getOrderedFields(section: DynamicSection): [string, DynamicField][] {
   const raw = section.fields;
   if (!raw) return [];
   if (Array.isArray(raw)) {
-    return raw.map((f: any, i: number) => [f.key || f.id || `field_${i}`, f as DynamicField])
+    return raw.map((f: any, i: number): [string, DynamicField] => [f.key || f.id || `field_${i}`, f as DynamicField])
       .sort(([, a], [, b]) => (a.order ?? 999) - (b.order ?? 999));
   }
   return Object.entries(raw).sort(([, a], [, b]) => ((a as DynamicField).order ?? 999) - ((b as DynamicField).order ?? 999));
@@ -401,6 +401,8 @@ interface DynamicFieldsSectionFormProps {
   textAlign: 'left' | 'right';
   writingDirection: 'ltr' | 'rtl';
   flexDirection: 'row' | 'row-reverse';
+  /** Appends " *" to the label of required fields (only for screens that enforce it). */
+  markRequired?: boolean;
 }
 
 export function DynamicFieldsSectionForm({
@@ -413,6 +415,7 @@ export function DynamicFieldsSectionForm({
   textAlign,
   writingDirection,
   flexDirection,
+  markRequired = false,
 }: DynamicFieldsSectionFormProps) {
   const hasFields = (s: DynamicSection) => {
     if (!s.fields) return false;
@@ -454,7 +457,7 @@ export function DynamicFieldsSectionForm({
               {sectionLabel}
             </Text>
             {fields.map(([fieldKey, field]) => {
-              const label = getFieldLabel(field, lang) || fieldKey;
+              const label = (getFieldLabel(field, lang) || fieldKey) + (markRequired && field.required ? ' *' : '');
               const value = values[fieldKey];
 
               if (field.type === 'select' || field.type === 'multi-select') {
@@ -596,8 +599,15 @@ export function DynamicFieldsSectionForm({
                         ? 'numeric'
                         : field.type === 'date' || field.type === 'datetime'
                         ? 'numbers-and-punctuation'
+                        : field.type === 'email'
+                        ? 'email-address'
+                        : field.type === 'phone'
+                        ? 'phone-pad'
+                        : field.type === 'url'
+                        ? 'url'
                         : 'default'
                     }
+                    autoCapitalize={field.type === 'email' || field.type === 'url' ? 'none' : undefined}
                   />
                 </View>
               );

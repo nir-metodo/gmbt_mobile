@@ -25,6 +25,7 @@ export const PERMISSION_FEATURES = {
   orders: 'orders',
   inventory: 'inventory',
   purchasing: 'purchasing',
+  customers: 'customers',
   employees: 'employees',
   invoices: 'invoices',
   emailInbox: 'emailInbox',

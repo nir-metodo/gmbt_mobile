@@ -161,6 +161,16 @@ function setMessageCache(phone: string, entry: MessageCacheEntry): void {
   }
 }
 
+// Every field of a message that can carry a (signed, expiring) media-bucket URL — used to decide whether an
+// already-held message object may be reused on refresh.
+function mediaUrlsKey(m: any): string {
+  if (!m) return '';
+  return [
+    m.mediaUrl, m.MediaUrl, m.gmbt_mediaUrl, m.media_url,
+    m.thumbnailUrl, m.ThumbnailUrl, m.thumbnail, m.previewUrl,
+  ].map((v) => (typeof v === 'string' ? v : '')).join('|');
+}
+
 // Normalize, dedupe (by id + content signature), sort oldest→newest, and resolve quoted
 // messages. Shared by the initial load and the "load older" deeper fetch.
 function normalizeAndDedupeMessages(raw: any): any[] {
@@ -486,7 +496,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
         const sameText = (prev.text || '') === (m.text || '');
         const sameReactions =
           JSON.stringify(prev.reactions || null) === JSON.stringify(m.reactions || null);
-        if (sameStatus && sameText && sameReactions) return prev;
+        // The media bucket is private: media urls from the API are signed and expire (~6h). Keep the old
+        // object only while its media urls are still the ones the server just returned — otherwise an
+        // expired signed url (from memory or the SQLite cache) would survive every refresh and 403.
+        const sameMedia = mediaUrlsKey(prev) === mediaUrlsKey(m);
+        if (sameStatus && sameText && sameReactions && sameMedia) return prev;
         return { ...prev, ...m };
       });
       // Carry over optimistic/local messages (temp_*) the server doesn't know about yet,

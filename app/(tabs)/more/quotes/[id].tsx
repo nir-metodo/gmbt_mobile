@@ -1015,10 +1015,6 @@ export default function QuoteDetailScreen() {
     if (!user?.organization) return;
     setSending(true);
     try {
-      if (quote!.status === 'draft') {
-        await quotesApi.update(user.organization, { id: quote!.id, status: 'sent' }, user?.uID || user?.userId, user?.fullname);
-      }
-
       const publicUrl = `https://www.gambot.co.il/quote?org=${encodeURIComponent(user.organization)}&id=${encodeURIComponent(quote!.id || '')}`;
       const currSymbol = getCurrencySymbol(quote!.currency);
 
@@ -1061,6 +1057,9 @@ export default function QuoteDetailScreen() {
         // The default quote template has a DOCUMENT header: the quote PDF must travel with it (same as the web).
         await sendQuoteTemplateWithPdf(user, { ...quote!, phoneNumber: phone } as any, templateId, fromNumberId || undefined);
       }
+
+      // Only AFTER the send went out (it used to be marked first, so a failed send left the quote "sent"). The server moves a draft only.
+      await quotesApi.markSent(user.organization, quote!.id!, user?.fullname).catch(() => {});
 
       Alert.alert('נשלח בהצלחה', isLive ? 'הצעת המחיר נשלחה בוואטסאפ' : 'תבנית הצעת מחיר נשלחה בוואטסאפ');
       await fetchQuote();

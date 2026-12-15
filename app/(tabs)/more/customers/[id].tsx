@@ -1,0 +1,532 @@
+import React, { useState, useCallback, useMemo } from 'react';
+import {
+  View,
+  StyleSheet,
+  ScrollView,
+  Pressable,
+  RefreshControl,
+  Alert,
+  Linking,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import { Text, ActivityIndicator, Button, TextInput, Surface, Divider } from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { useAuthStore } from '../../../../stores/authStore';
+import { useAppTheme } from '../../../../hooks/useAppTheme';
+import { useRTL } from '../../../../hooks/useRTL';
+import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { HeaderMenu } from '../../../../components/HeaderMenu';
+import { StatusFilterBar } from '../../../../components/StatusFilterBar';
+import { CustomerFormModal, CUSTOMER_COLOR } from '../../../../components/customers/CustomerFormModal';
+import { DynamicFieldsSectionView, type DynamicSection } from '../../../../components/DynamicFieldsSection';
+import {
+  customersApi,
+  customerActor,
+  type Customer,
+  type CustomerActivity,
+  type CustomerOverview,
+} from '../../../../services/api/customers';
+import { hasPermission, type PermissionFeature } from '../../../../constants/permissions';
+import { placeSmartCall } from '../../../../utils/phoneCall';
+import { formatCurrency, formatDate, formatDateTime, formatPhoneNumber, withAlpha } from '../../../../utils/formatters';
+import { borderRadius } from '../../../../constants/theme';
+
+type SectionKey = 'contacts' | 'leads' | 'quotes' | 'cases' | 'invoices' | 'orders' | 'tasks';
+
+interface SectionDef {
+  key: SectionKey;
+  labelKey: string;
+  icon: string;
+  color: string;
+  permission: PermissionFeature;
+  /** Existing screen of this entity (the row id is passed as `id`). */
+  pathname: string;
+}
+
+const SECTIONS: SectionDef[] = [
+  { key: 'contacts', labelKey: 'customers.kpiContacts', icon: 'account-group-outline', color: '#2e6155', permission: 'contacts', pathname: '/(tabs)/contacts/[id]' },
+  { key: 'leads', labelKey: 'customers.kpiLeads', icon: 'trending-up', color: '#2563eb', permission: 'leads', pathname: '/(tabs)/leads/[id]' },
+  { key: 'quotes', labelKey: 'customers.kpiQuotes', icon: 'file-document-outline', color: '#7B2D8E', permission: 'quotes', pathname: '/(tabs)/more/quotes/[id]' },
+  { key: 'cases', labelKey: 'customers.kpiCases', icon: 'briefcase-outline', color: '#FF6B35', permission: 'cases', pathname: '/(tabs)/more/cases/[id]' },
+  { key: 'invoices', labelKey: 'customers.kpiInvoices', icon: 'receipt-text-outline', color: '#0D9488', permission: 'invoices', pathname: '/(tabs)/more/invoices/[id]' },
+  { key: 'orders', labelKey: 'customers.kpiOrders', icon: 'cart-outline', color: '#E67E22', permission: 'orders', pathname: '/(tabs)/more/orders/[id]' },
+  { key: 'tasks', labelKey: 'customers.kpiTasks', icon: 'checkbox-marked-circle-outline', color: '#FF9800', permission: 'tasks', pathname: '/(tabs)/tasks/[id]' },
+];
+
+const ACTIVITY_ICONS: Record<string, string> = {
+  note: 'note-text-outline',
+  created: 'plus-circle-outline',
+  status_changed: 'swap-horizontal',
+  lead_linked: 'link-variant',
+  contact_linked: 'account-plus-outline',
+  converted_to_customer: 'account-star-outline',
+};
+
+const CURRENCY_SYMBOLS: Record<string, string> = { ILS: '₪', NIS: '₪', USD: '$', EUR: '€', GBP: '£' };
+
+const num = (v: any): number | null => {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+const money = (v: any, currency?: string): string => {
+  const n = num(v);
+  if (n === null) return '';
+  const sym = currency ? (CURRENCY_SYMBOLS[currency.toUpperCase()] ?? currency) : '₪';
+  return formatCurrency(n, sym);
+};
+
+const first = (...vals: any[]): string => {
+  for (const v of vals) if (v !== null && v !== undefined && String(v).trim() !== '') return String(v);
+  return '';
+};
+
+export default function CustomerDetailScreen() {
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { t, i18n } = useTranslation();
+  const theme = useAppTheme();
+  const { flexDirection, textAlign } = useRTL();
+  const user = useAuthStore((s) => s.user);
+  const organization = user?.organization ?? '';
+
+  const [formSections, setFormSections] = useState<DynamicSection[]>([]);
+  const [overview, setOverview] = useState<CustomerOverview | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [section, setSection] = useState<SectionKey>('contacts');
+  const [editVisible, setEditVisible] = useState(false);
+  const [noteText, setNoteText] = useState('');
+  const [addingNote, setAddingNote] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!organization || !id) return;
+    try {
+      setError(null);
+      const data = await customersApi.getOverview(organization, id);
+      setOverview(data);
+      // The org's custom fields; a failure only means the extra sections are not shown.
+      customersApi.getFormSections(organization).then(setFormSections).catch(() => {});
+    } catch (err: any) {
+      setError(err?.message || t('customers.loadFailed')); // only shown while there is no data yet
+    } finally {
+      setLoading(false);
+    }
+  }, [organization, id, t]);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }, [load]);
+
+  const customer = overview?.customer;
+  const kpis = overview?.kpis;
+
+  const canOpen = useCallback(
+    (def: SectionDef) => hasPermission(user?.Permissions, user?.SecurityRole, def.permission),
+    [user],
+  );
+
+  const openRow = useCallback((def: SectionDef, rowId: string) => {
+    router.push({ pathname: def.pathname, params: { id: rowId } } as any);
+  }, [router]);
+
+  const statusLabel = (s: any) => (s ? t(`customers.st.${String(s)}`, { defaultValue: String(s) }) : '');
+
+  const handleDelete = useCallback(() => {
+    if (!customer) return;
+    Alert.alert(t('customers.deleteTitle'), t('customers.deleteConfirm', { name: customer.name }), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.delete'),
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await customersApi.remove(organization, customer.id, customerActor(user));
+            router.back();
+          } catch (err: any) {
+            Alert.alert(t('common.error'), err?.message || t('errors.generic'));
+          }
+        },
+      },
+    ]);
+  }, [customer, organization, user, router, t]);
+
+  const handleAddNote = useCallback(async () => {
+    const note = noteText.trim();
+    if (!note || !customer) return;
+    setAddingNote(true);
+    try {
+      const entry = await customersApi.addActivity(organization, customer.id, note, customerActor(user));
+      setNoteText('');
+      setOverview((o) => (o ? { ...o, customer: { ...o.customer, activity: [...(o.customer.activity || []), entry] } } : o));
+    } catch (err: any) {
+      Alert.alert(t('common.error'), err?.message || t('errors.generic'));
+    } finally {
+      setAddingNote(false);
+    }
+  }, [noteText, customer, organization, user, t]);
+
+  const activity = useMemo<CustomerActivity[]>(() => {
+    const list = [...(customer?.activity || [])];
+    list.sort((a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime());
+    return list;
+  }, [customer?.activity]);
+
+  // ---- row rendering per entity -------------------------------------------------------------------------
+  const rowInfo = (key: SectionKey, r: Record<string, any>) => {
+    switch (key) {
+      case 'contacts':
+        return {
+          title: first(r.name, r.phoneNumber, r.id),
+          subtitle: [r.name ? formatPhoneNumber(r.phoneNumber || '') : '', r.email, r.ownerName].filter(Boolean).join(' · '),
+          status: '',
+          amount: '',
+        };
+      case 'leads':
+        return {
+          title: first(r.title, r.contactName, r.id),
+          subtitle: [r.stageName || r.stageId, r.contactName && r.title ? r.contactName : '', r.ownerName].filter(Boolean).join(' · '),
+          status: '',
+          amount: money(r.value, r.currency),
+        };
+      case 'quotes':
+        return {
+          title: [r.quoteNumber ? `#${r.quoteNumber}` : '', r.title].filter(Boolean).join(' · ') || r.id,
+          subtitle: [r.contactName, first(r.date, r.createdOn) ? formatDate(first(r.date, r.createdOn)) : ''].filter(Boolean).join(' · '),
+          status: statusLabel(r.status),
+          amount: money(r.total, r.currency),
+        };
+      case 'cases':
+        return {
+          title: first(r.subject, r.title, r.id),
+          subtitle: [r.stageName || r.stage, r.priority, r.ownerName].filter(Boolean).join(' · '),
+          status: '',
+          amount: '',
+        };
+      case 'invoices': {
+        const no = first(r.invoiceNumber, r.docNumber, r.number);
+        return {
+          title: [no ? `#${no}` : '', r.type].filter(Boolean).join(' · ') || r.id,
+          subtitle: [r.contactName, first(r.date, r.createdOn) ? formatDate(first(r.date, r.createdOn)) : ''].filter(Boolean).join(' · '),
+          status: statusLabel(r.status),
+          amount: money(r.total, r.currency),
+        };
+      }
+      case 'orders':
+        return {
+          title: r.orderNumber ? `#${r.orderNumber}` : r.id,
+          subtitle: [r.customerName, first(r.createdOn, r.createdAt) ? formatDate(first(r.createdOn, r.createdAt)) : ''].filter(Boolean).join(' · '),
+          status: statusLabel(r.status),
+          amount: money(first(r.total, r.totalAmount), r.currency),
+        };
+      case 'tasks':
+        return {
+          title: first(r.title, r.id),
+          subtitle: [r.dueDate ? formatDate(r.dueDate) : '', first(r.assigneeName, r.assignedToName)].filter(Boolean).join(' · '),
+          status: statusLabel(r.status),
+          amount: '',
+        };
+    }
+  };
+
+  const kpiCount = (key: SectionKey): number => (kpis ? (kpis as any)[key] ?? 0 : 0);
+
+  const sectionRows: Record<string, any>[] = overview ? ((overview as any)[section] as Record<string, any>[]) : [];
+  const activeDef = SECTIONS.find((s) => s.key === section)!;
+  const rowsClickable = canOpen(activeDef);
+
+  // ---- UI -----------------------------------------------------------------------------------------------
+  if (loading && !overview) {
+    return (
+      <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+        <ScreenHeader title={t('customers.title')} onBack={() => router.back()} color={CUSTOMER_COLOR} />
+        <View style={styles.centered}><ActivityIndicator size="large" color={CUSTOMER_COLOR} /></View>
+      </View>
+    );
+  }
+
+  if (!overview || !customer) {
+    return (
+      <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+        <ScreenHeader title={t('customers.title')} onBack={() => router.back()} color={CUSTOMER_COLOR} />
+        <View style={styles.centered}>
+          <Text style={{ color: theme.colors.error, marginBottom: 12, textAlign: 'center' }}>
+            {error || t('customers.notFound')}
+          </Text>
+          <Button mode="outlined" onPress={() => { setLoading(true); load(); }}>{t('common.retry')}</Button>
+        </View>
+      </View>
+    );
+  }
+
+  const isCompany = customer.type !== 'private';
+  const inactive = customer.status === 'inactive';
+
+  const infoRow = (icon: string, label: string, value: string, onPress?: () => void) => (
+    <Pressable
+      key={label}
+      onPress={onPress}
+      disabled={!onPress}
+      style={[styles.infoRow, { flexDirection }]}
+    >
+      <MaterialCommunityIcons name={icon as any} size={18} color={theme.colors.onSurfaceVariant} />
+      <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant, minWidth: 74, textAlign }}>{label}</Text>
+      <Text
+        variant="bodyMedium"
+        style={{ flex: 1, textAlign, color: onPress ? theme.colors.primary : theme.colors.onSurface }}
+      >
+        {value}
+      </Text>
+    </Pressable>
+  );
+
+  const moneyKpis: { label: string; value: number | undefined }[] = [
+    { label: t('customers.kpiQuotesWon'), value: kpis?.quotesWonTotal },
+    { label: t('customers.kpiInvoicesTotal'), value: kpis?.invoicesTotal },
+    { label: t('customers.kpiInvoicesPaid'), value: kpis?.invoicesPaidTotal },
+    { label: t('customers.kpiOrdersTotal'), value: kpis?.ordersTotal },
+  ].filter((k) => (k.value ?? 0) > 0);
+
+  return (
+    <KeyboardAvoidingView
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScreenHeader
+        title={customer.name}
+        subtitle={isCompany ? t('customers.typeCompany') : t('customers.typePrivate')}
+        onBack={() => router.back()}
+        color={CUSTOMER_COLOR}
+        actions={
+          <HeaderMenu
+            items={[
+              { key: 'edit', title: t('common.edit'), icon: 'pencil-outline', onPress: () => setEditVisible(true) },
+              { key: 'delete', title: t('common.delete'), icon: 'delete-outline', destructive: true, dividerBefore: true, onPress: handleDelete },
+            ]}
+          />
+        }
+      />
+
+      <ScrollView
+        contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[CUSTOMER_COLOR]} />}
+      >
+        {/* Header card */}
+        <Surface style={[styles.card, { backgroundColor: theme.colors.surface }]} elevation={1}>
+          <View style={[styles.headerRow, { flexDirection }]}>
+            <View style={styles.avatar}>
+              <MaterialCommunityIcons name={isCompany ? 'domain' : 'account-outline'} size={28} color={CUSTOMER_COLOR} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text variant="titleMedium" style={{ fontWeight: '700', textAlign }} numberOfLines={2}>{customer.name}</Text>
+              <View style={[styles.badgesRow, { flexDirection }]}>
+                <View style={[styles.badge, { backgroundColor: withAlpha(CUSTOMER_COLOR, 0.12) }]}>
+                  <Text style={[styles.badgeText, { color: CUSTOMER_COLOR }]}>
+                    {isCompany ? t('customers.typeCompany') : t('customers.typePrivate')}
+                  </Text>
+                </View>
+                <View style={[styles.badge, { backgroundColor: withAlpha(inactive ? '#9E9E9E' : '#16A34A', 0.15) }]}>
+                  <Text style={[styles.badgeText, { color: inactive ? theme.colors.onSurfaceVariant : '#16A34A' }]}>
+                    {inactive ? t('customers.statusInactive') : t('customers.statusActive')}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          </View>
+
+          <Divider style={{ marginVertical: 10 }} />
+
+          {customer.taxId ? infoRow('card-account-details-outline', t('customers.taxId'), customer.taxId) : null}
+          {customer.phone
+            ? infoRow('phone-outline', t('customers.phone'), formatPhoneNumber(customer.phone), () =>
+                placeSmartCall({ phoneNumber: customer.phone as string, organization, user, customerName: customer.name }))
+            : null}
+          {customer.email
+            ? infoRow('email-outline', t('customers.email'), customer.email, () => Linking.openURL(`mailto:${customer.email}`))
+            : null}
+          {customer.address || customer.city
+            ? infoRow('map-marker-outline', t('customers.address'), [customer.address, customer.city].filter(Boolean).join(', '))
+            : null}
+          {customer.ownerName ? infoRow('account-tie-outline', t('customers.owner'), customer.ownerName) : null}
+          {customer.customerSince ? infoRow('calendar-check-outline', t('customers.customerSince'), formatDate(customer.customerSince)) : null}
+          {customer.notes ? infoRow('note-text-outline', t('customers.notes'), customer.notes) : null}
+        </Surface>
+
+        {/* Custom field sections (the cards carry their own horizontal margin; the list already has padding) */}
+        <View style={{ marginHorizontal: -16 }}>
+          <DynamicFieldsSectionView sections={formSections} data={customer.customFields} lang={i18n.language === 'he' ? 'he' : 'en'} />
+        </View>
+
+        {/* KPI chips (tap = jump to that section) */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.kpiRow, { flexDirection }]}>
+          {SECTIONS.map((s) => (
+            <Pressable
+              key={s.key}
+              onPress={() => setSection(s.key)}
+              style={[styles.kpiChip, { backgroundColor: withAlpha(s.color, 0.1), borderColor: section === s.key ? s.color : 'transparent' }]}
+            >
+              <MaterialCommunityIcons name={s.icon as any} size={16} color={s.color} />
+              <Text style={{ color: s.color, fontWeight: '700' }}>{kpiCount(s.key)}</Text>
+              <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>{t(s.labelKey)}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+
+        {moneyKpis.length > 0 ? (
+          <View style={[styles.moneyRow, { flexDirection }]}>
+            {moneyKpis.map((k) => (
+              <Surface key={k.label} style={[styles.moneyCard, { backgroundColor: theme.colors.surface }]} elevation={1}>
+                <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, textAlign }}>{k.label}</Text>
+                <Text variant="titleSmall" style={{ fontWeight: '700', textAlign }}>{formatCurrency(k.value as number)}</Text>
+              </Surface>
+            ))}
+          </View>
+        ) : null}
+
+        {/* Linked records */}
+        <Surface style={[styles.card, { backgroundColor: theme.colors.surface, padding: 0, overflow: 'hidden' }]} elevation={1}>
+          <StatusFilterBar
+            options={SECTIONS.map((s) => ({ key: s.key, label: t(s.labelKey), color: s.color, count: kpiCount(s.key) }))}
+            value={section}
+            onChange={(k) => setSection(k as SectionKey)}
+          />
+          {sectionRows.length === 0 ? (
+            <Text style={{ textAlign: 'center', color: theme.colors.onSurfaceVariant, padding: 24 }}>{t('customers.noRecords')}</Text>
+          ) : (
+            sectionRows.map((row, idx) => {
+              const info = rowInfo(section, row)!;
+              return (
+                <Pressable
+                  key={`${section}-${row.id}-${idx}`}
+                  disabled={!rowsClickable}
+                  onPress={() => openRow(activeDef, String(row.id))}
+                  style={[
+                    styles.recordRow,
+                    { flexDirection, borderTopColor: theme.colors.outlineVariant },
+                    idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth },
+                  ]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text variant="bodyMedium" style={{ fontWeight: '600', textAlign }} numberOfLines={1}>{info.title}</Text>
+                    {info.subtitle ? (
+                      <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, textAlign }} numberOfLines={1}>{info.subtitle}</Text>
+                    ) : null}
+                  </View>
+                  <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                    {info.amount ? <Text variant="bodyMedium" style={{ fontWeight: '700' }}>{info.amount}</Text> : null}
+                    {info.status ? (
+                      <View style={[styles.badge, { backgroundColor: withAlpha(activeDef.color, 0.12) }]}>
+                        <Text style={[styles.badgeText, { color: activeDef.color }]}>{info.status}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  {rowsClickable ? (
+                    <MaterialCommunityIcons
+                      name={textAlign === 'right' ? 'chevron-left' : 'chevron-right'}
+                      size={20}
+                      color={theme.colors.onSurfaceVariant}
+                      style={{ opacity: 0.5 }}
+                    />
+                  ) : null}
+                </Pressable>
+              );
+            })
+          )}
+        </Surface>
+
+        {/* Activity + add note */}
+        <Surface style={[styles.card, { backgroundColor: theme.colors.surface }]} elevation={1}>
+          <Text variant="titleSmall" style={{ fontWeight: '700', textAlign, marginBottom: 10 }}>{t('customers.sectionActivity')}</Text>
+          <TextInput
+            mode="outlined"
+            value={noteText}
+            onChangeText={setNoteText}
+            placeholder={t('customers.notePlaceholder')}
+            multiline
+            numberOfLines={2}
+            style={{ marginBottom: 8 }}
+          />
+          <Button
+            mode="contained"
+            icon="note-plus-outline"
+            buttonColor={CUSTOMER_COLOR}
+            onPress={handleAddNote}
+            loading={addingNote}
+            disabled={addingNote || !noteText.trim()}
+            style={{ alignSelf: flexDirection === 'row-reverse' ? 'flex-start' : 'flex-end', marginBottom: 12 }}
+          >
+            {t('customers.addNote')}
+          </Button>
+
+          {activity.length === 0 ? (
+            <Text style={{ textAlign: 'center', color: theme.colors.onSurfaceVariant, padding: 12 }}>{t('customers.noActivity')}</Text>
+          ) : (
+            activity.map((a, idx) => (
+              <View key={`${a.timestamp}-${idx}`} style={[styles.activityRow, { flexDirection }]}>
+                <View style={[styles.activityDot, { backgroundColor: withAlpha(CUSTOMER_COLOR, 0.12) }]}>
+                  <MaterialCommunityIcons name={(ACTIVITY_ICONS[a.type] || 'history') as any} size={16} color={CUSTOMER_COLOR} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodyMedium" style={{ textAlign }}>{a.note}</Text>
+                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, textAlign }}>
+                    {[a.userName, a.timestamp ? formatDateTime(a.timestamp) : ''].filter(Boolean).join(' · ')}
+                  </Text>
+                </View>
+              </View>
+            ))
+          )}
+        </Surface>
+      </ScrollView>
+
+      <CustomerFormModal
+        visible={editVisible}
+        onDismiss={() => setEditVisible(false)}
+        organization={organization}
+        user={user}
+        customer={customer}
+        onSaved={(updated: Customer) => {
+          setEditVisible(false);
+          setOverview((o) => (o ? { ...o, customer: { ...o.customer, ...updated, activity: updated.activity ?? o.customer.activity } } : o));
+          load(); // refresh the activity log (status changes add an entry)
+        }}
+        onOpenExisting={(otherId) => router.push({ pathname: '/(tabs)/more/customers/[id]', params: { id: otherId } } as any)}
+      />
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
+  card: { borderRadius: borderRadius.md, padding: 16, marginBottom: 12 },
+  headerRow: { alignItems: 'center', gap: 12 },
+  avatar: {
+    width: 52, height: 52, borderRadius: 26,
+    backgroundColor: CUSTOMER_COLOR + '18',
+    justifyContent: 'center', alignItems: 'center',
+  },
+  badgesRow: { alignItems: 'center', gap: 8, marginTop: 6, flexWrap: 'wrap' },
+  badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
+  badgeText: { fontSize: 11, fontWeight: '700' },
+  infoRow: { alignItems: 'center', gap: 8, paddingVertical: 5 },
+  kpiRow: { gap: 8, paddingBottom: 12 },
+  kpiChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: 12, height: 36, borderRadius: 18, borderWidth: 1,
+  },
+  moneyRow: { flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  moneyCard: { flexGrow: 1, minWidth: '45%', borderRadius: borderRadius.md, padding: 12 },
+  recordRow: { alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
+  activityRow: { gap: 10, paddingVertical: 8, alignItems: 'flex-start' },
+  activityDot: { width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
+});

@@ -94,6 +94,20 @@ export const quotesApi = {
     return response.data;
   },
 
+  /**
+   * The quote was just sent to the customer. The SERVER moves it to "sent" only when the stored quote is still a draft (this
+   * device's copy may be stale) and never pushes a later stage (accepted / paid ...) back. Resolves { success, moved, status }.
+   */
+  async markSent(organization: string, quoteId: string, userName?: string): Promise<{ success: boolean; moved: boolean; status: string }> {
+    const response = await axiosInstance.post(ENDPOINTS.MARK_QUOTE_SENT, {
+      organization,
+      quoteId,
+      userName: userName || '',
+    });
+    invalidateOpenDocs(organization);
+    return response.data;
+  },
+
   async delete(organization: string, quoteId: string): Promise<any> {
     const response = await axiosInstance.post(ENDPOINTS.DELETE_QUOTE, {
       organization,

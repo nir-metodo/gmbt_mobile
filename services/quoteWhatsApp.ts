@@ -74,8 +74,7 @@ export async function sendQuoteViaGambot(user: any, quote: Quote): Promise<'regu
     mode = 'template';
   }
 
-  if (quote.status === 'draft') {
-    await quotesApi.update(org, { id: quote.id, status: 'sent' }, user.uID || user.userId, user.fullname).catch(() => {});
-  }
+  // Sent → a draft becomes "sent". The server decides on the stored quote (the row here may be stale), so an approved quote is never pushed back.
+  if (quote.id) await quotesApi.markSent(org, quote.id, user.fullname).catch(() => {});
   return mode;
 }

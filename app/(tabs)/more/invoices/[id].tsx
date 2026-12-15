@@ -112,18 +112,34 @@ function catBuildTitle(item: any, columns: CatalogCustomColumn[], cfg: CatalogFi
   return { title: title || '—', titleKey };
 }
 
-/** Follow-up documents per type — mirrors the web DERIVED_ACTIONS (InvoiceForm / InvoicesList). */
-const DERIVED_ACTIONS: Record<string, { targetType: string; label: string; icon: string }[]> = {
+/**
+ * Follow-up documents per type — mirrors the web matrix (invoiceDerivations.js) and the backend rule that enforces it
+ * (FirebaseService.AccountingDerivationMatrix), per Israeli VAT law: a tax invoice → receipt / credit (never a tax-invoice-receipt);
+ * a tax-invoice-receipt → credit only (a balance receipt just for a legacy partly-paid one); a receipt → refund (credit receipt);
+ * a credit is never credited again.
+ */
+type DerivedAction = { targetType: string; label: string; icon: string };
+const DA_DELIVERY: DerivedAction = { targetType: 'delivery_note', label: 'הפק תעודת משלוח', icon: 'truck-delivery-outline' };
+const DA_RETURN: DerivedAction = { targetType: 'return_note', label: 'הפק תעודת החזרה', icon: 'package-variant-closed' };
+const DA_TRANSACTION: DerivedAction = { targetType: 'transaction', label: 'הפק חשבון עסקה', icon: 'file-document-edit-outline' };
+const DA_TAX: DerivedAction = { targetType: 'tax_invoice', label: 'הפק חשבונית מס', icon: 'file-document-outline' };
+const DA_COMBINED: DerivedAction = { targetType: 'combined', label: 'הפק חשבונית מס קבלה', icon: 'file-check-outline' };
+const DERIVED_ACTIONS: Record<string, DerivedAction[]> = {
+  order: [DA_DELIVERY, DA_TRANSACTION, DA_TAX, DA_COMBINED],
+  work_order: [DA_DELIVERY, DA_TRANSACTION, DA_TAX, DA_COMBINED],
+  delivery_note: [DA_TAX, DA_COMBINED, DA_RETURN],
+  return_note: [{ targetType: 'credit_invoice', label: 'הפק זיכוי', icon: 'undo-variant' }],
+  transaction: [DA_TAX, DA_COMBINED],
   tax_invoice: [
     { targetType: 'receipt', label: 'הפק קבלה', icon: 'receipt' },
     { targetType: 'credit_invoice', label: 'הפק זיכוי', icon: 'undo-variant' },
   ],
   combined: [
-    { targetType: 'receipt', label: 'הפק קבלה (השלמת יתרה)', icon: 'receipt' },
     { targetType: 'credit_invoice', label: 'הפק זיכוי', icon: 'undo-variant' },
+    // only offered while a legacy partly-paid document still carries an open balance (filtered below)
+    { targetType: 'receipt', label: 'הפק קבלה (השלמת יתרה)', icon: 'receipt' },
   ],
   receipt: [{ targetType: 'credit_receipt', label: 'הפק קבלת זיכוי', icon: 'undo-variant' }],
-  transaction: [{ targetType: 'tax_invoice', label: 'הפק חשבונית מס', icon: 'file-document-outline' }],
 };
 
 const PAYMENT_METHODS = [
@@ -1283,9 +1299,15 @@ export default function InvoiceDetailScreen() {
   // Follow-up documents; receipt / credit are hidden once nothing is left to collect / credit (same as the web).
   const isBalanceDoc = invoice.type === 'tax_invoice' || invoice.type === 'combined';
   const creditLimit = getCreditLimit(invoice);
-  const derivedActions = (DERIVED_ACTIONS[invoice.type] || []).filter((a) =>
-    !(a.targetType === 'receipt' && isBalanceDoc && openBalance <= 0.001)
-    && !(a.targetType === 'credit_invoice' && isBalanceDoc && creditLimit <= 0.001));
+  const refundable = invoice.type === 'receipt'
+    ? Math.abs(Number(invoice.total) || 0) - (Number((invoice as any).refundedAmount) || 0)
+    : 0;
+  const derivedActions = !invoice.isLocked || (invoice.status === 'cancelled' && (isBalanceDoc || invoice.type === 'receipt'))
+    ? []
+    : (DERIVED_ACTIONS[invoice.type] || []).filter((a) =>
+      !(a.targetType === 'receipt' && isBalanceDoc && openBalance <= 0.001)
+      && !(a.targetType === 'credit_invoice' && isBalanceDoc && creditLimit <= 0.001)
+      && !(a.targetType === 'credit_receipt' && refundable <= 0.001));
   const modalLimit = derivedModal?.targetType === 'credit_invoice' ? creditLimit : openBalance;
   const modalAmount = Number(derivedModal?.amount);
   const modalInvalid = !derivedModal || !(modalAmount > 0) || modalAmount > modalLimit + 0.001;

@@ -63,6 +63,7 @@ import { MediaPanel } from '../../../components/chat/MediaPanel';
 import { NoteAttachmentRow, type NoteAttachment } from '../../../components/NoteAttachmentRow';
 import ContactInternalMessages from '../../../components/ContactInternalMessages';
 import AddTaskSheet from '../../../components/AddTaskSheet';
+import { CustomerLinkCard } from '../../../components/customers/CustomerLinkCard';
 import SendPaymentLinkSheet from '../../../components/SendPaymentLinkSheet';
 import type { Contact, TimelineEvent } from '../../../types';
 
@@ -1170,6 +1171,17 @@ export default function ContactDetailScreen() {
               onPress={() => setQuickActionsVisible(true)}
             />
           </View>
+        ) : null}
+
+        {/* Customers module: "convert to customer", or the customer this contact already belongs to */}
+        {!isNew && contact?.phoneNumber ? (
+          <CustomerLinkCard
+            kind="contact"
+            recordKey={contact.phoneNumber}
+            customerId={(contact as any).customerId}
+            customerName={(contact as any).customerEntityName}
+            onConverted={() => { refetchContact(); }}
+          />
         ) : null}
 
         {/* Existing contact: the fields ARE the screen — tap and type, changes save automatically
