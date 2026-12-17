@@ -49,6 +49,19 @@ interface PdfDoc {
   color: string;
 }
 
+/** Extra company lines of Settings → Quotes → "שדות נוספים" (quote branding `extraCompanyFields` = [{ id, label, value }]): only the filled ones print.
+ *  Invoice branding has no such key, so invoices are unaffected. Same logic as gmbt_frontend/src/utils/quoteCompanyFields.js. */
+function extraCompanyLines(b: any): string[] {
+  const list: any[] = Array.isArray(b?.extraCompanyFields) ? b.extraCompanyFields : [];
+  return list
+    .map((f) => {
+      const label = String(f?.label ?? '').trim();
+      const value = String(f?.value ?? '').trim();
+      return value ? (label ? `${label}: ${value}` : value) : '';
+    })
+    .filter(Boolean);
+}
+
 function companyBanner(b: any, color: string): string {
   const lines = [
     b.slogan ? `<div style="font-size:12px;font-style:italic;">${esc(b.slogan)}</div>` : '',
@@ -56,6 +69,7 @@ function companyBanner(b: any, color: string): string {
     b.companyPhone ? `<div style="font-size:12px;">${esc(b.companyPhone)}</div>` : '',
     b.companyEmail ? `<div style="font-size:12px;">${esc(b.companyEmail)}</div>` : '',
     b.taxId ? `<div style="font-size:12px;">ע.מ / ח.פ ${esc(b.taxId)}</div>` : '',
+    ...extraCompanyLines(b).map((l) => `<div style="font-size:12px;">${esc(l)}</div>`),
   ].join('');
   const logo = typeof b.logo === 'string' && /^https?:/i.test(b.logo)
     ? `<td style="${NB}width:90px;text-align:left;padding:10px;"><img src="${esc(b.logo)}" style="max-width:80px;max-height:60px;" /></td>`

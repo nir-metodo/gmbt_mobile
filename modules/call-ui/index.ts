@@ -9,7 +9,7 @@ export interface PendingCallAction {
   at: number;
 }
 
-export type CallUiEvent = 'onCallAnswered' | 'onCallEnded' | 'onCallMuted' | 'onVoipToken';
+export type CallUiEvent = 'onCallAnswered' | 'onCallEnded' | 'onCallMuted' | 'onCallHeld' | 'onVoipToken';
 
 // "CallUi" is the native incoming-call screen: Android = full-screen call notification woken by an FCM push, iPhone = CallKit woken by
 // a PushKit VoIP push. null in Expo Go or in an app build made before this module existed - every method is then a safe no-op.
@@ -56,6 +56,15 @@ export const CallUi = {
     }
   },
 
+  /** iPhone: the call was put on hold / resumed inside the app - the system call follows (its Hold button + audio). No-op elsewhere / on an older build. */
+  setHeld(callId: string | null | undefined, held: boolean): void {
+    try {
+      Native?.setHeld?.(callId ?? null, held);
+    } catch {
+      /* ignore */
+    }
+  },
+
   /** iPhone: PushKit (VoIP) token of this device - registered on the backend so calls can wake the app. null elsewhere / not issued yet. */
   getVoipToken(): string | null {
     try {
@@ -74,7 +83,7 @@ export const CallUi = {
     }
   },
 
-  /** Subscribe to native events (iPhone: onCallAnswered / onCallEnded / onCallMuted / onVoipToken). Returns the unsubscribe function. */
+  /** Subscribe to native events (iPhone: onCallAnswered / onCallEnded / onCallMuted / onCallHeld / onVoipToken). Returns the unsubscribe function. */
   addListener(event: CallUiEvent, cb: (payload: any) => void): () => void {
     try {
       const sub = Native?.addListener?.(event, cb);

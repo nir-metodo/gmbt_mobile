@@ -276,7 +276,9 @@ const refreshAndRetry = async (originalRequest: any) => {
 // Request interceptor
 axiosInstance.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
-    if (!checkCircuit()) {
+    // `skipCircuit` marks a user-initiated send (voice/media): background calls that failed must never make the app refuse to
+    // even try sending - that rejection happens locally with no network request, so the message just showed "failed".
+    if (!(config as any).skipCircuit && !checkCircuit()) {
       return Promise.reject(
         new Error('Service temporarily unavailable. Please try again.')
       );

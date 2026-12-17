@@ -291,6 +291,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
           ownerName: c.ownerName || '',
           keys: c.keys,
           tags: Array.isArray(c.keys) ? c.keys : [],
+          customerId: c.customerId || '',
+          customerEntityName: c.customerEntityName || '',
           leadStageName: c.leadStageName || c.leadStage?.stageName || '',
           leadStageColor: c.leadStageColor || c.leadStage?.stageColor || c.leadStage?.color || '',
           caseStageName: c.caseStageName || c.caseStage?.stageName || '',
@@ -347,6 +349,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
             ownerName: c.ownerName || '',
             keys: c.keys,
             tags: Array.isArray(c.keys) ? c.keys : [],
+            customerId: c.customerId || '',
+            customerEntityName: c.customerEntityName || '',
             leadStageName: c.leadStageName || c.leadStage?.stageName || '',
             leadStageColor: c.leadStageColor || c.leadStage?.stageColor || c.leadStage?.color || '',
             caseStageName: c.caseStageName || c.caseStage?.stageName || '',
@@ -510,6 +514,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
       // the real message on screen, and the later WS echo can't fix it (its id is already known).
       const serverIds = new Set(deduped.map((m: any) => m.messageId));
       const hasServerTwin = (temp: any) => {
+        // Exact: the server saved this message under the temp's id (incl. a temp that was marked failed but did go out).
+        if (deduped.some((s: any) => s.clientMessageId && s.clientMessageId === temp.messageId)) return true;
         const tText = (temp.text || temp.body || '').trim();
         const tMedia = temp.gmbt_mediaUrl || temp.mediaUrl || temp.MediaUrl || '';
         const tDir = (temp.direction || '').toLowerCase();
@@ -927,6 +933,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
     // Find the pending temp twin (exact content match, else oldest non-failed temp within 60s).
     const findTempTwinIdx = () => {
       if (dir === 'inbound') return -1;
+      // The server saves the id the app sent the message under: an exact match, even for a bubble already marked failed
+      // (the send did reach the server after all), so the real message replaces it instead of showing next to it.
+      const clientId = (message as any).clientMessageId;
+      if (clientId) {
+        const exact = currentMessages.findIndex((m: any) => m.messageId === clientId);
+        if (exact !== -1) return exact;
+      }
       let idx = currentMessages.findIndex(contentMatchesTemp);
       if (idx === -1) {
         const echoTs = new Date(message.createdOn || message.timestamp || Date.now()).getTime();

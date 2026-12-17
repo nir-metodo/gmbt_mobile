@@ -35,6 +35,23 @@ export function attachCallUiEvents(organization: string, userId: string): () => 
     useActiveCallStore.getState().patch({ muted: !!e?.muted });
   }));
 
+  // The "Hold" button of the system call screen: the same hold as in the app's call page (the gateway moves the customer to the
+  // organization's hold music / back). A hold that started in the app is mirrored to the system call (CallUi.setHeld) and comes back
+  // here as an event - nothing to do then.
+  offs.push(CallUi.addListener('onCallHeld', async (e: { held?: boolean }) => {
+    const call = useActiveCallStore.getState().call;
+    if (!call) return;
+    const held = !!e?.held;
+    if (call.held === held) return;
+    try {
+      const s = await phoneCallsApi.sipCallControl(call.organization, call.callId, held ? 'hold' : 'unhold');
+      if (s.error) throw new Error(String(s.error));
+      useActiveCallStore.getState().patch({ held: !!s.held, muted: !!s.muted });
+    } catch {
+      CallUi.setHeld(call.callId, !held); // the gateway did not follow: put the system call back so it does not say "held" over a live call
+    }
+  }));
+
   offs.push(CallUi.addListener('onVoipToken', (e: { token?: string }) => {
     pushNotificationService.registerVoipToken(organization, userId, e?.token).catch(() => {});
   }));

@@ -2433,6 +2433,32 @@ export default function ChatConversationScreen() {
     [user, phoneNumber, isInternalNote, sendMessage, sendInternalMessage, replyToMessage, mentionedUsers, t, activeWabaNumber, sendFromNumberId, scrollToNewest, ensureContactExists],
   );
 
+  // After a send errored: did the server actually receive it (response lost / 5xx after the message went out)? The server saves
+  // the temp's id as clientMessageId, so one read of the latest messages answers it exactly. If it is there, the real message
+  // replaces the pending bubble and the user is never told it failed; otherwise the caller marks the bubble failed.
+  const confirmMediaSent = useCallback(async (tempId: string): Promise<boolean> => {
+    if (!user?.organization || !phoneNumber) return false;
+    try {
+      await new Promise((r) => setTimeout(r, 2000));
+      const recent = await chatsApi.getMessages(user.organization, phoneNumber as string, 25);
+      const hit: any = recent.find((m: any) => m?.clientMessageId === tempId && m?.status !== 'failed');
+      if (!hit) return false;
+      addMessage(hit);
+      return true;
+    } catch {
+      return false;
+    }
+  }, [user?.organization, phoneNumber, addMessage]);
+
+  // The reason the user should read: the server's own words when it refused, a plain connection message when nothing came back.
+  const mediaSendFailReason = useCallback((err: any): string => {
+    const d = err?.response?.data;
+    const fromServer = d?.ErrorMessage || d?.Message || d?.message;
+    if (typeof fromServer === 'string' && fromServer) return fromServer;
+    if (err?.isAxiosError && !err?.response) return t('chats.sendFailedNetwork', 'השליחה נכשלה - בדוק את החיבור לאינטרנט ונסה שוב');
+    return err?.message || t('chats.sendFailed', 'שליחת ההודעה נכשלה');
+  }, [t]);
+
   const sendPickedMedia = useCallback(async (uri: string, fileName: string, mimeType: string, fileSize?: number, caption: string = '') => {
     if (!user?.organization || !phoneNumber) return;
     isNearBottomRef.current = true;
@@ -2455,12 +2481,17 @@ export default function ChatConversationScreen() {
         // display number here for single-number orgs makes the backend fail to resolve settings.
         sendFromNumberId,
         replyId,
+        tempId,
       );
-    } catch {
+      // Accepted by the server: show "sent" now (not a clock until the live echo arrives) and swap in the real message as soon as it can be read.
+      updateMessageStatus(tempId, 'sent');
+      void confirmMediaSent(tempId);
+    } catch (err: any) {
+      if (await confirmMediaSent(tempId)) return;
       updateMessageStatus(tempId, 'failed');
-      Alert.alert(t('common.error'), t('chats.sendFailed', 'Failed to send media'));
+      Alert.alert(t('common.error'), mediaSendFailReason(err));
     }
-  }, [user?.organization, phoneNumber, user?.uID, user?.userId, t, sendFromNumberId, addOptimisticMedia, updateMessageStatus, scrollToNewest, replyToMessage]);
+  }, [user?.organization, phoneNumber, user?.uID, user?.userId, t, sendFromNumberId, addOptimisticMedia, updateMessageStatus, scrollToNewest, replyToMessage, confirmMediaSent, mediaSendFailReason]);
 
   // Pick a quick message: text-only ones are inserted into the composer; ones with attached media
   // are sent (after a confirmation) as a media message whose caption is the quick-message text.
@@ -2508,14 +2539,25 @@ export default function ChatConversationScreen() {
   const handleRetryMessage = useCallback((message: Message) => {
     if (!user?.organization || !phoneNumber) return;
     const m: any = message;
-    if (m.status !== 'failed' || !String(m.messageId || '').startsWith('temp_')) return;
+    if (m.status !== 'failed') return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    const drop = () => useChatStore.setState((s) => ({
-      currentMessages: s.currentMessages.filter((x) => x.messageId !== m.messageId),
-      allMessages: s.allMessages.filter((x) => x.messageId !== m.messageId),
-    }));
+    // A failed message saved by the server (Meta refused it) has no local bubble to drop; a failed local bubble is replaced by the new attempt.
+    const isLocal = String(m.messageId || '').startsWith('temp_');
+    const drop = () => {
+      if (!isLocal) return;
+      useChatStore.setState((s) => ({
+        currentMessages: s.currentMessages.filter((x) => x.messageId !== m.messageId),
+        allMessages: s.allMessages.filter((x) => x.messageId !== m.messageId),
+      }));
+    };
+    // Nothing the app can re-send (media that only exists on the server, or an empty bubble): say so plainly instead of doing nothing.
+    const cannotRetry = () => Alert.alert(
+      t('common.error'),
+      (typeof m.errorMessage === 'string' && m.errorMessage) ||
+        t('chats.mediaNotSentRedo', 'ההודעה לא נשלחה. שלח או הקלט אותה מחדש.'),
+    );
     const mediaUri: string = m.gmbt_mediaUrl || m.mediaUrl || '';
-    if (mediaUri && /^(file|content):/i.test(mediaUri)) {
+    if (isLocal && mediaUri && /^(file|content):/i.test(mediaUri)) {
       const kind = String(m.type || m.messageType || '').toLowerCase();
       const ext = (mediaUri.split('?')[0].split('.').pop() || '').toLowerCase();
       const mimeByExt: Record<string, string> = {
@@ -2527,12 +2569,22 @@ export default function ChatConversationScreen() {
         xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       };
       const fallbackMime = kind === 'image' ? 'image/jpeg' : kind === 'video' ? 'video/mp4' : kind === 'audio' ? 'audio/mp4' : 'application/octet-stream';
-      drop();
-      sendPickedMedia(mediaUri, m.fileName || `file.${ext || 'bin'}`, mimeByExt[ext] || fallbackMime);
+      void (async () => {
+        // The local file must still be there (the system can clear the cache): otherwise tell the user to record/pick it again.
+        try {
+          const info = await require('expo-file-system/legacy').getInfoAsync(mediaUri);
+          if (!info.exists) { cannotRetry(); return; }
+        } catch { /* cannot check: try the send anyway */ }
+        drop();
+        sendPickedMedia(mediaUri, m.fileName || `file.${ext || 'bin'}`, mimeByExt[ext] || fallbackMime);
+      })();
       return;
     }
+    // Only a plain text message can be re-sent as text; media (even with a caption) or a template must not turn into a bare text.
+    const kindNow = `${m.type || ''} ${m.messageType || ''}`.toLowerCase();
+    if (mediaUri || /audio|image|video|document|sticker|media|template/.test(kindNow)) { cannotRetry(); return; }
     const text = (m.text || m.body || '').trim();
-    if (!text) return;
+    if (!text) { cannotRetry(); return; }
     drop();
     sendMessage(
       user.organization,
@@ -2614,10 +2666,16 @@ export default function ChatConversationScreen() {
     const mimeType = 'audio/mp4';
     let fileSize = 0;
     try {
-      const FileSystem = require('expo-file-system');
+      // expo-file-system v19: the classic getInfoAsync lives in /legacy (the main entry throws at runtime).
+      const FileSystem = require('expo-file-system/legacy');
       const fileInfo = await FileSystem.getInfoAsync(uri, { size: true });
       if (fileInfo.exists && fileInfo.size) fileSize = fileInfo.size;
-    } catch {}
+      // A recording that is missing or empty can never be sent (retry would fail the same way): tell the user right away to record again.
+      if (!fileInfo.exists || fileInfo.size === 0) {
+        Alert.alert(t('common.error'), t('chats.recordingMissing', 'ההקלטה לא נשמרה במכשיר. הקלט שוב.'));
+        return;
+      }
+    } catch { /* cannot inspect the file: send it anyway, the upload will report a real failure */ }
     const tempId = addOptimisticMedia({ localUri: uri, mediaType: 'audio', fileName });
     const replyId = replyToMessage?.messageId;
     setReplyToMessage(null);
@@ -2630,21 +2688,22 @@ export default function ChatConversationScreen() {
         user?.uID || user?.userId || '',
         sendFromNumberId,
         replyId,
+        tempId,
       );
+      // Accepted by the server: show "sent" now (not a clock until the live echo arrives) and swap in the real message as soon as it can be read.
+      updateMessageStatus(tempId, 'sent');
+      void confirmMediaSent(tempId);
     } catch (err: any) {
+      console.error('[handleVoiceMessage] send failed:', err?.response?.status, err?.response?.data || err?.message);
+      // The send may have reached the server even though the app got an error back: check before telling the user it failed.
+      if (await confirmMediaSent(tempId)) return;
       updateMessageStatus(tempId, 'failed');
       // Surface the ACTUAL reason (closed 24h window, file too large, network, backend rejection)
       // instead of a generic "failed" — the previous silent/generic alert is exactly why voice
       // failures felt like "sometimes it doesn't send, unclear why".
-      const reason =
-        err?.response?.data?.Message ||
-        err?.response?.data?.message ||
-        err?.message ||
-        t('chats.sendFailed', 'שליחת ההקלטה נכשלה');
-      console.error('[handleVoiceMessage] send failed:', err?.response?.status, err?.response?.data || err?.message);
-      Alert.alert(t('common.error'), reason);
+      Alert.alert(t('common.error'), mediaSendFailReason(err));
     }
-  }, [user?.organization, user?.uID, user?.userId, phoneNumber, t, sendFromNumberId, addOptimisticMedia, updateMessageStatus, scrollToNewest, replyToMessage]);
+  }, [user?.organization, user?.uID, user?.userId, phoneNumber, t, sendFromNumberId, addOptimisticMedia, updateMessageStatus, scrollToNewest, replyToMessage, confirmMediaSent, mediaSendFailReason]);
 
   // Long press context actions
   const handleMessageLongPress = useCallback(

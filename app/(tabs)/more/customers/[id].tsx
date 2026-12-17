@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import {
   View,
   StyleSheet,
@@ -20,6 +20,15 @@ import { useRTL } from '../../../../hooks/useRTL';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
 import { HeaderMenu } from '../../../../components/HeaderMenu';
 import { StatusFilterBar } from '../../../../components/StatusFilterBar';
+import { ListToolbar } from '../../../../components/ListToolbar';
+import { ListPaginationFooter } from '../../../../components/ListPaginationFooter';
+import { useDebouncedValue, useWindowedList } from '../../../../hooks/useWindowedList';
+import { DOCUMENT_TYPES } from '../../../../services/api/invoices';
+import {
+  ALL_KEY, PAGE_SIZE, SORTS, TOOLBAR_MIN_ROWS,
+  applyView, chipOptions, defaultView, filterActivity, invoiceNumberOf, isNarrowed, nextSort, statusTextOf,
+  type RecordLabels, type SectionView,
+} from '../../../../utils/customerRecordsView';
 import { CustomerFormModal, CUSTOMER_COLOR } from '../../../../components/customers/CustomerFormModal';
 import { DynamicFieldsSectionView, type DynamicSection } from '../../../../components/DynamicFieldsSection';
 import {
@@ -29,6 +38,8 @@ import {
   type CustomerActivity,
   type CustomerOverview,
 } from '../../../../services/api/customers';
+import { cachedMedia, prefetchMedia } from '../../../../services/customerMediaCache';
+import type { CustomerMediaData } from '../../../../services/api/customerMedia';
 import { hasPermission, type PermissionFeature } from '../../../../constants/permissions';
 import { placeSmartCall } from '../../../../utils/phoneCall';
 import { formatCurrency, formatDate, formatDateTime, formatPhoneNumber, withAlpha } from '../../../../utils/formatters';
@@ -65,6 +76,10 @@ const ACTIVITY_ICONS: Record<string, string> = {
   converted_to_customer: 'account-star-outline',
 };
 
+// Activity shows the latest entries first; "load more" adds a page. A search appears once there are more entries than one page.
+const ACTIVITY_PAGE = 8;
+const NO_ROWS: Record<string, any>[] = [];
+
 const CURRENCY_SYMBOLS: Record<string, string> = { ILS: '₪', NIS: '₪', USD: '$', EUR: '€', GBP: '£' };
 
 const num = (v: any): number | null => {
@@ -79,6 +94,11 @@ const money = (v: any, currency?: string): string => {
   const sym = currency ? (CURRENCY_SYMBOLS[currency.toUpperCase()] ?? currency) : '₪';
   return formatCurrency(n, sym);
 };
+
+const mediaCounts = (d: CustomerMediaData) => ({
+  files: d.customerFiles.length + d.contactFiles.length + d.chat.length,
+  folders: d.folders.length,
+});
 
 const first = (...vals: any[]): string => {
   for (const v of vals) if (v !== null && v !== undefined && String(v).trim() !== '') return String(v);
@@ -130,6 +150,22 @@ export default function CustomerDetailScreen() {
   const customer = overview?.customer;
   const kpis = overview?.kpis;
 
+  // The customer's media is slow to read on the server: it is fetched quietly once the page is up, so the media screen opens already filled.
+  const [mediaCount, setMediaCount] = useState<{ files: number; folders: number } | null>(null);
+  const customerLoaded = !!customer;
+  useEffect(() => {
+    if (!organization || !id || !customerLoaded) return undefined;
+    const timer = setTimeout(() => {
+      prefetchMedia(organization, id).then((d) => { if (d) setMediaCount(mediaCounts(d)); });
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [organization, id, customerLoaded]);
+  // coming back from the media screen: its changes (uploads, deletes, folders) are in the kept copy
+  useFocusEffect(useCallback(() => {
+    const kept = organization && id ? cachedMedia(organization, id) : null;
+    if (kept) setMediaCount(mediaCounts(kept.data));
+  }, [organization, id]));
+
   const canOpen = useCallback(
     (def: SectionDef) => hasPermission(user?.Permissions, user?.SecurityRole, def.permission),
     [user],
@@ -139,7 +175,15 @@ export default function CustomerDetailScreen() {
     router.push({ pathname: def.pathname, params: { id: rowId } } as any);
   }, [router]);
 
-  const statusLabel = (s: any) => (s ? t(`customers.st.${String(s)}`, { defaultValue: String(s) }) : '');
+  // Wording of the raw ids a record carries (status / priority / invoice type) - shared by the rows, the search and the chips.
+  const labels = useMemo<RecordLabels>(() => ({
+    status: (s) => (s ? t(`customers.st.${s}`, { defaultValue: s }) : ''),
+    priority: (p) => (p ? t(`customers.priority.${p.toLowerCase()}`, { defaultValue: p }) : ''),
+    invoiceType: (type) => DOCUMENT_TYPES.find((d) => d.key === type)?.labelHe || type,
+    date: (v) => (v ? formatDate(v as string) : ''),
+    blank: t('customers.noStatus'),
+  }), [t]);
+  const statusLabel = (s: any) => labels.status(s ? String(s) : '');
 
   const handleDelete = useCallback(() => {
     if (!customer) return;
@@ -208,16 +252,16 @@ export default function CustomerDetailScreen() {
       case 'cases':
         return {
           title: first(r.subject, r.title, r.id),
-          subtitle: [r.stageName || r.stage, r.priority, r.ownerName].filter(Boolean).join(' · '),
+          subtitle: [r.stageName || r.stage, labels.priority(first(r.priority)), r.ownerName].filter(Boolean).join(' · '),
           status: '',
           amount: '',
         };
       case 'invoices': {
-        const no = first(r.invoiceNumber, r.docNumber, r.number);
+        const no = invoiceNumberOf(r);
         return {
-          title: [no ? `#${no}` : '', r.type].filter(Boolean).join(' · ') || r.id,
+          title: [no ? `#${no}` : '', labels.invoiceType(first(r.type))].filter(Boolean).join(' · ') || r.id,
           subtitle: [r.contactName, first(r.date, r.createdOn) ? formatDate(first(r.date, r.createdOn)) : ''].filter(Boolean).join(' · '),
-          status: statusLabel(r.status),
+          status: statusTextOf('invoices', r, labels),
           amount: money(r.total, r.currency),
         };
       }
@@ -240,9 +284,43 @@ export default function CustomerDetailScreen() {
 
   const kpiCount = (key: SectionKey): number => (kpis ? (kpis as any)[key] ?? 0 : 0);
 
-  const sectionRows: Record<string, any>[] = overview ? ((overview as any)[section] as Record<string, any>[]) : [];
+  const sectionRows: Record<string, any>[] = (overview ? ((overview as any)[section] as Record<string, any>[]) : null) || NO_ROWS;
   const activeDef = SECTIONS.find((s) => s.key === section)!;
   const rowsClickable = canOpen(activeDef);
+
+  // ---- search / sort / filter of the linked records (state is kept per section; the activity has its own search) -------------
+  const [views, setViews] = useState<Partial<Record<SectionKey, SectionView>>>({});
+  const view = views[section] ?? defaultView(section);
+  const patchView = useCallback((patch: Partial<SectionView>) => {
+    setViews((v) => ({ ...v, [section]: { ...(v[section] ?? defaultView(section)), ...patch } }));
+  }, [section]);
+  // The toolbar only shows from a few records up; below that the plain, default-sorted list is the whole story.
+  const showToolbar = sectionRows.length >= TOOLBAR_MIN_ROWS;
+  const debouncedQuery = useDebouncedValue(view.query, 250);
+  const chips = useMemo(() => (showToolbar ? chipOptions(section, sectionRows, labels) : []), [showToolbar, section, sectionRows, labels]);
+  const chipKey = chips.some((c) => c.key === view.chip) ? view.chip : ALL_KEY; // a chip whose records are gone falls back to "all"
+  const shownRows = useMemo(
+    () => applyView(
+      section,
+      sectionRows,
+      showToolbar ? { query: debouncedQuery, chip: chipKey, sortKey: view.sortKey, sortDir: view.sortDir } : defaultView(section),
+      labels,
+    ),
+    [section, sectionRows, showToolbar, debouncedQuery, chipKey, view.sortKey, view.sortDir, labels],
+  );
+  const recordsWindow = useWindowedList(shownRows, {
+    pageSize: PAGE_SIZE,
+    resetKey: `${section}|${debouncedQuery}|${chipKey}|${view.sortKey}|${view.sortDir}`,
+  });
+  const narrowed = showToolbar && isNarrowed({ ...view, chip: chipKey });
+
+  const [activityQuery, setActivityQuery] = useState('');
+  const debouncedActivityQuery = useDebouncedValue(activityQuery, 250);
+  const shownActivity = useMemo(
+    () => filterActivity(activity, debouncedActivityQuery, labels.date),
+    [activity, debouncedActivityQuery, labels],
+  );
+  const activityWindow = useWindowedList(shownActivity, { pageSize: ACTIVITY_PAGE, resetKey: debouncedActivityQuery });
 
   // ---- UI -----------------------------------------------------------------------------------------------
   if (loading && !overview) {
@@ -393,6 +471,30 @@ export default function CustomerDetailScreen() {
           </View>
         ) : null}
 
+        {/* Media + folders of the customer (own files, contacts' files, WhatsApp media) */}
+        <Pressable
+          onPress={() => router.push({ pathname: '/(tabs)/more/customers/media/[id]', params: { id: customer.id, name: customer.name } } as any)}
+        >
+          <Surface style={[styles.card, styles.mediaCard, { backgroundColor: theme.colors.surface, flexDirection }]} elevation={1}>
+            <View style={[styles.mediaIcon, { backgroundColor: withAlpha(CUSTOMER_COLOR, 0.12) }]}>
+              <MaterialCommunityIcons name="image-multiple-outline" size={24} color={CUSTOMER_COLOR} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text variant="titleSmall" style={{ fontWeight: '700', textAlign }}>{t('customerMedia.cardTitle')}</Text>
+              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, textAlign }} numberOfLines={1}>
+                {mediaCount && mediaCount.files + mediaCount.folders > 0
+                  ? t('customerMedia.cardSummary', mediaCount)
+                  : t('customerMedia.cardHint')}
+              </Text>
+            </View>
+            <MaterialCommunityIcons
+              name={textAlign === 'right' ? 'chevron-left' : 'chevron-right'}
+              size={22}
+              color={theme.colors.onSurfaceVariant}
+            />
+          </Surface>
+        </Pressable>
+
         {/* Linked records */}
         <Surface style={[styles.card, { backgroundColor: theme.colors.surface, padding: 0, overflow: 'hidden' }]} elevation={1}>
           <StatusFilterBar
@@ -400,10 +502,47 @@ export default function CustomerDetailScreen() {
             value={section}
             onChange={(k) => setSection(k as SectionKey)}
           />
+
+          {showToolbar ? (
+            <>
+              {/* Same search + sort + chips as the customers list: one search box, a sort menu, and the status / stage as chips. */}
+              <ListToolbar
+                query={view.query}
+                onChangeQuery={(q) => patchView({ query: q })}
+                placeholder={t(`customers.search${section.charAt(0).toUpperCase()}${section.slice(1)}`)}
+                sortOptions={SORTS[section].map((s) => ({ key: s.key, label: t(s.labelKey) }))}
+                sortKey={view.sortKey}
+                sortDir={view.sortDir}
+                onSort={(key) => patchView(nextSort(section, view, key))}
+              />
+              {chips.length > 0 ? (
+                <StatusFilterBar
+                  allLabel={t('common.all')}
+                  allCount={sectionRows.length}
+                  options={chips.map((c) => ({ key: c.key, label: c.label, count: c.count, color: activeDef.color }))}
+                  value={chipKey}
+                  onChange={(k) => patchView({ chip: k })}
+                />
+              ) : null}
+              {narrowed ? (
+                <View style={[styles.narrowRow, { flexDirection, borderBottomColor: theme.colors.outlineVariant }]}>
+                  <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                    {t('customers.shownOf', { shown: shownRows.length, total: sectionRows.length })}
+                  </Text>
+                  <Pressable onPress={() => { setViews((v) => ({ ...v, [section]: defaultView(section) })); }} hitSlop={8}>
+                    <Text variant="labelMedium" style={{ color: activeDef.color, fontWeight: '700' }}>{t('customers.clearFilters')}</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </>
+          ) : null}
+
           {sectionRows.length === 0 ? (
             <Text style={{ textAlign: 'center', color: theme.colors.onSurfaceVariant, padding: 24 }}>{t('customers.noRecords')}</Text>
+          ) : shownRows.length === 0 ? (
+            <Text style={{ textAlign: 'center', color: theme.colors.onSurfaceVariant, padding: 24 }}>{t('customers.noMatch')}</Text>
           ) : (
-            sectionRows.map((row, idx) => {
+            recordsWindow.visible.map((row, idx) => {
               const info = rowInfo(section, row)!;
               return (
                 <Pressable
@@ -442,6 +581,15 @@ export default function CustomerDetailScreen() {
               );
             })
           )}
+          {shownRows.length > PAGE_SIZE ? (
+            <ListPaginationFooter
+              count={recordsWindow.count}
+              total={shownRows.length}
+              hasMore={recordsWindow.hasMore}
+              onLoadMore={recordsWindow.loadMore}
+              onLoadAll={recordsWindow.loadAll}
+            />
+          ) : null}
         </Surface>
 
         {/* Activity + add note */}
@@ -468,10 +616,19 @@ export default function CustomerDetailScreen() {
             {t('customers.addNote')}
           </Button>
 
+          {/* A long history: search it (text, user, date) and read it a page at a time. */}
+          {activity.length > ACTIVITY_PAGE ? (
+            <View style={{ marginHorizontal: -16, marginBottom: 4 }}>
+              <ListToolbar query={activityQuery} onChangeQuery={setActivityQuery} placeholder={t('customers.searchActivity')} />
+            </View>
+          ) : null}
+
           {activity.length === 0 ? (
             <Text style={{ textAlign: 'center', color: theme.colors.onSurfaceVariant, padding: 12 }}>{t('customers.noActivity')}</Text>
+          ) : shownActivity.length === 0 ? (
+            <Text style={{ textAlign: 'center', color: theme.colors.onSurfaceVariant, padding: 12 }}>{t('customers.noMatch')}</Text>
           ) : (
-            activity.map((a, idx) => (
+            activityWindow.visible.map((a, idx) => (
               <View key={`${a.timestamp}-${idx}`} style={[styles.activityRow, { flexDirection }]}>
                 <View style={[styles.activityDot, { backgroundColor: withAlpha(CUSTOMER_COLOR, 0.12) }]}>
                   <MaterialCommunityIcons name={(ACTIVITY_ICONS[a.type] || 'history') as any} size={16} color={CUSTOMER_COLOR} />
@@ -485,6 +642,15 @@ export default function CustomerDetailScreen() {
               </View>
             ))
           )}
+          {shownActivity.length > ACTIVITY_PAGE ? (
+            <ListPaginationFooter
+              count={activityWindow.count}
+              total={shownActivity.length}
+              hasMore={activityWindow.hasMore}
+              onLoadMore={activityWindow.loadMore}
+              onLoadAll={activityWindow.loadAll}
+            />
+          ) : null}
         </Surface>
       </ScrollView>
 
@@ -524,9 +690,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 12, height: 36, borderRadius: 18, borderWidth: 1,
   },
+  mediaCard: { alignItems: 'center', gap: 12 },
+  mediaIcon: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
   moneyRow: { flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   moneyCard: { flexGrow: 1, minWidth: '45%', borderRadius: borderRadius.md, padding: 12 },
   recordRow: { alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
+  narrowRow: { alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   activityRow: { gap: 10, paddingVertical: 8, alignItems: 'flex-start' },
   activityDot: { width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
 });

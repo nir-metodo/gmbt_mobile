@@ -22,6 +22,8 @@ final class CallUiCore: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
     let from: String
     let name: String
     var answered: Bool
+    /// Put on hold from the system call screen (or mirrored from the app): the system took the audio session away until it is resumed.
+    var held: Bool = false
   }
 
   /// The logo the system call screen shows next to the app name: a 120x120 PNG whose ALPHA is the shape (iOS paints it itself).
@@ -86,6 +88,15 @@ final class CallUiCore: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
     }
   }
 
+  /// The user put the call on hold / resumed it inside the app: mirror it on the system call, so its hold button and its audio session
+  /// follow (a resume in the app while the system still thinks the call is held would leave the call without audio).
+  func setHeld(callId: String?, held: Bool) {
+    for (uuid, info) in calls where info.answered && info.held != held && (callId == nil || callId == "" || info.callId == callId) {
+      let action = CXSetHeldCallAction(call: uuid, onHold: held)
+      callController.request(CXTransaction(action: action)) { _ in }
+    }
+  }
+
   // MARK: PushKit
 
   func pushRegistry(_ registry: PKPushRegistry, didUpdate pushCredentials: PKPushCredentials, for type: PKPushType) {
@@ -132,7 +143,7 @@ final class CallUiCore: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
     update.remoteHandle = CXHandle(type: from.isEmpty ? .generic : .phoneNumber, value: shown)
     update.localizedCallerName = name.isEmpty ? shown : name
     update.hasVideo = false
-    update.supportsHolding = false
+    update.supportsHolding = true // the system call screen's "Hold" button: the customer hears the hold music (see onCallHeld)
     update.supportsGrouping = false
     update.supportsUngrouping = false
     update.supportsDTMF = false
@@ -196,7 +207,18 @@ final class CallUiCore: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
   func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
     if let info = calls.removeValue(forKey: action.callUUID) {
       module?.sendEvent("onCallEnded", ["callId": info.callId, "answered": info.answered])
+      // A held call's audio session was already deactivated, so didDeactivate will not come again to switch the manual audio off.
+      if info.held { setManualAudio(false) }
     }
+    action.fulfill()
+  }
+
+  func provider(_ provider: CXProvider, perform action: CXSetHeldCallAction) {
+    // JavaScript does the real work (the gateway moves the customer to the hold music / back) - without it the hold would only be a lie.
+    guard var info = calls[action.callUUID], let mod = module else { action.fail(); return }
+    info.held = action.isOnHold
+    calls[action.callUUID] = info
+    mod.sendEvent("onCallHeld", ["held": action.isOnHold])
     action.fulfill()
   }
 
@@ -218,6 +240,8 @@ final class CallUiCore: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
       let deactivate = NSSelectorFromString("audioSessionDidDeactivate:")
       if rtc.responds(to: deactivate) { _ = rtc.perform(deactivate, with: audioSession) }
     }
+    // A call on hold gets its audio session back when it is resumed (didActivate): WebRTC must keep waiting for CallKit until then.
+    if calls.values.contains(where: { $0.held }) { return }
     setManualAudio(false)
   }
 

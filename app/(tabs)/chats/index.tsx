@@ -45,6 +45,8 @@ import { chatKeyNorm, channelOfKey, channelLabel, isChannelAllowed, type ChatCha
 import { useAuthStore } from '../../../stores/authStore';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useRTL } from '../../../hooks/useRTL';
+import { useCustomersEnabled } from '../../../hooks/useCustomersEnabled';
+import { getUserTags, splitTagsForRow, rowCompanyName } from '../../../utils/contactTags';
 import { formatChatTime, getInitials, withAlpha } from '../../../utils/formatters';
 import { getConversationWaiting, formatWaiting, resolveBusinessHours, MessageSlaConfig } from '../../../utils/messageSla';
 import {
@@ -431,6 +433,11 @@ export default function ChatsListScreen() {
   const searchAnim = useRef(new Animated.Value(0)).current;
   const wsRef = useRef<WebSocketService | null>(null);
   const listRef = useRef<FlashList<any> | null>(null);
+
+  // Row extras (same as the web sidebar): the contact's company, and the category + tags line. "+N" opens a row's remaining tags in place.
+  const customersEnabled = useCustomersEnabled();
+  const [expandedTagRows, setExpandedTagRows] = useState<Record<string, boolean>>({});
+  const toggleTagRow = useCallback((phone: string) => setExpandedTagRows((m) => ({ ...m, [phone]: !m[phone] })), []);
 
   // The chat list is sorted newest-first, so "the top" is always the freshest conversations.
   // Snap back to the top whenever the screen regains focus or the app returns from background,
@@ -2708,6 +2715,17 @@ export default function ChatsListScreen() {
       const isUnassigned = !ownerNameRaw && (!ownerIdLc || ownerIdLc === 'gambot' || ownerIdLc === 'gambot-ai');
       const ownerNameShort = ownerNameRaw.length > 18 ? ownerNameRaw.slice(0, 17).trimEnd() + '…' : ownerNameRaw;
 
+      // Company (the contact's linked customer) joins the badges line - no extra row. Only when the Customers module is on.
+      const companyName = customersEnabled ? rowCompanyName(item, t('customers.customerLabel')) : '';
+      // Category + the user's own tags share ONE optional line (none when the contact has neither). Room for 2 chips beside the
+      // "+N": a tag pair, or the category plus one tag; "+N" opens the rest in place and "▲" folds it back.
+      const categoryName = String(item.lastConversationCategory || '').trim();
+      const userTags = getUserTags(item);
+      const tagsExpanded = !!expandedTagRows[item.phoneNumber];
+      const { shown: shownTags, hidden: hiddenTags } = splitTagsForRow(userTags, categoryName ? 1 : 2);
+      const visibleTags = tagsExpanded ? userTags : shownTags;
+      const showMetaRow = !!categoryName || userTags.length > 0;
+
       // Chat SLA "waiting" state — customer's last message not yet answered past the warn/breach
       // threshold. null = within SLA (no badge). Mirrors the web inbox pill.
       const slaWaiting = getConversationWaiting(item, messageSla);
@@ -2803,7 +2821,7 @@ export default function ChatsListScreen() {
             </View>
 
             {/* Badges row: SLA waiting, owner, status, lead stage, case stage, CTWA */}
-            {(!!slaWaiting || !!ownerNameRaw || isUnassigned || getChatConversationStatus(item) !== 'unknown' || displayLeadStage || displayCaseStages.length > 0 || item.isCTWA) && (
+            {(!!slaWaiting || !!ownerNameRaw || isUnassigned || !!companyName || getChatConversationStatus(item) !== 'unknown' || displayLeadStage || displayCaseStages.length > 0 || item.isCTWA) && (
               <View style={[styles.badgesRow, { flexDirection }]}>
                 {!!slaWaiting && (
                   <View style={[styles.badge, { backgroundColor: slaWaiting.level === 'breach' ? withAlpha('#ef4444', 0.14) : withAlpha('#f59e0b', 0.16) }]}>
@@ -2864,11 +2882,48 @@ export default function ChatsListScreen() {
                 {caseInfoArr.length > 2 && (
                   <Text style={{ fontSize: 9, color: theme.colors.onSurfaceVariant }}>+{caseInfoArr.length - 2}</Text>
                 )}
+                {!!companyName && (
+                  <View style={[styles.badge, styles.companyBadge]}>
+                    <MaterialCommunityIcons name="domain" size={11} color="#0f766e" style={{ marginEnd: 3 }} />
+                    <Text style={[styles.badgeText, { color: '#0f766e' }]} numberOfLines={1}>{companyName}</Text>
+                  </View>
+                )}
                 {item.isCTWA && (
                   <View style={[styles.badge, { backgroundColor: '#dbeafe' }]}>
                     <MaterialCommunityIcons name="cursor-default-click" size={10} color="#2563eb" style={{ marginEnd: 2 }} />
                     <Text style={[styles.badgeText, { color: '#2563eb' }]}>CTWA</Text>
                   </View>
+                )}
+              </View>
+            )}
+
+            {/* Category + the user's own tags (system tags are filtered out). A few show inline; "+N" opens the rest in place. */}
+            {showMetaRow && (
+              <View style={[styles.badgesRow, { flexDirection }]}>
+                {!!categoryName && (
+                  <View style={[styles.badge, styles.categoryChip]}>
+                    <MaterialCommunityIcons name="folder-outline" size={11} color="#4338ca" style={{ marginEnd: 3 }} />
+                    <Text style={[styles.metaChipText, { color: '#4338ca' }]} numberOfLines={1}>{categoryName}</Text>
+                  </View>
+                )}
+                {visibleTags.map((tag) => (
+                  <View key={tag} style={[styles.badge, styles.tagChip, { borderColor: withAlpha(theme.colors.primary, 0.45) }, tagsExpanded && { maxWidth: '100%' }]}>
+                    <Text style={[styles.metaChipText, { color: theme.colors.primary, fontWeight: '500' }]} numberOfLines={1}>{tag}</Text>
+                  </View>
+                ))}
+                {hiddenTags.length > 0 && (
+                  <Pressable
+                    onPress={() => toggleTagRow(item.phoneNumber)}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={tagsExpanded ? t('chats.showLessTags', 'הצג פחות') : t('chats.showAllTags', 'הצג את כל התיוגים')}
+                    style={[styles.badge, { backgroundColor: theme.colors.surfaceVariant }]}
+                  >
+                    {/* the "+" is a neutral sign: in a Hebrew row it would come out as "3+" - a leading LRM keeps it "+3" */}
+                    <Text style={[styles.metaChipText, { color: theme.colors.onSurfaceVariant, fontWeight: '700' }]}>
+                      {tagsExpanded ? '▲' : `\u200E+${hiddenTags.length}`}
+                    </Text>
+                  </Pressable>
                 )}
               </View>
             )}
@@ -2958,7 +3013,7 @@ export default function ChatsListScreen() {
         </Swipeable>
       );
     },
-    [theme, openChat, flexDirection, textAlign, isRTL, lang, contactLeadMap, contactCaseMap, availableNumbers, wabaNumbersList, t, selectionMode, selectedPhones, toggleSelect, enterSelection, handleSingleMarkUnread, openRowActions, swipeableRefs, currentUserId, messageSla],
+    [theme, openChat, flexDirection, textAlign, isRTL, lang, contactLeadMap, contactCaseMap, availableNumbers, wabaNumbersList, t, selectionMode, selectedPhones, toggleSelect, enterSelection, handleSingleMarkUnread, openRowActions, swipeableRefs, currentUserId, messageSla, customersEnabled, expandedTagRows, toggleTagRow],
   );
 
   const renderEmpty = useCallback(
@@ -4885,6 +4940,12 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
   },
+  // Company / category / tags on a row (colors mirror the web sidebar chips). maxWidth so a long name is cut with "…"
+  // and never pushes the other chips out of the row.
+  companyBadge: { backgroundColor: 'rgba(15, 118, 110, 0.09)', maxWidth: '70%', flexShrink: 1 },
+  categoryChip: { backgroundColor: '#eef2ff', maxWidth: '50%', flexShrink: 1 },
+  tagChip: { borderWidth: StyleSheet.hairlineWidth * 2, maxWidth: '40%', flexShrink: 1 },
+  metaChipText: { fontSize: 10, fontWeight: '600', flexShrink: 1 },
   numberBadge: {
     paddingHorizontal: 5,
     paddingVertical: 1,

@@ -5,6 +5,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { phoneCallsApi } from '../../services/api/phoneCalls';
+import { CallUi } from '../../modules/call-ui';
 import { useActiveCallStore } from '../../stores/activeCallStore';
 import { useSipPhoneStore } from '../../stores/sipPhoneStore';
 import { useAuthStore } from '../../stores/authStore';
@@ -121,14 +122,20 @@ export default function ActiveCallBar() {
     return startCallProximity(() => isHeadsetRoute());
   }, [callId, speaker]);
 
-  // Left the app mid-call (home / another app): the call keeps going, so pin an ongoing notification (tap = back to the call,
-  // "נתק" = hang up). Removed when the app is open again or the call ends.
+  // Left the app mid-call (home / another app / a call answered on the iPhone's system call screen - iOS never brings the app forward
+  // there): the call keeps going, so put up a call notification (tap = open the call page, "נתק" = hang up). Removed when the app is
+  // open again or the call ends.
   useEffect(() => {
     if (!callId) return undefined;
     const label = call?.name || call?.phoneNumber || '';
     const sync = (state: AppStateStatus) => {
-      if (state === 'active') dismissOngoingCallNotification();
-      else showOngoingCallNotification(`📞 ${t('phoneCalls.callInProgress', 'שיחה פעילה')}`, label);
+      if (state === 'active') { dismissOngoingCallNotification(); return; }
+      // iPhone: "inactive" is only a passing moment (control centre, app switcher) - not a reason to show a banner.
+      if (Platform.OS === 'ios' && state !== 'background') return;
+      showOngoingCallNotification(
+        `📞 ${t('phoneCalls.callInProgress')}`,
+        Platform.OS === 'ios' ? `${label} · ${t('phoneCalls.tapToOpenCall')}` : label,
+      );
     };
     sync(AppState.currentState);
     const sub = AppState.addEventListener('change', sync);
@@ -167,7 +174,11 @@ export default function ActiveCallBar() {
     try {
       const s = await phoneCallsApi.sipCallControl(call.organization, call.callId, action, digit);
       if (s.active === false || action === 'hangup') { clear(); return; }
-      if (!s.error) patch({ held: !!s.held, muted: !!s.muted });
+      if (!s.error) {
+        patch({ held: !!s.held, muted: !!s.muted });
+        // iPhone: a call answered on the system call screen is also a system call - keep its Hold button / audio session in step.
+        if (action === 'hold' || action === 'unhold') CallUi.setHeld(call.callId, !!s.held);
+      }
     } catch { /* ignore - the status poll resyncs */ }
     finally { setBusy(false); }
   };

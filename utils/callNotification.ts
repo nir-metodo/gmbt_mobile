@@ -2,9 +2,10 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 
 /**
- * "Call in progress" notification (Android). While the agent is on a call and leaves the app (home / another app), the call keeps
- * its audio but nothing on screen shows it. This pins an ongoing notification - tap = back to the call, "נתק" = hang up - and
- * is removed when the app is open again or the call ends.
+ * "Call in progress" notification. While the agent is on a call and leaves the app (home / another app / a call answered on the
+ * iPhone's system call screen, where iOS never brings the app forward), the call keeps its audio but nothing on screen leads back to
+ * the app's call page. This puts a notification up - tap = open the call page, "נתק" = hang up - and removes it when the app is
+ * open again or the call ends. Android: pinned (ongoing); iPhone: a normal banner that stays in the notification centre.
  */
 const ID = 'active-call';
 const CHANNEL = 'activeCall';
@@ -15,14 +16,16 @@ export const ACTIVE_CALL_TYPE = 'active_call';
 let shown = false;
 
 export async function showOngoingCallNotification(title: string, body: string): Promise<void> {
-  if (Platform.OS !== 'android' || shown) return;
+  if ((Platform.OS !== 'android' && Platform.OS !== 'ios') || shown) return;
   try {
-    await Notifications.setNotificationChannelAsync(CHANNEL, {
-      name: 'Active call',
-      importance: Notifications.AndroidImportance.LOW, // silent: it only keeps the call reachable
-      vibrationPattern: [0],
-      sound: null,
-    });
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync(CHANNEL, {
+        name: 'Active call',
+        importance: Notifications.AndroidImportance.LOW, // silent: it only keeps the call reachable
+        vibrationPattern: [0],
+        sound: null,
+      });
+    }
     await Notifications.setNotificationCategoryAsync(ACTIVE_CALL_CATEGORY, [
       { identifier: ACTIVE_CALL_HANGUP, buttonTitle: 'נתק', options: { opensAppToForeground: false, isDestructive: true } },
     ]);
@@ -37,14 +40,14 @@ export async function showOngoingCallNotification(title: string, body: string): 
         autoDismiss: false,
         priority: Notifications.AndroidNotificationPriority.LOW,
       } as any,
-      trigger: { channelId: CHANNEL } as any,
+      trigger: (Platform.OS === 'android' ? { channelId: CHANNEL } : null) as any,
     });
     shown = true;
   } catch { /* the in-app call bar still works */ }
 }
 
 export async function dismissOngoingCallNotification(): Promise<void> {
-  if (Platform.OS !== 'android' || !shown) return;
+  if (!shown) return;
   shown = false;
   try {
     await Notifications.dismissNotificationAsync(ID);

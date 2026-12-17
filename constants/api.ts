@@ -345,6 +345,14 @@ export const ENDPOINTS = {
   CONVERT_CONTACT_TO_CUSTOMER: '/api/Customers/ConvertContactToCustomer',
   CONVERT_LEAD_TO_CUSTOMER: '/api/Customers/ConvertLeadToCustomer',
   SET_CUSTOMER_RECORD: '/api/Customers/SetRecordCustomer',
+  // Media of a customer (own files + folders, its contacts' files, WhatsApp media) - separate from the Media Manager
+  GET_CUSTOMER_MEDIA: '/api/Customers/GetCustomerMedia',
+  CREATE_CUSTOMER_MEDIA_FOLDER: '/api/Customers/CreateCustomerMediaFolder',
+  UPDATE_CUSTOMER_MEDIA_FOLDER: '/api/Customers/UpdateCustomerMediaFolder',
+  DELETE_CUSTOMER_MEDIA_FOLDER: '/api/Customers/DeleteCustomerMediaFolder',
+  MOVE_CUSTOMER_MEDIA: '/api/Customers/MoveCustomerMedia',
+  DELETE_CUSTOMER_MEDIA: '/api/Customers/DeleteCustomerMedia',
+  UPLOAD_CUSTOMER_MEDIA: '/api/Customers/UploadCustomerMedia',
 
   // Expenses (invoice files live in a private bucket; opened via short-lived signed links)
   GET_EXPENSES: '/api/Expenses/GetExpenses',

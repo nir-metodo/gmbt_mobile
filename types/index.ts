@@ -105,6 +105,8 @@ export interface Message {
   isInternal?: boolean;
   contextMessageId?: string;
   fromNumberId?: string;
+  // Id of the optimistic bubble the app sent this message under (saved by the server; lets the app match it exactly).
+  clientMessageId?: string;
   isHistory?: boolean;
   isForwarded?: boolean;
   location?: { latitude: number; longitude: number; name?: string; address?: string };
@@ -137,6 +139,9 @@ export interface Chat {
   ownerName?: string;
   tags?: string[];
   keys?: string[] | string;
+  // The customer (company) the contact belongs to - shown on the row when the Customers module is on.
+  customerId?: string;
+  customerEntityName?: string;
   leadStageName?: string;
   leadStageColor?: string;
   caseStageName?: string;

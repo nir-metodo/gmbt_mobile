@@ -5,7 +5,7 @@ public class CallUiModule: Module {
   public func definition() -> ModuleDefinition {
     Name("CallUi")
 
-    Events("onCallAnswered", "onCallEnded", "onCallMuted", "onVoipToken")
+    Events("onCallAnswered", "onCallEnded", "onCallMuted", "onCallHeld", "onVoipToken")
 
     OnCreate {
       CallUiCore.shared.start()
@@ -51,6 +51,12 @@ public class CallUiModule: Module {
 
     Function("endCall") { (callId: String?) -> Bool in
       CallUiCore.shared.endCalls(callId: callId)
+      return true
+    }
+
+    /// The call was put on hold / resumed inside the app: the system call follows (its Hold button and audio session).
+    Function("setHeld") { (callId: String?, held: Bool) -> Bool in
+      CallUiCore.shared.setHeld(callId: callId, held: held)
       return true
     }
   }

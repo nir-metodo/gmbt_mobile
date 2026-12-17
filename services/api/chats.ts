@@ -110,30 +110,51 @@ export const chatsApi = {
     userId?: string,
     fromNumberId?: string,
     contextMessageId?: string,
+    // Id of the optimistic bubble. The server saves it on the message, which lets the app (a) recognise a send whose response was
+    // lost instead of showing "failed" and (b) retry without the customer receiving the message twice.
+    clientMessageId?: string,
   ): Promise<any> {
-    const formData = new FormData();
-    formData.append('phoneNumber', to);
-    // WhatsApp reply: the backend sends the media as a reply to this message and stores the quote (same field the web uses)
-    if (contextMessageId) formData.append('ContextMessageId', contextMessageId);
-    formData.append('Org', organization);
-    formData.append('userId', userId || '');
-    formData.append('source', 'chat');
-    formData.append('caption', caption || '');
-    formData.append('fileName', file.name);
-    formData.append('file_type', file.type);
-    formData.append('file_length', String(file.size || 0));
-    if (fromNumberId) formData.append('fromNumberId', fromNumberId);
-    formData.append('File', {
-      uri: file.uri,
-      name: file.name,
-      type: file.type,
-    } as any);
-    const response = await axiosInstance.post(ENDPOINTS.CREATE_MEDIA_MESSAGE, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const post = async () => {
+      const formData = new FormData();
+      formData.append('phoneNumber', to);
+      // WhatsApp reply: the backend sends the media as a reply to this message and stores the quote (same field the web uses)
+      if (contextMessageId) formData.append('ContextMessageId', contextMessageId);
+      if (clientMessageId) formData.append('ClientMessageId', clientMessageId);
+      formData.append('Org', organization);
+      formData.append('userId', userId || '');
+      formData.append('source', 'chat');
+      formData.append('caption', caption || '');
+      formData.append('fileName', file.name);
+      formData.append('file_type', file.type);
+      formData.append('file_length', String(file.size || 0));
+      if (fromNumberId) formData.append('fromNumberId', fromNumberId);
+      formData.append('File', {
+        uri: file.uri,
+        name: file.name,
+        type: file.type,
+      } as any);
+      return axiosInstance.post(ENDPOINTS.CREATE_MEDIA_MESSAGE, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        skipCircuit: true,
+      } as any);
+    };
+
+    let response;
+    try {
+      response = await post();
+    } catch (err: any) {
+      // One automatic retry for a transient connection failure (no response / gateway error) - safe because the server
+      // ignores a second send that carries the same ClientMessageId. A timeout is NOT retried: the server may still be working on it.
+      const st = err?.response?.status;
+      const transient = (err?.isAxiosError && !err?.response && err?.code !== 'ECONNABORTED') || st === 502 || st === 503 || st === 504;
+      if (!clientMessageId || !transient) throw err;
+      await new Promise((r) => setTimeout(r, 1500));
+      response = await post();
+    }
     const data = response.data;
     if (data && data.Success === false) {
-      throw new Error(data.Message || 'Failed to send media message');
+      // The server reports a refusal in ErrorMessage (size limit, Meta rejection) or Message (account blocked / sender not allowed).
+      throw new Error(data.ErrorMessage || data.Message || 'Failed to send media message');
     }
     return data;
   },
