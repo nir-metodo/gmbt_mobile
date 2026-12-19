@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -42,8 +42,13 @@ import { cachedMedia, prefetchMedia } from '../../../../services/customerMediaCa
 import type { CustomerMediaData } from '../../../../services/api/customerMedia';
 import { hasPermission, type PermissionFeature } from '../../../../constants/permissions';
 import { placeSmartCall } from '../../../../utils/phoneCall';
+import { cleanPhoneNumber } from '../../../../utils/phoneNumber';
 import { formatCurrency, formatDate, formatDateTime, formatPhoneNumber, withAlpha } from '../../../../utils/formatters';
 import { borderRadius } from '../../../../constants/theme';
+import { CustomerLayerNav } from '../../../../components/customers/CustomerLayerNav';
+import { CustomerLinkedLayers } from '../../../../components/customers/CustomerLinkedLayers';
+import { useCustomerCalls, useCustomerLinkedItems } from '../../../../hooks/useCustomerLayers';
+import { EXTRA_LAYERS, isLinkedLayer, linkedLayerCount, type LayerKey } from '../../../../utils/customerLayers';
 
 type SectionKey = 'contacts' | 'leads' | 'quotes' | 'cases' | 'invoices' | 'orders' | 'tasks';
 
@@ -119,7 +124,12 @@ export default function CustomerDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [section, setSection] = useState<SectionKey>('contacts');
+  // The open layer of the customer card: one of the overview's records (`SECTIONS`) or one of the extra layers (payments, calls, meetings, documents, records).
+  const [layer, setLayer] = useState<LayerKey>('contacts');
+  const section: SectionKey = SECTIONS.some((s) => s.key === layer) ? (layer as SectionKey) : 'contacts'; // the record list below needs a record section even while an extra layer is open
+  const extraLayer = SECTIONS.some((s) => s.key === layer) ? null : (layer as 'payments' | 'calls' | 'meetings' | 'docs' | 'records');
+  const scrollRef = useRef<ScrollView>(null);
+  const layersY = useRef(0);
   const [editVisible, setEditVisible] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [addingNote, setAddingNote] = useState(false);
@@ -141,14 +151,54 @@ export default function CustomerDetailScreen() {
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  }, [load]);
-
   const customer = overview?.customer;
   const kpis = overview?.kpis;
+
+  // ---- the extra layers (payments / meetings / documents / records / calls): read when their layer opens, never with the overview ----
+  // The server matches them through the customer's contacts and through the ids of its leads, cases, quotes, invoices and orders.
+  const recordIds = useMemo(
+    () => (overview
+      ? ['leads', 'cases', 'quotes', 'invoices', 'orders'].flatMap((k) =>
+        (((overview as any)[k] as { id?: string }[]) || []).map((r) => r.id).filter((x): x is string => !!x))
+      : []),
+    [overview],
+  );
+  const contactsKey = useMemo(() => (overview?.contacts || []).map((c: any) => c.phoneNumber).join(','), [overview]);
+  /** Phones of the contacts + the customer's own, one entry per number (any format), for the calls layer. */
+  const phones = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    [...(overview?.contacts || []).map((c: any) => c.phoneNumber as string | undefined), overview?.customer?.phone].forEach((p) => {
+      const norm = cleanPhoneNumber(String(p || ''));
+      if (!norm || seen.has(norm)) return;
+      seen.add(norm);
+      out.push(String(p));
+    });
+    return out.slice(0, 12);
+  }, [overview]);
+  const linked = useCustomerLinkedItems({ active: isLinkedLayer(layer), org: organization, customerId: overview?.customer?.id ?? '', recordIds, contactsKey });
+  const callsLoad = useCustomerCalls({ active: layer === 'calls', org: organization, phones });
+  const can = useCallback((f: PermissionFeature) => hasPermission(user?.Permissions, user?.SecurityRole, f), [user]);
+  /** Layers the user may see at all (the phone log and the custom tables have their own permissions on the web). */
+  const layerAllowed = useCallback((l: LayerKey): boolean => {
+    switch (l) {
+      case 'calls': return can('phoneCalls');
+      case 'records': return can('customTables');
+      case 'docs': return can('esignature') || can('documentTemplates') || can('webForms') || can('formFlows');
+      default: return true;
+    }
+  }, [can]);
+
+  // Pull to refresh re-reads the card and the extra layer that is open (the others re-read when opened again).
+  const reloadLinked = linked.reload;
+  const reloadCalls = callsLoad.reload;
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    if (isLinkedLayer(layer)) reloadLinked();
+    else if (layer === 'calls') reloadCalls();
+    await load();
+    setRefreshing(false);
+  }, [load, layer, reloadLinked, reloadCalls]);
 
   // The customer's media is slow to read on the server: it is fetched quietly once the page is up, so the media screen opens already filled.
   const [mediaCount, setMediaCount] = useState<{ files: number; folders: number } | null>(null);
@@ -284,6 +334,20 @@ export default function CustomerDetailScreen() {
 
   const kpiCount = (key: SectionKey): number => (kpis ? (kpis as any)[key] ?? 0 : 0);
 
+  // ---- layer navigation (groups + the layers inside the open group) ----
+  const layerMeta = (l: LayerKey) => SECTIONS.find((s) => s.key === l) ?? EXTRA_LAYERS[l as keyof typeof EXTRA_LAYERS];
+  /** Number of items of a layer; undefined while an extra layer has not been read yet. */
+  const layerCount = (l: LayerKey): number | undefined => {
+    if (isLinkedLayer(l)) return linkedLayerCount(l, linked.items);
+    if (l === 'calls') return callsLoad.loaded ? callsLoad.calls.length : undefined;
+    return kpiCount(l as SectionKey);
+  };
+  /** A KPI chip / group tap: open the layer and bring the card into view (it sits below the header, media and KPI rows). */
+  const openLayer = (l: LayerKey, scroll = false) => {
+    setLayer(l);
+    if (scroll) scrollRef.current?.scrollTo({ y: Math.max(0, layersY.current - 8), animated: true });
+  };
+
   const sectionRows: Record<string, any>[] = (overview ? ((overview as any)[section] as Record<string, any>[]) : null) || NO_ROWS;
   const activeDef = SECTIONS.find((s) => s.key === section)!;
   const rowsClickable = canOpen(activeDef);
@@ -367,6 +431,27 @@ export default function CustomerDetailScreen() {
     </Pressable>
   );
 
+  // Who to call / write to: the customer's own number, else the primary contact, else the first contact.
+  const firstContactPhone = String((overview.contacts?.[0] as any)?.phoneNumber || '');
+  const callPhone = customer.phone || customer.primaryContactPhone || firstContactPhone;
+  const chatPhone = can('chats') ? cleanPhoneNumber(customer.primaryContactPhone || firstContactPhone || customer.phone || '') : '';
+  // Back in the chat returns to THIS customer (returnTo); the screen stays mounted in its tab.
+  const openChat = (phone: string) => router.push({
+    pathname: '/(tabs)/chats/[phoneNumber]',
+    params: { phoneNumber: phone, returnTo: `/(tabs)/more/customers/${customer.id}` },
+  } as any);
+
+  const quickAction = (icon: string, label: string, color: string, onPress: () => void) => (
+    <Pressable
+      key={label}
+      onPress={onPress}
+      style={[styles.quickAction, { backgroundColor: withAlpha(color, 0.12) }]}
+    >
+      <MaterialCommunityIcons name={icon as any} size={18} color={color} />
+      <Text style={{ color, fontWeight: '700', fontSize: 13 }} numberOfLines={1}>{label}</Text>
+    </Pressable>
+  );
+
   const moneyKpis: { label: string; value: number | undefined }[] = [
     { label: t('customers.kpiQuotesWon'), value: kpis?.quotesWonTotal },
     { label: t('customers.kpiInvoicesTotal'), value: kpis?.invoicesTotal },
@@ -395,6 +480,7 @@ export default function CustomerDetailScreen() {
       />
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[CUSTOMER_COLOR]} />}
@@ -438,6 +524,16 @@ export default function CustomerDetailScreen() {
           {customer.ownerName ? infoRow('account-tie-outline', t('customers.owner'), customer.ownerName) : null}
           {customer.customerSince ? infoRow('calendar-check-outline', t('customers.customerSince'), formatDate(customer.customerSince)) : null}
           {customer.notes ? infoRow('note-text-outline', t('customers.notes'), customer.notes) : null}
+
+          {/* One-tap contact: call, WhatsApp chat (primary contact), e-mail */}
+          {callPhone || chatPhone || customer.email ? (
+            <View style={[styles.quickRow, { flexDirection }]}>
+              {callPhone ? quickAction('phone', t('customers.actCall'), '#2e6155', () =>
+                placeSmartCall({ phoneNumber: callPhone, organization, user, customerName: customer.name })) : null}
+              {chatPhone ? quickAction('whatsapp', t('customers.actChat'), '#16A34A', () => openChat(chatPhone)) : null}
+              {customer.email ? quickAction('email-outline', t('customers.actEmail'), '#2563EB', () => Linking.openURL(`mailto:${customer.email}`)) : null}
+            </View>
+          ) : null}
         </Surface>
 
         {/* Custom field sections (the cards carry their own horizontal margin; the list already has padding) */}
@@ -450,8 +546,8 @@ export default function CustomerDetailScreen() {
           {SECTIONS.map((s) => (
             <Pressable
               key={s.key}
-              onPress={() => setSection(s.key)}
-              style={[styles.kpiChip, { backgroundColor: withAlpha(s.color, 0.1), borderColor: section === s.key ? s.color : 'transparent' }]}
+              onPress={() => openLayer(s.key, true)}
+              style={[styles.kpiChip, { backgroundColor: withAlpha(s.color, 0.1), borderColor: layer === s.key ? s.color : 'transparent' }]}
             >
               <MaterialCommunityIcons name={s.icon as any} size={16} color={s.color} />
               <Text style={{ color: s.color, fontWeight: '700' }}>{kpiCount(s.key)}</Text>
@@ -495,15 +591,35 @@ export default function CustomerDetailScreen() {
           </Surface>
         </Pressable>
 
-        {/* Linked records */}
-        <Surface style={[styles.card, { backgroundColor: theme.colors.surface, padding: 0, overflow: 'hidden' }]} elevation={1}>
-          <StatusFilterBar
-            options={SECTIONS.map((s) => ({ key: s.key, label: t(s.labelKey), color: s.color, count: kpiCount(s.key) }))}
-            value={section}
-            onChange={(k) => setSection(k as SectionKey)}
+        {/* Everything tied to the customer, in groups: people / sales / finance / communication / files / work */}
+        <Surface
+          style={[styles.card, { backgroundColor: theme.colors.surface, padding: 0, overflow: 'hidden' }]}
+          elevation={1}
+          onLayout={(e) => { layersY.current = e.nativeEvent.layout.y; }}
+        >
+          <CustomerLayerNav
+            layer={layer}
+            onChange={(l) => openLayer(l)}
+            allowed={layerAllowed}
+            count={layerCount}
+            label={(l) => t(layerMeta(l).labelKey)}
+            color={(l) => layerMeta(l).color}
+            groupLabel={(k) => t(k)}
           />
 
-          {showToolbar ? (
+          {extraLayer ? (
+            <CustomerLinkedLayers
+              layer={extraLayer}
+              color={layerMeta(extraLayer).color}
+              org={organization}
+              linked={linked}
+              calls={callsLoad}
+              canOpenEsign={can('esignature')}
+              hasPhones={phones.length > 0}
+            />
+          ) : null}
+
+          {!extraLayer && showToolbar ? (
             <>
               {/* Same search + sort + chips as the customers list: one search box, a sort menu, and the status / stage as chips. */}
               <ListToolbar
@@ -537,7 +653,7 @@ export default function CustomerDetailScreen() {
             </>
           ) : null}
 
-          {sectionRows.length === 0 ? (
+          {extraLayer ? null : sectionRows.length === 0 ? (
             <Text style={{ textAlign: 'center', color: theme.colors.onSurfaceVariant, padding: 24 }}>{t('customers.noRecords')}</Text>
           ) : shownRows.length === 0 ? (
             <Text style={{ textAlign: 'center', color: theme.colors.onSurfaceVariant, padding: 24 }}>{t('customers.noMatch')}</Text>
@@ -569,6 +685,15 @@ export default function CustomerDetailScreen() {
                       </View>
                     ) : null}
                   </View>
+                  {section === 'contacts' && can('chats') && row.phoneNumber ? (
+                    <Pressable
+                      onPress={() => openChat(cleanPhoneNumber(String(row.phoneNumber)))}
+                      hitSlop={8}
+                      style={[styles.rowChat, { backgroundColor: withAlpha('#16A34A', 0.12) }]}
+                    >
+                      <MaterialCommunityIcons name="whatsapp" size={18} color="#16A34A" />
+                    </Pressable>
+                  ) : null}
                   {rowsClickable ? (
                     <MaterialCommunityIcons
                       name={textAlign === 'right' ? 'chevron-left' : 'chevron-right'}
@@ -581,7 +706,7 @@ export default function CustomerDetailScreen() {
               );
             })
           )}
-          {shownRows.length > PAGE_SIZE ? (
+          {!extraLayer && shownRows.length > PAGE_SIZE ? (
             <ListPaginationFooter
               count={recordsWindow.count}
               total={shownRows.length}
@@ -685,6 +810,9 @@ const styles = StyleSheet.create({
   badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
   badgeText: { fontSize: 11, fontWeight: '700' },
   infoRow: { alignItems: 'center', gap: 8, paddingVertical: 5 },
+  quickRow: { gap: 8, marginTop: 10 },
+  quickAction: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 42, borderRadius: 12 },
+  rowChat: { width: 34, height: 34, borderRadius: 17, justifyContent: 'center', alignItems: 'center' },
   kpiRow: { gap: 8, paddingBottom: 12 },
   kpiChip: {
     flexDirection: 'row', alignItems: 'center', gap: 6,

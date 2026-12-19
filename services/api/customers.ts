@@ -77,6 +77,65 @@ export interface CustomerKpis {
   ordersTotal: number;
 }
 
+/** Digital signature or filled document form (`kind`) tied to the customer's contacts / records. */
+export interface LinkedDocument {
+  id: string;
+  kind: 'signature' | 'form';
+  name: string;
+  templateId?: string;
+  status: string;
+  createdAt?: string;
+  completedAt?: string;
+  relatedName?: string;
+  signers?: { name?: string; phone?: string; email?: string; status?: string }[];
+}
+export interface LinkedGeneratedDoc { id: string; name: string; format?: string; source?: string; createdAt?: string; documentUrl?: string }
+export interface LinkedWebForm { id: string; formId: string; formTitle: string; submittedAt?: string }
+export interface LinkedFlowRun { id: string; flowName?: string; status?: string; startedAt?: string; completedAt?: string; answers?: Record<string, string> }
+export interface LinkedMeeting {
+  id: string;
+  title: string;
+  startDate?: string;
+  startTime?: string;
+  endTime?: string;
+  allDay?: boolean;
+  location?: string;
+  status?: string;
+  linkedType?: string;
+  linkedName?: string;
+}
+export interface LinkedPayment {
+  id: string;
+  amount?: number | string;
+  status?: string;
+  description?: string;
+  provider?: string;
+  entityType?: string;
+  linkedRecordType?: string;
+  linkedRecordName?: string;
+  invoiceNumber?: string;
+  createdAt?: unknown;
+  paidAt?: unknown;
+}
+export interface LinkedTableGroup {
+  tableId: string;
+  tableName?: string;
+  tableIcon?: string;
+  records: { id: string; name?: string; createdOn?: string }[];
+}
+/** Everything else tied to a customer (read once, when a "documents / meetings / payments / records" layer opens). */
+export interface CustomerLinkedItems {
+  documents: LinkedDocument[];
+  generated: LinkedGeneratedDoc[];
+  webForms: LinkedWebForm[];
+  flows: LinkedFlowRun[];
+  meetings: LinkedMeeting[];
+  payments: LinkedPayment[];
+  records: LinkedTableGroup[];
+  /** Sections the server could not read (the rest is still returned). */
+  errors: string[];
+}
+
 export interface CustomerOverview {
   customer: Customer;
   contacts: CustomerContactRow[];
@@ -174,6 +233,26 @@ export const customersApi = {
       invoices: arr(o?.invoices),
       orders: arr(o?.orders),
       tasks: arr(o?.tasks),
+    };
+  },
+
+  /**
+   * Documents / signatures / forms / meetings / payments / custom-table records tied to the customer. None of those collections stores a customerId:
+   * the server matches them through the customer's contacts and through `recordIds` (ids of its leads, cases, quotes, invoices, orders).
+   * It reads several collections, so call it when one of those layers opens - not with the overview.
+   */
+  async getLinkedItems(organization: string, customerId: string, recordIds: string[]): Promise<CustomerLinkedItems> {
+    const res = await axiosInstance.post(ENDPOINTS.GET_CUSTOMER_LINKED_ITEMS, { organization, customerId, recordIds });
+    const i = unwrap<{ items?: Partial<CustomerLinkedItems> }>(res.data).items || {};
+    return {
+      documents: arr(i.documents),
+      generated: arr(i.generated),
+      webForms: arr(i.webForms),
+      flows: arr(i.flows),
+      meetings: arr(i.meetings),
+      payments: arr(i.payments),
+      records: arr<LinkedTableGroup>(i.records).map((g) => ({ ...g, records: arr(g.records) })),
+      errors: arr<string>(i.errors),
     };
   },
 

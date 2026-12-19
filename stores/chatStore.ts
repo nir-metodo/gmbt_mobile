@@ -100,6 +100,13 @@ function chatTimeMs(chat: Chat): number {
   return Number.isFinite(t) ? t : 0;
 }
 
+// The time a contact sorts by in the chat list = its last message (`lastMessageTime`, else `time`). NEVER `modifiedOn`: a contact record is
+// also touched by things that are not conversations (the host-customer sync, owner / tag / customer edits, imports), and a contact with no
+// message yet would then jump to the top of the list. Same rule as the web chat list (Sidebar: lastMessageTime || time).
+function contactChatTime(c: any): string {
+  return c.lastMessageTime || c.LastMessageTime || c.time || '';
+}
+
 function sortChatsDesc(list: Chat[]): Chat[] {
   return [...list].sort((a, b) => chatTimeMs(b) - chatTimeMs(a));
 }
@@ -277,7 +284,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           phoneNumber: c.phoneNumber || c.PhoneNumber || (isKeyedChat(c.id) ? c.id : ''),
           contactName: c.name || c.Name || c.phoneNumber || c.PhoneNumber || '',
           lastMessage: c.lastMessage || c.LastMessage || '',
-          lastMessageTime: c.lastMessageTime || c.LastMessageTime || c.time || c.modifiedOn || '',
+          lastMessageTime: contactChatTime(c),
           unreadCount: c.isRead === false ? 1 : 0,
           isRead: c.isRead,
           profilePicture: c.photoURL || c.ProfilePicture || null,
@@ -335,7 +342,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
             phoneNumber: c.phoneNumber || c.PhoneNumber || (isKeyedChat(c.id) ? c.id : ''),
             contactName: c.name || c.Name || c.phoneNumber || c.PhoneNumber || '',
             lastMessage: c.lastMessage || c.LastMessage || '',
-            lastMessageTime: c.lastMessageTime || c.LastMessageTime || c.time || c.modifiedOn || '',
+            lastMessageTime: contactChatTime(c),
             unreadCount: c.isRead === false ? 1 : 0,
             isRead: c.isRead,
             profilePicture: c.photoURL || c.ProfilePicture || null,

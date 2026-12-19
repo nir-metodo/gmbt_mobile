@@ -334,6 +334,7 @@ export const ENDPOINTS = {
   SEARCH_CUSTOMERS: '/api/Customers/SearchCustomers',
   GET_CUSTOMER: '/api/Customers/GetCustomer',
   GET_CUSTOMER_OVERVIEW: '/api/Customers/GetCustomerOverview',
+  GET_CUSTOMER_LINKED_ITEMS: '/api/Customers/GetCustomerLinkedItems',
   GET_CUSTOMER_CONTACTS: '/api/Customers/GetCustomerContacts',
   GET_CUSTOMER_SETTINGS: '/api/Customers/GetCustomerSettings',
   CREATE_CUSTOMER: '/api/Customers/CreateCustomer',
