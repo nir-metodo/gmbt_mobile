@@ -76,8 +76,8 @@ export default {
     tooManyAttempts: 'Too many login attempts. Please try again in a few minutes.',
     networkError: 'Network connection problem. Please check your internet and try again.',
     trialExpired: 'Your organization\'s trial period has expired. Please contact your account administrator.',
-    accountSuspended: 'Account has been suspended. Please contact your organization administrator.',
-    accountCancelled: 'Your organization\'s account has been cancelled. Please contact your administrator or support.',
+    accountSuspended: 'Account has been suspended and temporarily disconnected: no messages are sent from it and sign-in is blocked. Please contact your organization administrator.',
+    accountCancelled: 'Your organization\'s account has been cancelled and disconnected: no more messages are sent from it and sign-in is blocked. Please contact your administrator or support.',
     companionNotice: 'Enterprise-only companion app for Gambot CRM.\nAccess requires an organization account provisioned by your administrator.\nNo individual purchase or subscription available.\nAll accounts are managed by your organization.',
   },
   tabs: {

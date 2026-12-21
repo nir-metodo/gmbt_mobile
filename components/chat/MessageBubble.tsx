@@ -411,8 +411,9 @@ function MessageBubbleInner({
     const t = rawType.toLowerCase();
     if (t === 'image' || t.startsWith('image/')) return 'image';
     if (t === 'video' || t.startsWith('video/')) return 'video';
-    if (t === 'audio' || t.startsWith('audio/')) return 'audio';
-    if (t === 'document' || t.startsWith('application/') || t === 'file') return 'document';
+    if (t === 'audio' || t.startsWith('audio/') || t === 'voice' || t === 'ptt') return 'audio';
+    // Outbound sends store only the MIME family ("application", "text"), not "application/pdf" / "text/plain".
+    if (t === 'document' || t === 'application' || t === 'file' || t.startsWith('application/') || t.startsWith('text/')) return 'document';
     if (t === 'sticker') return 'image';
     if ((t === 'media' || t === 'text' || t === '') && mediaUrl) {
       const ext = (mediaUrl.split('?')[0].split('.').pop() || '').toLowerCase();
@@ -433,6 +434,7 @@ function MessageBubbleInner({
       if (DOC_EXTS.includes(fext)) return 'document';
       // A named attachment with no image/video/audio hint is far more likely a document.
       if (message.fileName) return 'document';
+      if (t === 'text') return 'document';
       return 'image';
     }
     return t;
@@ -845,6 +847,15 @@ function MessageBubbleInner({
             useNativeControls
           />
         )}
+        {!headerType && headerMedia && (
+          <Pressable onPress={() => Linking.openURL(headerMedia).catch(() => {})}>
+            <View style={[styles.docContainer, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#f0f4f0' }]}>
+              <MaterialCommunityIcons name="file-document-outline" size={22} color={theme.colors.primary} />
+              <Text style={{ color: textColor, fontSize: 13, flex: 1 }}>{message.fileName || 'Document'}</Text>
+              <MaterialCommunityIcons name="download" size={18} color={theme.colors.primary} />
+            </View>
+          </Pressable>
+        )}
         {headerType === 'DOCUMENT' && headerMedia && (
           <Pressable onPress={() => headerMedia && Linking.openURL(headerMedia).catch(() => {})}>
             <View style={[styles.docContainer, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#f0f4f0' }]}>
@@ -1016,14 +1027,18 @@ function MessageBubbleInner({
   };
 
   const renderLocation = () => {
-    const loc = message.location || (message as any).locationData;
-    if (!loc) return null;
-    const { latitude, longitude, name, address } = loc;
-    const mapUrl = `https://maps.googleapis.com/maps/api/staticmap?center=${latitude},${longitude}&zoom=15&size=300x150&markers=color:red%7C${latitude},${longitude}&key=AIzaSyBwXDO&style=feature:all`;
-    const mapsLink = `https://maps.google.com/?q=${latitude},${longitude}`;
+    const raw = message.location || (message as any).locationData;
+    const extra = message as any;
+    const latitude = Number(raw?.latitude ?? extra.latitude);
+    const longitude = Number(raw?.longitude ?? extra.longitude);
+    const name = raw?.name || extra.locationName || '';
+    const address = raw?.address || extra.locationAddress || '';
+    const hasCoords = Number.isFinite(latitude) && Number.isFinite(longitude);
+    const mapsLink = extra.locationUrl || (hasCoords ? `https://maps.google.com/?q=${latitude},${longitude}` : '');
+    if (!mapsLink && !name && !address) return null;
 
     return (
-      <Pressable onPress={() => Linking.openURL(mapsLink).catch(() => {})}>
+      <Pressable onPress={() => { if (mapsLink) Linking.openURL(mapsLink).catch(() => {}); }}>
         <View style={[styles.locationContainer, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#f0f9f4' }]}>
           <View style={styles.locationMapPlaceholder}>
             <MaterialCommunityIcons name="map-marker" size={32} color="#E53935" />
@@ -1040,7 +1055,9 @@ function MessageBubbleInner({
           {!name && !address && (
             <View style={styles.locationInfo}>
               <Text style={[styles.locationName, { color: textColor }]}>{t('chats.location', 'מיקום')}</Text>
-              <Text style={[styles.locationAddress, { color: timeColor }]}>{`${latitude.toFixed(5)}, ${longitude.toFixed(5)}`}</Text>
+              {hasCoords ? (
+                <Text style={[styles.locationAddress, { color: timeColor }]}>{`${latitude.toFixed(5)}, ${longitude.toFixed(5)}`}</Text>
+              ) : null}
             </View>
           )}
         </View>
@@ -1231,7 +1248,7 @@ function MessageBubbleInner({
 
         {(message.type === 'template' || (message as any).messageType === 'template') ? (
           renderTemplate()
-        ) : msgType === 'location' ? (
+        ) : msgType === 'location' && (message.location || (message as any).locationData || (message as any).latitude != null || (message as any).locationUrl) ? (
           renderLocation()
         ) : (message.contacts || (message as any).contactsList) ? (
           renderContacts()
@@ -1246,7 +1263,7 @@ function MessageBubbleInner({
             {(message.text || message.body || message.caption) ? (() => {
               const txt = (message.caption || message.text || message.body || '').replace(/\\n/g, '\n').trim();
               const isMediaPlaceholder = ['image', 'video', 'audio', 'document'].includes(msgType) && mediaUrl &&
-                /^(תמונה|סרטון|וידאו|אודיו|מסמך|קובץ|image|video|audio|document|photo|sticker|file)$/i.test(txt);
+                /^(תמונה|סרטון|וידאו|אודיו|הודעה קולית|מדבקה|מסמך|קובץ|image|video|audio|document|photo|sticker|file)$/i.test(txt);
               if (isMediaPlaceholder) return null;
               return (
                 <Text style={[styles.body, { color: textColor }]}>
