@@ -49,6 +49,9 @@ export interface Contact {
   keys?: string[] | string;
   ownerId?: string;
   ownerName?: string;
+  // Shared contact ownership: more people who own the contact. An array from GetContactById; the list API sends "a,b".
+  coOwnerIds?: string[] | string;
+  coOwnerNames?: string[] | string;
   organization?: string;
   createdOn?: string;
   modifiedOn?: string;
@@ -180,6 +183,9 @@ export interface Lead {
   owner?: string;
   ownerId?: string;
   ownerName?: string;
+  /** Additional owners of the lead (they see it even with "own" data visibility). Same fields as the web lead form. */
+  coOwnerIds?: string[];
+  coOwnerNames?: string[];
   description?: string;
   expectedCloseDate?: string;
   nextFollowUp?: string;

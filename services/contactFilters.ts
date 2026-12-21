@@ -289,8 +289,10 @@ export function buildContactWhere(
   }
 
   if (ctx.scopeOwnerId) {
-    where.push('ownerId = ?');
-    params.push(ctx.scopeOwnerId);
+    // Own visibility: the contacts I own, plus the ones I co-own (shared contact ownership: coOwnerIds is an array, or "a,b" when it came
+    // from the list API - the user id is a long unique id, so a substring match is exact in practice).
+    where.push("(ownerId = ? OR COALESCE(json_extract(data,'$.coOwnerIds'),'') LIKE ? ESCAPE '\\')");
+    params.push(ctx.scopeOwnerId, `%${likeEscape(ctx.scopeOwnerId)}%`);
   }
 
   // Owner group: mine / unassigned / named owners are OR-ed together.

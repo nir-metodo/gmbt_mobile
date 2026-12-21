@@ -246,6 +246,7 @@ export default function LeadDetailScreen() {
   const [orgUsers, setOrgUsers] = useState<OrgUser[]>([]);
   const [orgUsersLoading, setOrgUsersLoading] = useState(false);
   const [ownerPickerExpanded, setOwnerPickerExpanded] = useState(false);
+  const [coOwnerPickerExpanded, setCoOwnerPickerExpanded] = useState(false);
   const [noteModalVisible, setNoteModalVisible] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [noteAttachment, setNoteAttachment] = useState<NoteAttachment | null>(null);
@@ -864,6 +865,7 @@ export default function LeadDetailScreen() {
   const handleDiscard = useCallback(() => {
     Keyboard.dismiss();
     setOwnerPickerExpanded(false);
+    setCoOwnerPickerExpanded(false);
     setFollowUpTemplateExpanded(false);
     if (lead) {
       setForm({ ...lead });
@@ -955,6 +957,29 @@ export default function LeadDetailScreen() {
     },
     [],
   );
+
+  const loadOrgUsers = useCallback(() => {
+    if (!organization || orgUsers.length > 0 || orgUsersLoading) return;
+    setOrgUsersLoading(true);
+    usersApi.getAll(organization).then((u) => setOrgUsers(u)).catch(() => {}).finally(() => setOrgUsersLoading(false));
+  }, [organization, orgUsers.length, orgUsersLoading]);
+
+  // Additional owners (coOwnerIds / coOwnerNames - the same two array fields the web lead form saves). They are saved
+  // with the rest of the form (the unsaved-changes bar), like every other lead field.
+  const coOwnerIdList: string[] = Array.isArray(form.coOwnerIds) ? form.coOwnerIds : [];
+  const coOwnerNameList: string[] = Array.isArray(form.coOwnerNames) ? form.coOwnerNames : [];
+  const toggleCoOwner = useCallback((uid: string, uname: string) => {
+    if (!uid) return;
+    setForm((prev) => {
+      const ids = Array.isArray(prev.coOwnerIds) ? prev.coOwnerIds : [];
+      const names = Array.isArray(prev.coOwnerNames) ? prev.coOwnerNames : [];
+      const at = ids.indexOf(uid);
+      if (at >= 0) {
+        return { ...prev, coOwnerIds: ids.filter((_, i) => i !== at), coOwnerNames: names.filter((_, i) => i !== at) };
+      }
+      return { ...prev, coOwnerIds: [...ids, uid], coOwnerNames: [...ids.map((_, i) => names[i] || ''), uname] };
+    });
+  }, []);
 
   if (!lead && !isNew) {
     return (
@@ -1816,7 +1841,21 @@ export default function LeadDetailScreen() {
                     <Pressable
                       key={u.uID || u.userId || u.id}
                       style={[{ padding: 12, flexDirection, alignItems: 'center', gap: 8, backgroundColor: (u.uID || u.userId || u.id) === form.ownerId ? `${theme.colors.primary}15` : 'transparent' }]}
-                      onPress={() => { setForm((prev) => ({ ...prev, ownerId: u.uID || u.userId || u.id || '', ownerName: u.userName || u.fullname || u.name || '' })); setOwnerPickerExpanded(false); }}
+                      onPress={() => {
+                        const newOwnerId = u.uID || u.userId || u.id || '';
+                        setForm((prev) => {
+                          // The new primary owner must not stay in the additional-owners list.
+                          const ids = Array.isArray(prev.coOwnerIds) ? prev.coOwnerIds : [];
+                          const names = Array.isArray(prev.coOwnerNames) ? prev.coOwnerNames : [];
+                          const next: Partial<Lead> = { ...prev, ownerId: newOwnerId, ownerName: u.userName || u.fullname || u.name || '' };
+                          if (ids.includes(newOwnerId)) {
+                            next.coOwnerIds = ids.filter((cid) => cid !== newOwnerId);
+                            next.coOwnerNames = names.filter((_, i) => ids[i] !== newOwnerId);
+                          }
+                          return next;
+                        });
+                        setOwnerPickerExpanded(false);
+                      }}
                     >
                       <MaterialCommunityIcons name="account" size={16} color={(u.uID || u.userId || u.id) === form.ownerId ? theme.colors.primary : theme.colors.onSurfaceVariant} />
                       <Text variant="bodySmall" style={{ color: (u.uID || u.userId || u.id) === form.ownerId ? theme.colors.primary : theme.colors.onSurface, fontWeight: (u.uID || u.userId || u.id) === form.ownerId ? '700' : '400' }}>
@@ -1824,6 +1863,61 @@ export default function LeadDetailScreen() {
                       </Text>
                     </Pressable>
                   ))}
+                </View>
+              )}
+              {/* Co-owners - additional owners of the lead (see the lead even with "own" data visibility). */}
+              <Pressable
+                onPress={() => { setCoOwnerPickerExpanded((v) => !v); loadOrgUsers(); }}
+                style={{
+                  borderWidth: 1,
+                  borderRadius: 4,
+                  borderColor: coOwnerPickerExpanded ? theme.colors.primary : theme.colors.outline,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  backgroundColor: theme.colors.surface,
+                  marginBottom: 14,
+                }}
+              >
+                <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 2 }}>
+                  {t('contacts.coOwners', 'בעלים משותפים')}
+                </Text>
+                <View style={[{ flexDirection, alignItems: 'center', gap: 8 }]}>
+                  <MaterialCommunityIcons name="account-multiple" size={16} color={theme.colors.onSurfaceVariant} />
+                  <Text variant="bodyMedium" style={{ flex: 1, color: coOwnerIdList.length ? theme.colors.onSurface : theme.colors.onSurfaceVariant, textAlign }}>
+                    {orgUsersLoading
+                      ? (t('common.loading') || 'טוען...')
+                      : (coOwnerIdList.length
+                        ? coOwnerIdList.map((cid, i) => coOwnerNameList[i] || orgUsers.find((u) => (u.uID || u.userId || u.id) === cid)?.userName || cid).join(', ')
+                        : t('contacts.selectCoOwners', 'בחר בעלים משותפים'))}
+                  </Text>
+                  <MaterialCommunityIcons name={coOwnerPickerExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={theme.colors.onSurfaceVariant} />
+                </View>
+              </Pressable>
+              {coOwnerPickerExpanded && (
+                <View style={{ borderWidth: 1, borderColor: theme.colors.outline, borderRadius: 4, marginTop: -14, marginBottom: 14, overflow: 'hidden' }}>
+                  {orgUsers
+                    .filter((u) => (u.uID || u.userId || u.id || '') !== form.ownerId)
+                    .map((u) => {
+                      const uid = u.uID || u.userId || u.id || '';
+                      const uname = u.userName || u.fullname || u.name || '';
+                      const selected = coOwnerIdList.includes(uid);
+                      return (
+                        <Pressable
+                          key={uid}
+                          style={[{ padding: 12, flexDirection, alignItems: 'center', gap: 8, backgroundColor: selected ? `${theme.colors.primary}15` : 'transparent' }]}
+                          onPress={() => toggleCoOwner(uid, uname)}
+                        >
+                          <MaterialCommunityIcons
+                            name={selected ? 'checkbox-marked' : 'checkbox-blank-outline'}
+                            size={18}
+                            color={selected ? theme.colors.primary : theme.colors.onSurfaceVariant}
+                          />
+                          <Text variant="bodySmall" style={{ color: selected ? theme.colors.primary : theme.colors.onSurface, fontWeight: selected ? '700' : '400' }}>
+                            {uname}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
                 </View>
               )}
 

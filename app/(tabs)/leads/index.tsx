@@ -253,6 +253,25 @@ function LeadTaskBadge({
 
 const OWNER_COLORS = ['#2e6155', '#3b82f6', '#9C27B0', '#f59e0b', '#06b6d4', '#ef4444', '#8b5cf6', '#10b981'];
 
+// How many additional owners (coOwnerIds) a lead has, excluding the primary owner - shown as "+N" next to the avatar.
+function coOwnerCount(lead: any): number {
+  const raw = lead?.coOwnerIds;
+  const ids: string[] = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : [];
+  return ids.filter((id) => id && id !== lead?.ownerId).length;
+}
+
+// Owner avatar plus a small "+N" when the lead has additional owners.
+function LeadOwner({ lead, theme, size = 22 }: { lead: any; theme: any; size?: number }) {
+  const extra = coOwnerCount(lead);
+  if (!extra) return <OwnerAvatar name={lead?.ownerName} theme={theme} size={size} />;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+      <OwnerAvatar name={lead?.ownerName} theme={theme} size={size} />
+      <Text style={{ fontSize: 11, fontWeight: '700', color: theme.colors.onSurfaceVariant }}>+{extra}</Text>
+    </View>
+  );
+}
+
 // Compact owner avatar (initials on a stable per-name color); a dashed placeholder when unassigned.
 function OwnerAvatar({ name, theme, size = 22 }: { name?: string; theme: any; size?: number }) {
   if (!name) {
@@ -1605,7 +1624,7 @@ export default function LeadsListScreen() {
                 {activity}
               </Text>
             ) : null}
-            <OwnerAvatar name={(item as any).ownerName} theme={theme} />
+            <LeadOwner lead={item} theme={theme} />
           </View>
         </View>
 
@@ -1696,7 +1715,7 @@ export default function LeadsListScreen() {
               </View>
             ) : null}
             <View style={{ flex: 1 }} />
-            <OwnerAvatar name={(item as any).ownerName} theme={theme} />
+            <LeadOwner lead={item} theme={theme} />
           </View>
         </Pressable>
       );

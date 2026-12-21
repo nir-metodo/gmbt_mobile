@@ -54,6 +54,8 @@ export interface AiUsage {
   used: number;
   limit: number;
   unit?: string;
+  /** Free trial without a card: used/limit are the lifetime trial AI replies, not plan credits. */
+  isTrial?: boolean;
 }
 
 export async function fetchMessagesHeadline(s: DashboardScope): Promise<{ messages: MessagesHeadline | null; aiUsage: AiUsage | null }> {

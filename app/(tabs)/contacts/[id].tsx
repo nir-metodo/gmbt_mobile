@@ -81,6 +81,19 @@ function extractTags(keys: string[] | string | undefined): string[] {
   return [];
 }
 
+// Shared contact ownership: the server sends the co-owner lists as arrays (GetContactById) or as "a,b" (list API) - accept both.
+function toList(v: unknown): string[] {
+  const arr = Array.isArray(v) ? v : String(v ?? '').split(',');
+  return arr.map((x) => String(x ?? '').trim()).filter(Boolean);
+}
+
+// The co-owner lists are saved on their own (handleCoOwnerToggle). A normal save must not re-send the copy that was loaded with the
+// form - it could overwrite a list somebody else changed in the meantime.
+function withoutCoOwners<T extends Record<string, any>>(f: T): Omit<T, 'coOwnerIds' | 'coOwnerNames'> {
+  const { coOwnerIds: _ids, coOwnerNames: _names, ...rest } = f as any;
+  return rest;
+}
+
 const EMPTY_CONTACT: Partial<Contact> = {
   name: '',
   phoneNumber: '',
@@ -150,6 +163,10 @@ export default function ContactDetailScreen() {
   const [orgUsers, setOrgUsers] = useState<any[]>([]);
   const [orgUsersLoading, setOrgUsersLoading] = useState(false);
   const [ownerPickerExpanded, setOwnerPickerExpanded] = useState(false);
+  // Shared contact ownership (co-owners): kept apart from `form` so the autosave never re-sends them.
+  const [coOwners, setCoOwners] = useState<{ ids: string[]; names: string[] }>({ ids: [], names: [] });
+  const [coOwnerPickerExpanded, setCoOwnerPickerExpanded] = useState(false);
+  const [coOwnersSaving, setCoOwnersSaving] = useState(false);
   const [flagSaving, setFlagSaving] = useState(false);
   const [addTaskVisible, setAddTaskVisible] = useState(false);
   const [quickActionsVisible, setQuickActionsVisible] = useState(false);
@@ -179,6 +196,7 @@ export default function ContactDetailScreen() {
           setFetchedContact(c);
           setForm({ ...c });
           setFormTags(extractTags(c.keys));
+          setCoOwners({ ids: toList(c.coOwnerIds), names: toList(c.coOwnerNames) });
         }
       }).catch(() => {}).finally(() => setLoadingContact(false));
     }
@@ -192,6 +210,7 @@ export default function ContactDetailScreen() {
         setFetchedContact(c);
         setForm({ ...c });
         setFormTags(extractTags(c.keys));
+        setCoOwners({ ids: toList(c.coOwnerIds), names: toList(c.coOwnerNames) });
       }
     } catch {
       // keep existing data on failure
@@ -535,7 +554,7 @@ export default function ContactDetailScreen() {
     try {
       // Normalize to WhatsApp format on save too (safety net), matching the web.
       const normalizedPhone = cleanPhoneNumber(form.phoneNumber || '');
-      const formData = { ...form, phoneNumber: normalizedPhone, keys: formTags.length > 0 ? formTags.join('#') : '' };
+      const formData = { ...withoutCoOwners(form), phoneNumber: normalizedPhone, keys: formTags.length > 0 ? formTags.join('#') : '' };
       const userId = user?.userId || user?.uID || '';
       const userName = user?.fullname || user?.name || 'Gambot';
       if (isNew) {
@@ -589,7 +608,7 @@ export default function ContactDetailScreen() {
     savingRef.current = true;
     setAutoSaveState('saving');
     try {
-      const formData = { ...f, phoneNumber: normalizedPhone, keys: tg.length > 0 ? tg.join('#') : '' };
+      const formData = { ...withoutCoOwners(f), phoneNumber: normalizedPhone, keys: tg.length > 0 ? tg.join('#') : '' };
       const userId = user?.userId || user?.uID || '';
       const userName = user?.fullname || user?.name || 'Gambot';
       await updateContact(organization, { ...formData, id: contact.id ?? '' }, userId, userName);
@@ -629,6 +648,40 @@ export default function ContactDetailScreen() {
       setForm((prev) => ({ ...prev, [field]: value }));
     },
     [],
+  );
+
+  // Co-owners of the contact (shared ownership, like the extra owners of a lead). Saved right away, like the web contact form; the first
+  // time any co-owner is chosen in an organization the server switches shared contact ownership on for it.
+  const handleCoOwnerToggle = useCallback(
+    async (uid: string, uname: string) => {
+      if (!organization || !contact || !uid || coOwnersSaving) return;
+      const prev = coOwners;
+      const has = prev.ids.includes(uid);
+      const ids = has ? prev.ids.filter((x) => x !== uid) : [...prev.ids, uid];
+      const names = has
+        ? prev.ids.map((x, i) => prev.names[i] || '').filter((_, i) => prev.ids[i] !== uid)
+        : [...prev.ids.map((_, i) => prev.names[i] || ''), uname];
+      setCoOwners({ ids, names });
+      setCoOwnersSaving(true);
+      try {
+        const phone = cleanPhoneNumber(contact.phoneNumber || contact.id || '');
+        const userId = user?.userId || user?.uID || '';
+        const userName = user?.fullname || user?.name || 'Gambot';
+        const res = await contactsApi.update(
+          organization,
+          { id: phone, phoneNumber: phone, coOwnerIds: ids, coOwnerNames: names } as any,
+          userId,
+          userName,
+        );
+        if (res && res.Success === false) throw new Error(res?.Message || 'update failed');
+      } catch {
+        setCoOwners(prev);
+        Alert.alert(t('common.error'));
+      } finally {
+        setCoOwnersSaving(false);
+      }
+    },
+    [organization, contact, user, coOwners, coOwnersSaving, t],
   );
 
   // Persist consent / spam flags directly (mirrors web ContactFormView UpdateContactById).
@@ -912,6 +965,66 @@ export default function ContactDetailScreen() {
                   </View>
                 ) : null}
               </View>
+              {/* Co-owners — shared contact ownership (more than one person owns the contact; same idea as a lead's extra owners). Existing contacts only. */}
+              {!isNew ? (
+                <View style={styles.formField}>
+                  <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 6 }}>
+                    {t('contacts.coOwners', 'בעלים משותפים')}
+                  </Text>
+                  <Pressable
+                    onPress={() => { setCoOwnerPickerExpanded((v) => !v); loadOrgUsers(); }}
+                    style={{
+                      borderWidth: 1,
+                      borderRadius: 10,
+                      borderColor: coOwnerPickerExpanded ? theme.colors.primary : theme.colors.outline,
+                      paddingHorizontal: 12,
+                      paddingVertical: 12,
+                      backgroundColor: theme.custom.inputBackground,
+                    }}
+                  >
+                    <View style={[{ flexDirection, alignItems: 'center', gap: 8 }]}>
+                      <MaterialCommunityIcons name="account-multiple" size={18} color={theme.colors.onSurfaceVariant} />
+                      <Text variant="bodyMedium" style={{ flex: 1, color: coOwners.ids.length ? theme.colors.onSurface : theme.colors.onSurfaceVariant, textAlign }}>
+                        {orgUsersLoading
+                          ? (t('common.loading') || 'טוען...')
+                          : (coOwners.ids.length
+                            ? coOwners.ids.map((cid, i) => coOwners.names[i] || (orgUsers.find((u) => (u.uID || u.userId || u.id) === cid)?.FullName) || cid).join(', ')
+                            : t('contacts.selectCoOwners', 'בחר בעלים משותפים'))}
+                      </Text>
+                      {coOwnersSaving ? <ActivityIndicator size="small" color={theme.colors.primary} /> : null}
+                      <MaterialCommunityIcons name={coOwnerPickerExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={theme.colors.onSurfaceVariant} />
+                    </View>
+                  </Pressable>
+                  {coOwnerPickerExpanded ? (
+                    <View style={{ borderWidth: 1, borderColor: theme.colors.outline, borderRadius: 10, marginTop: 6, overflow: 'hidden' }}>
+                      {orgUsers
+                        .filter((u) => (u.uID || u.userId || u.id || '') !== (form as any).ownerId)
+                        .map((u) => {
+                          const uid = u.uID || u.userId || u.id || '';
+                          const uname = u.FullName || u.userName || u.UserName || u.fullname || u.name || u.Email || '';
+                          const selected = coOwners.ids.includes(uid);
+                          return (
+                            <Pressable
+                              key={uid}
+                              disabled={coOwnersSaving}
+                              style={[{ padding: 12, flexDirection, alignItems: 'center', gap: 8, backgroundColor: selected ? `${theme.colors.primary}15` : 'transparent' }]}
+                              onPress={() => { handleCoOwnerToggle(uid, uname); }}
+                            >
+                              <MaterialCommunityIcons
+                                name={selected ? 'checkbox-marked' : 'checkbox-blank-outline'}
+                                size={18}
+                                color={selected ? theme.colors.primary : theme.colors.onSurfaceVariant}
+                              />
+                              <Text variant="bodySmall" style={{ color: selected ? theme.colors.primary : theme.colors.onSurface, fontWeight: selected ? '700' : '400' }}>
+                                {uname}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
               <View style={styles.formField}>
                 <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 6 }}>
                   {t('contacts.tags')}

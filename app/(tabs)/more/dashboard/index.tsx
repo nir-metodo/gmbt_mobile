@@ -601,21 +601,23 @@ function AiUsageBanner({ usage }: { usage: AiUsage }) {
   const used = Math.max(0, Number(usage.used) || 0);
   const limit = usage.limit;
   const pct = Math.min(100, Math.round((used / limit) * 100));
-  const over = used > limit;
-  const color = over ? '#dc2626' : pct >= 90 ? '#d97706' : BRAND;
+  const isTrial = !!usage.isTrial;
+  const over = isTrial ? used >= limit : used > limit;
+  const color = over ? '#dc2626' : pct >= (isTrial ? 50 : 90) ? '#d97706' : BRAND;
   return (
     <SectionCard>
       <View style={{ flexDirection: dir, justifyContent: 'space-between', marginBottom: 6, alignItems: 'center' }}>
         <View style={{ flexDirection: dir, alignItems: 'center', gap: 6 }}>
           <MaterialCommunityIcons name="robot-outline" size={18} color={color} />
-          <Text style={{ fontSize: 13, fontWeight: '700', color: theme.colors.onSurface }}>{t('dashboard.aiCredits', 'קרדיטי AI החודש')}</Text>
+          <Text style={{ fontSize: 13, fontWeight: '700', color: theme.colors.onSurface }}>{isTrial ? t('dashboard.aiTrialReplies', 'תשובות AI בתקופת הניסיון') : t('dashboard.aiCredits', 'קרדיטי AI החודש')}</Text>
         </View>
-        <Text style={{ fontSize: 13, fontWeight: '800', color }}>
+        <Text style={{ fontSize: 13, fontWeight: '800', color, writingDirection: 'ltr' }}>
           {fmtNum(used)} / {fmtNum(limit)}
         </Text>
       </View>
       <ProgressBar pct={pct} color={color} />
-      {over ? <Text style={{ fontSize: 11, color: '#dc2626', marginTop: 4 }}>{t('dashboard.aiOverQuota', 'חריגה מהמכסה - כל 500 קרדיטים נוספים = ₪39')}</Text> : null}
+      {isTrial && over ? <Text style={{ fontSize: 11, color: '#dc2626', marginTop: 4 }}>{t('dashboard.aiTrialOver', 'מכסת תקופת הניסיון נוצלה - בוט ה-AI מוקפא עד להוספת אמצעי תשלום ובחירת מסלול')}</Text> : null}
+      {!isTrial && over ? <Text style={{ fontSize: 11, color: '#dc2626', marginTop: 4 }}>{t('dashboard.aiOverQuota', 'חריגה מהמכסה - כל 500 קרדיטים נוספים = ₪39')}</Text> : null}
     </SectionCard>
   );
 }
