@@ -312,7 +312,9 @@ axiosInstance.interceptors.request.use(
     }
 
     if (config.data instanceof FormData) {
-      delete config.headers['Content-Type'];
+      // The native layer adds the boundary itself, but it needs a multipart type to start from. With no header axios 1.13 falls back to
+      // application/x-www-form-urlencoded, which Android (OkHttp) rejects ("multipart != ...") - every upload failed there with "Network Error".
+      config.headers.set('Content-Type', 'multipart/form-data');
     }
 
     const url = config.url || '';

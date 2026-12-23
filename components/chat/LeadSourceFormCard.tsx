@@ -1,5 +1,5 @@
-import React from 'react';
-import { View } from 'react-native';
+import React, { useState } from 'react';
+import { TouchableOpacity, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAppTheme } from '../../hooks/useAppTheme';
@@ -13,6 +13,29 @@ const PLATFORM_STYLE = {
   Facebook: { icon: 'facebook', color: '#1877f2', bg: '#eff6ff' },
   Website: { icon: 'web', color: '#2e6155', bg: '#f0fdf4' },
 } as const;
+
+// A long answer (a website "message", the submission id that repeats it...) shows a few lines until the reader asks for more.
+// A length heuristic, like the timeline notes in the chat: no onTextLayout measurement inside the chat FlashList.
+// Text that does not look long is never clamped, so nothing is hidden without a button to open it.
+const COLLAPSED_LINES = 5;
+const isLongAnswer = (s: string) => s.length > 150 || (s.match(/\n/g)?.length || 0) >= COLLAPSED_LINES;
+
+function AnswerValue({ value, textStyle, linkColor, isRTL }: { value: string; textStyle: any; linkColor: string; isRTL: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+  const long = isLongAnswer(value);
+  return (
+    <>
+      <Text style={textStyle} numberOfLines={long && !expanded ? COLLAPSED_LINES : undefined}>{value}</Text>
+      {long ? (
+        <TouchableOpacity onPress={() => setExpanded((v) => !v)} hitSlop={8} style={{ marginTop: 3, alignSelf: isRTL ? 'flex-end' : 'flex-start' }}>
+          <Text style={{ fontSize: 12, fontWeight: '600', color: linkColor }}>
+            {expanded ? (isRTL ? 'צפה פחות' : 'View less') : (isRTL ? 'צפה עוד' : 'View more')}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
+    </>
+  );
+}
 
 interface Props {
   entry: any;
@@ -60,6 +83,10 @@ export default function LeadSourceFormCard({ entry, isRTL }: Props) {
   const textSub = dark ? '#9ca3af' : '#6b7280';
   const chipBg = dark ? '#374151' : '#f3f4f6';
   const chipText = dark ? '#e5e7eb' : '#374151';
+  // The "view more" link: the platform colour (the brand green is too dark for the dark card, so it gets a lighter tint there).
+  const linkColor = dark && platformName === 'Website' ? '#6fb8a5' : ps.color;
+  // The chat list recycles its rows: an answer's open / closed state is keyed by the entry, so it never carries over to another card.
+  const entryKey = String(entry?.timelineEntryId ?? entry?.TimelineId ?? entry?.timelineId ?? entry?.id ?? entry?.createdOn ?? '');
 
   return (
     <View
@@ -110,7 +137,7 @@ export default function LeadSourceFormCard({ entry, isRTL }: Props) {
         {/* Questions & answers */}
         {answers.map((a, i) => (
           <View
-            key={i}
+            key={`${entryKey}:${i}`}
             style={{
               paddingVertical: 6,
               borderTopWidth: 1,
@@ -119,7 +146,12 @@ export default function LeadSourceFormCard({ entry, isRTL }: Props) {
             }}
           >
             <Text style={{ fontSize: 12, color: textSub, textAlign }}>{a?.label}</Text>
-            <Text style={{ fontSize: 14, fontWeight: '700', color: textMain, textAlign }}>{String(a?.value ?? '')}</Text>
+            <AnswerValue
+              value={String(a?.value ?? '')}
+              textStyle={{ fontSize: 14, fontWeight: '700', color: textMain, textAlign }}
+              linkColor={linkColor}
+              isRTL={isRTL}
+            />
           </View>
         ))}
 

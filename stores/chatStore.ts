@@ -844,6 +844,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
               ...c,
               unreadCount: 0,
               isRead: true,
+              // Opening a chat is the human review: the server (MarkMessagesAsReadAsync) clears humanReviewed together with isRead.
+              // Mirror it here, otherwise the row stays in the "לא נקרא ע"י גורם אנושי" filter until the next list refresh.
+              humanReviewed: true,
               // Opening a chat loads its messages via GetMessagesByPhoneNumber, which clears this
               // user from usersWithUnreadInternalMessages server-side. Strip it locally too so the
               // internal-mention badge disappears immediately.

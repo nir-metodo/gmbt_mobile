@@ -212,6 +212,10 @@ const QUICK_STATUS_CHIPS = [
   { value: 'Closed', labelKey: 'chats.closed', fallback: 'סגור', color: '#64748b' },
 ] as const;
 
+// "Not read by a human" (humanReviewed === false): a blue dot on the chat row, right beside the date/time (the web shows the
+// same dot beside the phone number), and the dot of its filter chip. The unread count badge is the other, independent signal.
+const HUMAN_UNREAD_BLUE = '#2563eb';
+
 interface SavedView {
   id: string;
   Name: string;
@@ -2364,7 +2368,7 @@ export default function ChatsListScreen() {
       const uname = user.fullname || (user as any).name || '';
       for (const phone of selectedPhones) {
         await chatsApi.markAsRead(user.organization, phone, uid, uname);
-        addOrUpdateChat({ phoneNumber: phone, unreadCount: 0, isRead: true } as any);
+        addOrUpdateChat({ phoneNumber: phone, unreadCount: 0, isRead: true, humanReviewed: true } as any);
       }
     } finally {
       setBulkBusy(false);
@@ -2805,6 +2809,15 @@ export default function ChatsListScreen() {
                   </View>
                 ) : null}
               </View>
+              {/* Right beside the date/time (before it in the row, so on its right in Hebrew): nobody on the team has read this chat yet. */}
+              {item.humanReviewed === false && (
+                <View
+                  accessible
+                  accessibilityRole="image"
+                  accessibilityLabel={t('chats.notReviewedByHuman', 'לא נקרא ע"י גורם אנושי')}
+                  style={styles.humanUnreadDot}
+                />
+              )}
               <Text
                 variant="labelSmall"
                 style={[
@@ -3324,8 +3337,8 @@ export default function ChatsListScreen() {
           )}
           <QuickFilterChip
             label={t('chats.notReviewedByHuman', 'לא נקרא ע"י גורם אנושי')}
-            color={theme.colors.primary}
-            icon="account-question-outline"
+            color={HUMAN_UNREAD_BLUE}
+            dot
             active={!!viewFilters?.notReviewedByHuman}
             onPress={() => toggleFlagChip('notReviewedByHuman')}
             rowDirection={scrollRowDirection}
@@ -4921,6 +4934,12 @@ const styles = StyleSheet.create({
   },
   chatTime: {
     fontSize: 12,
+  },
+  humanUnreadDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+    backgroundColor: HUMAN_UNREAD_BLUE,
   },
   badgesRow: {
     alignItems: 'center',
