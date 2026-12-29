@@ -34,5 +34,14 @@
     <receiver
       android:name="com.gambot.callui.CallActionReceiver"
       android:exported="false" />
+
+    <!-- Keeps a SIP call alive in the background / on a locked screen (Android 14+ needs a typed foreground service for the microphone).
+      Needs android.permission.FOREGROUND_SERVICE + FOREGROUND_SERVICE_MICROPHONE (declared in the app's app.json). stopWithTask: swiping the
+      app away ends the call's process anyway, so the service (and its notification) must not outlive it. -->
+    <service
+      android:name="com.gambot.callui.CallForegroundService"
+      android:exported="false"
+      android:foregroundServiceType="microphone"
+      android:stopWithTask="true" />
   </application>
 </manifest>

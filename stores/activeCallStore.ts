@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { useSipPhoneStore } from './sipPhoneStore';
+import { stopCallForeground } from '../services/sip/callForeground';
 
 /** The agent's live SIP call placed from the app (drives the in-call screen + minimized bar: hold / mute / speaker / keypad / notes / hang up). */
 export interface ActiveCall {
@@ -36,5 +38,10 @@ export const useActiveCallStore = create<ActiveCallState>((set) => ({
     },
   }),
   patch: (p) => set((s) => (s.call ? { call: { ...s.call, ...p } } : s)),
-  clear: () => set({ call: null }),
+  clear: () => {
+    set({ call: null });
+    // Safety net for the Android "call in progress" foreground service: the page is gone and no SIP call is running -> make sure it is down.
+    // (While a SIP call is still being torn down, SipPhone's own end-of-call handler stops it.)
+    if (!useSipPhoneStore.getState().inCall) stopCallForeground();
+  },
 }));

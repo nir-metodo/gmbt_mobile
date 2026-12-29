@@ -128,6 +128,40 @@ export const CallUi = {
     }
   },
 
+  /**
+   * Android only: starts the "call in progress" foreground service (type microphone) so the call is not cut when the app goes to the
+   * background or the screen locks. Returns null when it started, otherwise a short reason (the call itself is unaffected):
+   * 'unsupported' (iPhone / Expo Go / a build made before this existed), 'record_audio_not_granted', 'no_context', or the native exception.
+   */
+  startCallForegroundService(label?: string | null): string | null {
+    if (Platform.OS !== 'android' || !Native?.startCallForegroundService) return 'unsupported';
+    try {
+      const r = Native.startCallForegroundService(label ?? null);
+      return typeof r === 'string' && r.length > 0 ? r : null;
+    } catch (e: any) {
+      return String(e?.message || e || 'error');
+    }
+  },
+
+  /** Android only: stops the call foreground service (safe to call when it is not running / on a build without it). */
+  stopCallForegroundService(): void {
+    if (Platform.OS !== 'android') return;
+    try {
+      Native?.stopCallForegroundService?.();
+    } catch {
+      /* ignore */
+    }
+  },
+
+  isCallForegroundServiceRunning(): boolean {
+    if (Platform.OS !== 'android') return false;
+    try {
+      return !!Native && Native.isCallForegroundServiceRunning?.() === true;
+    } catch {
+      return false;
+    }
+  },
+
   openFullScreenIntentSettings(): boolean {
     try {
       return !!Native && Native.openFullScreenIntentSettings?.() === true;

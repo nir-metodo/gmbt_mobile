@@ -3,6 +3,7 @@ import { phoneCallsApi } from '../api/phoneCalls';
 import { useSipPhoneStore } from '../../stores/sipPhoneStore';
 import { useActiveCallStore } from '../../stores/activeCallStore';
 import { CallUi } from '../../modules/call-ui';
+import { startCallForeground, stopCallForeground } from './callForeground';
 
 /**
  * The app's own phone: a SIP/WebRTC endpoint registered on the Gambot PBX (the same Asterisk gateway and the same per-user login
@@ -169,6 +170,7 @@ class SipPhone {
     store.setRegistered(false);
     store.setIncoming(null);
     store.setInCall(false);
+    stopCallForeground();
     if (!ua) return;
     try { ua.unregister({ all: true }); } catch { /* ignore */ }
     setTimeout(() => { try { ua.stop(); } catch { /* ignore */ } }, 600);
@@ -222,10 +224,19 @@ class SipPhone {
       const s = useSipPhoneStore.getState();
       s.setIncoming(null);
       s.setInCall(false);
+      stopCallForeground(); // Android: every way a call can end (hang-up, remote hang-up, failure) lands here
       if (callId) CallUi.endCall(callId); // iPhone: dismiss the system call (CallKit); Android: nothing left to cancel
     };
-    session.on('accepted', () => { store.setIncoming(null); store.setInCall(true); });
-    session.on('confirmed', () => { store.setIncoming(null); store.setInCall(true); });
+    // Android: the call's audio now runs in this process - run the "call in progress" foreground service so it survives the background.
+    const connected = () => {
+      store.setIncoming(null);
+      store.setInCall(true);
+      let who = '';
+      try { who = session?.remote_identity?.display_name || session?.remote_identity?.uri?.user || ''; } catch { /* label is optional */ }
+      startCallForeground(who);
+    };
+    session.on('accepted', connected);
+    session.on('confirmed', connected);
     session.on('ended', done);
     session.on('failed', done);
   }

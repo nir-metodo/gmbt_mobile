@@ -84,6 +84,26 @@ class CallUiModule : Module() {
       }
     }
 
+    /**
+     * Starts the "call in progress" foreground service (type microphone) so a call survives the background / a locked screen.
+     * Returns null when it was started, otherwise a short reason (microphone permission missing, start from the background refused...).
+     * Never throws: a failure here must not touch the call.
+     */
+    Function("startCallForegroundService") { label: String? ->
+      val ctx = appContext.reactContext ?: return@Function "no_context"
+      CallForegroundService.start(ctx, label)
+    }
+
+    Function("stopCallForegroundService") {
+      val ctx = appContext.reactContext ?: return@Function false
+      CallForegroundService.stop(ctx)
+      true
+    }
+
+    Function("isCallForegroundServiceRunning") {
+      CallForegroundService.running
+    }
+
     Function("openFullScreenIntentSettings") {
       val ctx = appContext.reactContext ?: return@Function false
       try {
