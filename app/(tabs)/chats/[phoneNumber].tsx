@@ -67,6 +67,8 @@ import WebSocketService from '../../../services/websocket';
 import { MessageBubble } from '../../../components/chat/MessageBubble';
 import { ChatWallpaper } from '../../../components/chat/ChatWallpaper';
 import { ChatInput, ChatInputRef, ReplyPreview } from '../../../components/chat/ChatInput';
+import { MentionChips } from '../../../components/chat/MentionChips';
+import { composeMentionMessage, stripTrailingMentionQuery } from '../../../utils/mentions';
 import { MediaPanel } from '../../../components/chat/MediaPanel';
 import { MediaTitleSheet } from '../../../components/chat/MediaTitleSheet';
 import { ContactInfoSheet } from '../../../components/chat/ContactInfoSheet';
@@ -1327,7 +1329,8 @@ export default function ChatConversationScreen() {
         await sendInternalMessage(
           user.organization,
           phoneNumber as string,
-          noteText.trim(),
+          // "@name … note" — the picked tags are chips now, not part of the typed text (web parity).
+          composeMentionMessage(noteMentions, noteText),
           senderName,
           senderId,
           noteMentions,
@@ -2861,9 +2864,10 @@ export default function ChatConversationScreen() {
         ? prev
         : [...prev, { userId: uid, userName: name }],
     );
-    // Replace only the trailing "@query" with "@name " so text typed before the mention is kept
-    // (insertText replaced the whole composer, silently wiping the message being written).
-    chatInputRef.current?.insertMention(name);
+    // The picked user is now an attached chip above the composer (web parity) — it is NOT left in the text as a
+    // plain "@name" (which looked identical to typed text, so it was unclear if the tag really attached). Only the
+    // trailing "@query" is stripped; text typed before the mention is kept.
+    chatInputRef.current?.consumeMentionQuery();
     setShowMentionPicker(false);
     setMentionQuery('');
   }, []);
@@ -2901,13 +2905,15 @@ export default function ChatConversationScreen() {
     setNoteMentions((prev) =>
       prev.some((u) => u.userId === uid) ? prev : [...prev, { userId: uid, userName: name }],
     );
-    // Replace the trailing "@query" with "@name ".
-    setNoteText((prev) => {
-      const atIdx = prev.lastIndexOf('@');
-      return (atIdx >= 0 ? prev.slice(0, atIdx) : prev) + `@${name} `;
-    });
+    // The tag becomes a chip above the note box (same as the chat composer / web) instead of plain "@name" text
+    // that looked identical to typed text — strip only the trailing "@query" being typed.
+    setNoteText((prev) => stripTrailingMentionQuery(prev));
     setShowNoteMentionPicker(false);
     setNoteMentionQuery('');
+  }, []);
+
+  const handleRemoveNoteMention = useCallback((userId: string) => {
+    setNoteMentions((prev) => prev.filter((u) => u.userId !== userId));
   }, []);
 
   const loadingOlderRef = useRef(false);
@@ -3989,7 +3995,12 @@ export default function ChatConversationScreen() {
               onQuickMessagePress={handleQuickMessagePress}
               onVoiceMessage={handleVoiceMessage}
               mentionedUsers={mentionedUsers}
-              onRemoveMention={(uid) => setMentionedUsers((prev) => prev.filter((u) => u.userId !== uid))}
+              onRemoveMention={(uid) => {
+                const remaining = mentionedUsers.filter((u) => u.userId !== uid);
+                setMentionedUsers(remaining);
+                // Last tag detached → leave internal-note mode so the next message goes to the customer again.
+                if (remaining.length === 0) setIsInternalNote(false);
+              }}
               isSending={isSending}
               replyTo={replyToMessage ? {
                 text: replyToMessage.text || replyToMessage.body || '',
@@ -4746,6 +4757,12 @@ export default function ChatConversationScreen() {
                   <IconButton icon="close" size={20} onPress={() => { Keyboard.dismiss(); setShowAddNoteModal(false); }} />
                 </View>
 
+                <MentionChips
+                  mentions={noteMentions}
+                  onRemove={handleRemoveNoteMention}
+                  style={{ paddingHorizontal: 20, paddingTop: 0, paddingBottom: 8 }}
+                />
+
                 <TextInput
                   value={noteText}
                   onChangeText={handleNoteTextChange}
@@ -4970,6 +4987,11 @@ export default function ChatConversationScreen() {
 
                 {/* Add-note composer pinned at the bottom */}
                 <Divider />
+                <MentionChips
+                  mentions={noteMentions}
+                  onRemove={handleRemoveNoteMention}
+                  style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 0 }}
+                />
                 {showNoteMentionPicker && (
                   <View style={{ marginHorizontal: 16, marginBottom: 4, borderWidth: 1, borderColor: theme.colors.outline, borderRadius: 10, maxHeight: 160, backgroundColor: theme.colors.surface, overflow: 'hidden' }}>
                     <ScrollView keyboardShouldPersistTaps="handled">

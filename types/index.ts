@@ -115,6 +115,38 @@ export interface Message {
   location?: { latitude: number; longitude: number; name?: string; address?: string };
   contacts?: Array<{ name?: { formatted_name?: string; first_name?: string; last_name?: string }; phones?: Array<{ phone?: string; type?: string }> }>;
   caption?: string;
+  /** Reply buttons / list this message carried (sent by a bot, the AI agent or the public API). The message's own `text` is the body. */
+  interactive?: InteractiveContent | null;
+}
+
+/** One option of an interactive message: a reply button or a list row. `id` is the one the customer's tap comes back with (not shown in the chat). */
+export interface InteractiveOption {
+  id?: string;
+  title?: string;
+  /** List rows only. */
+  description?: string;
+}
+
+/** The header above the body: a text, or (reply buttons only) an image / video / document. */
+export interface InteractiveHeaderContent {
+  type?: 'text' | 'image' | 'video' | 'document' | string;
+  text?: string;
+  url?: string;
+  fileName?: string;
+}
+
+/** What the server saves on a message sent with buttons / a list / a link button (the same shape the web chat draws). */
+export interface InteractiveContent {
+  kind?: 'buttons' | 'list' | 'cta_url' | string;
+  header?: InteractiveHeaderContent | null;
+  footer?: string;
+  /** kind = buttons */
+  buttons?: InteractiveOption[];
+  /** kind = list: the label of the button that opens the list, and its rows grouped in sections. */
+  listButton?: string;
+  sections?: Array<{ title?: string; rows?: InteractiveOption[] }>;
+  /** kind = cta_url: ONE button that opens a web page (WhatsApp reports no tap back). */
+  link?: { text?: string; url?: string } | null;
 }
 
 export interface MessageReaction {

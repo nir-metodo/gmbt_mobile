@@ -16,6 +16,7 @@ import { useCachedMedia } from '../../hooks/useCachedMedia';
 import { chatsApi } from '../../services/api/chats';
 import type { MediaType } from '../../services/mediaCache';
 import { SharedContactItem } from './SharedContactItem';
+import { InteractiveHeader, InteractiveOptions } from './InteractiveOptions';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const MAX_BUBBLE_WIDTH = SCREEN_WIDTH * 0.78;
@@ -1254,6 +1255,9 @@ function MessageBubbleInner({
           renderContacts()
         ) : (
           <>
+            {message.interactive?.header ? (
+              <InteractiveHeader header={message.interactive.header} width={MEDIA_WIDTH - 10} isDark={isDark} textColor={textColor} />
+            ) : null}
             {renderMedia()}
             {message.mediaTitle && mediaUrl ? (
               <Text style={{ color: isOutbound ? textColor : theme.colors.primary, fontSize: 12, fontWeight: '700', marginTop: 4 }} numberOfLines={2}>
@@ -1271,6 +1275,10 @@ function MessageBubbleInner({
                 </Text>
               );
             })() : null}
+            {/* Buttons / list this message carried (the message text above is its body). Keyed by message: FlashList recycles bubbles, so an opened list must not carry over. */}
+            {message.interactive ? (
+              <InteractiveOptions key={currentMessageId} interactive={message.interactive} isDark={isDark} />
+            ) : null}
           </>
         )}
 

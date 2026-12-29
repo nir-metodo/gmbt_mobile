@@ -3,6 +3,7 @@ import { View, Pressable, StyleSheet, ActivityIndicator, LayoutChangeEvent, Gest
 import { Text, useTheme } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Audio, AVPlaybackStatus } from 'expo-av';
+import { useTranslation } from 'react-i18next';
 
 const BRAND = '#2e6155';
 
@@ -29,6 +30,7 @@ interface Props {
  */
 export function RecordingPlayer({ uri, durationSec, autoPlay }: Props) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const soundRef = useRef<Audio.Sound | null>(null);
   const [loading, setLoading] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -146,6 +148,12 @@ export function RecordingPlayer({ uri, durationSec, autoPlay }: Props) {
             ? <Text variant="labelSmall" style={{ color: '#E63946' }}>⚠</Text>
             : <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>{totalMs ? fmt(totalMs) : '--:--'}</Text>}
         </View>
+        {/* A recording that cannot be loaded (an expired link in a list left open for hours, a missing file) says so - a bare ⚠ went unnoticed. */}
+        {failed ? (
+          <Text variant="labelSmall" style={{ color: '#E63946', marginTop: 2 }}>
+            {t('phoneCalls.recordingFailed', 'לא ניתן לנגן את ההקלטה. רענן את הרשימה ונסה שוב.')}
+          </Text>
+        ) : null}
       </View>
       <View style={styles.controls}>
         <Pressable onPress={() => skip(-10000)} hitSlop={6} disabled={loading || !soundRef.current}>

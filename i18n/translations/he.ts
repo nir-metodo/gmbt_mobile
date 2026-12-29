@@ -745,6 +745,7 @@ export default {
     agent: 'נציג',
     summarizeWithAi: 'סכם שיחה עם AI',
     summarizeFailed: 'לא הצלחנו לסכם את השיחה (ייתכן שהיא קצרה מדי)',
+    recordingFailed: 'לא ניתן לנגן את ההקלטה. רענן את הרשימה ונסה שוב.',
     agentNotes: 'תיעוד שיחה',
     notesPlaceholder: 'הוסיפו הערות לשיחה... (נשמר אוטומטית)',
     noteSaved: 'נשמר',

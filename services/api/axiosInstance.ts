@@ -1,7 +1,15 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import { Platform } from 'react-native';
 import { API_BASE_URL, ENDPOINTS } from '../../constants/api';
 import { secureStorage, appStorage } from '../storage';
 import { router } from 'expo-router';
+
+// Every request of the app says it comes from the app (the web client sends nothing): the server uses it to know that this user opened the mobile app
+// (the admin Users tab's "נכנס מהאפליקציה"). Set on the global axios defaults - before axios.create below, so the instance inherits it, and so the raw
+// axios.post calls (sign-in, token refresh) carry it too.
+if (Platform.OS === 'ios' || Platform.OS === 'android') {
+  axios.defaults.headers.common['X-Gambot-App'] = Platform.OS;
+}
 
 const getAuthStore = () => require('../../stores/authStore').useAuthStore;
 

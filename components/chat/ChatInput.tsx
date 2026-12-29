@@ -27,6 +27,8 @@ import { useRTL } from '../../hooks/useRTL';
 import { keepKeyboardOnTouch } from '../../utils/keyboardDismiss';
 import type { WabaNumberInfo } from '../../types';
 import { rtlRow } from '../../hooks/useRowDirection';
+import { MentionChips } from './MentionChips';
+import { GAMBOT_AI_USER_ID, composeMentionMessage, stripTrailingMentionQuery, type MentionedUser } from '../../utils/mentions';
 
 // A "/" quick-message trigger is a '/' at the start of the text or right after whitespace, located BEFORE
 // the caret, with no newline between it and the caret. Anything typed after it (up to the caret) is the
@@ -47,9 +49,10 @@ export interface ChatInputRef {
   // Insert a quick message at the caret. If the caret is inside a "/token", that token is replaced
   // (text before and after it is preserved); otherwise the message is inserted at the caret.
   insertQuickMessage: (text: string) => void;
-  // Replace only the trailing "@query" being composed with "@name " — preserves any text the
-  // user already typed before the mention (insertText would wipe the whole composer).
-  insertMention: (name: string) => void;
+  // The picked @mention becomes a chip above the composer (web parity), it is NOT left in the text as plain
+  // "@name". This only strips the trailing "@query" being typed — the text before it is preserved (insertText
+  // would wipe the whole composer).
+  consumeMentionQuery: () => void;
   focus: () => void;
   clear: () => void;
 }
@@ -57,11 +60,6 @@ export interface ChatInputRef {
 export interface ReplyPreview {
   text: string;
   senderName: string;
-}
-
-interface MentionedUser {
-  userId: string;
-  userName: string;
 }
 
 interface ChatInputProps {
@@ -179,11 +177,8 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({
       setTimeout(() => inputRef.current?.focus(), 50);
       setTimeout(() => setForcedSelection(undefined), 200);
     },
-    insertMention: (name: string) => {
-      setText((prev) => {
-        const atIdx = prev.lastIndexOf('@');
-        return (atIdx >= 0 ? prev.slice(0, atIdx) : prev) + `@${name} `;
-      });
+    consumeMentionQuery: () => {
+      setText((prev) => stripTrailingMentionQuery(prev));
       setTimeout(() => inputRef.current?.focus(), 50);
     },
     focus: () => inputRef.current?.focus(),
@@ -206,6 +201,13 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({
   }, [isRecording, pulseAnim]);
 
   const hasText = text.trim().length > 0;
+
+  // Attached @mentions turn the message into an internal (team) message. They are shown as chips + a violet
+  // frame / send button, so it is never ambiguous whether the tag was really picked (a plain "@name" typed into
+  // the text box is just text and carries no chip). Not in note mode: timeline notes never carry mentions.
+  const mentions = mentionedUsers ?? [];
+  const hasMentions = !noteMode && mentions.length > 0;
+  const mentionsGambotAi = mentions.some((m) => m.userId === GAMBOT_AI_USER_ID);
 
   // Report the "/query" under the caret (null when none). Deduped so a picker the user closed stays closed
   // until the query actually changes.
@@ -240,9 +242,10 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({
       }
       return;
     }
-    onSend(trimmed);
+    // With attached mentions the message goes out as "@name … text" (same as the web composer).
+    onSend(hasMentions ? composeMentionMessage(mentions, trimmed) : trimmed);
     setText('');
-  }, [text, isSending, savingNote, noteMode, onSaveNote, onSend]);
+  }, [text, isSending, savingNote, noteMode, onSaveNote, onSend, hasMentions, mentions]);
 
   const permissionGrantedRef = useRef(false);
 
@@ -470,6 +473,16 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({
         </View>
       )}
 
+      {/* Attached @mentions (web parity: mention pills above the input). A chip = the tag was really picked from
+          the @ list; × detaches it. While any is attached the message goes to the team, not to the customer. */}
+      {hasMentions && (
+        <MentionChips
+          mentions={mentions}
+          onRemove={(uid) => onRemoveMention?.(uid)}
+          hint={isRTL ? 'הודעה פנימית · לא נשלחת ללקוח' : 'Internal message · not sent to the customer'}
+        />
+      )}
+
       {/* Recording overlay */}
       {isRecording && (
         <View style={[styles.recordingBar, { backgroundColor: theme.dark ? '#1a0000' : '#fff3f3' }]}>
@@ -526,7 +539,9 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({
                   : (theme.dark ? '#2a3942' : '#FFFFFF'),
                 borderColor: (isInternalNote || noteMode)
                   ? (theme.dark ? '#FFE082' : '#FFB300')
-                  : 'transparent',
+                  : hasMentions
+                    ? (theme.dark ? '#a78bfa' : '#7c3aed')
+                    : 'transparent',
               },
             ]}
           >
@@ -537,9 +552,10 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({
             ) : (
             <Pressable
               onPress={onAttachmentPress}
-              disabled={disabled}
+              // Media always goes to the customer, so it is off while the message is an internal one (tags attached).
+              disabled={disabled || hasMentions}
               hitSlop={4}
-              style={({ pressed }) => [styles.iconBtn, pressed && { opacity: 0.6 }]}
+              style={({ pressed }) => [styles.iconBtn, pressed && { opacity: 0.6 }, hasMentions && { opacity: 0.35 }]}
             >
               <MaterialCommunityIcons
                 name="plus"
@@ -555,7 +571,7 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({
               onChangeText={handleChangeText}
               onSelectionChange={(e) => setSelection(e.nativeEvent.selection)}
               selection={forcedSelection}
-              placeholder={noteMode ? (isRTL ? 'כתוב הערה לציר הזמן (לא נשלחת ללקוח)...' : 'Write a timeline note (not sent to the customer)...') : isInternalNote ? (isRTL ? 'הקלד @ לאזכורים...' : 'Type @ to mention...') : (isRTL ? 'הקלד @ לאזכורים, / להודעות מהירות...' : 'Type @ to mention, / for quick messages...')}
+              placeholder={noteMode ? (isRTL ? 'כתוב הערה לציר הזמן (לא נשלחת ללקוח)...' : 'Write a timeline note (not sent to the customer)...') : hasMentions ? (mentionsGambotAi ? (isRTL ? 'כתוב הוראה ל-Gambot AI...' : 'Write an instruction for Gambot AI...') : (isRTL ? 'כתוב הודעה לצוות...' : 'Write a message to the team...')) : isInternalNote ? (isRTL ? 'הקלד @ לאזכורים...' : 'Type @ to mention...') : (isRTL ? 'הקלד @ לאזכורים, / להודעות מהירות...' : 'Type @ to mention, / for quick messages...')}
               placeholderTextColor={theme.dark ? '#8696a0' : '#667781'}
               multiline
               maxLength={4096}
@@ -622,9 +638,14 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({
           <Pressable
             onPress={handleSend}
             disabled={isSending || disabled}
+            accessibilityLabel={hasMentions ? (isRTL ? 'שלח הודעה פנימית' : 'Send internal message') : undefined}
             style={({ pressed }) => [
               styles.sendBtn,
-              { backgroundColor: pressed ? '#1a7a5e' : '#2e6155', opacity: isSending ? 0.6 : 1 },
+              {
+                // Violet (same as the "הודעה לצוות" action) = this goes to the team; green = to the customer.
+                backgroundColor: hasMentions ? (pressed ? '#6d28d9' : '#7c3aed') : (pressed ? '#1a7a5e' : '#2e6155'),
+                opacity: isSending ? 0.6 : 1,
+              },
             ]}
           >
             <MaterialCommunityIcons name="send" size={20} color="#FFFFFF" style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }} />
@@ -647,6 +668,12 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({
           >
             <MaterialCommunityIcons name="send" size={20} color="#FFFFFF" style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }} />
           </Pressable>
+        ) : hasMentions ? (
+          // A tag is attached but nothing is typed yet: no mic here — a voice note would go to the customer, not to
+          // the team the chips say it is for. Disabled send until there is text.
+          <View style={[styles.sendBtn, { backgroundColor: '#7c3aed', opacity: 0.45 }]}>
+            <MaterialCommunityIcons name="send" size={20} color="#FFFFFF" style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }} />
+          </View>
         ) : (
           <Pressable
             onPress={startRecording}
@@ -701,27 +728,6 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
   },
   noteBannerClose: { padding: 2 },
-  pillsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: 12,
-    gap: 6,
-    paddingBottom: 2,
-  },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 14,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    gap: 4,
-    maxWidth: 140,
-  },
-  pillText: {
-    fontSize: 12,
-    fontWeight: '600',
-    flexShrink: 1,
-  },
   numberSelectorRow: {
     paddingHorizontal: 12,
     paddingTop: 4,

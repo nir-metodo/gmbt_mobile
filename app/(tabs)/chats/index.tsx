@@ -66,7 +66,6 @@ import {
   isBotOwnedChat,
 } from '../../../utils/webViewFilters';
 import WebSocketService from '../../../services/websocket';
-import { notificationSound } from '../../../services/notificationSound';
 import { getDataVisibility, hasPermission, getLandingRoute } from '../../../constants/permissions';
 import { ENDPOINTS } from '../../../constants/api';
 import { askWonDeal, isWonStage, type WonDeal } from '../../../utils/wonDeal';
@@ -212,8 +211,10 @@ const QUICK_STATUS_CHIPS = [
   { value: 'Closed', labelKey: 'chats.closed', fallback: 'סגור', color: '#64748b' },
 ] as const;
 
-// "Not read by a human" (humanReviewed === false): a blue dot on the chat row, right beside the date/time (the web shows the
-// same dot beside the phone number), and the dot of its filter chip. The unread count badge is the other, independent signal.
+// "Not read by a human" (humanReviewed === false): a blue badge at the end of the chat row (the web shows the same mark), and the
+// dot of its filter chip. One mark per row: the green unread count badge = unread (which already means nobody read it); the blue
+// badge only shows on a chat that is already read. It is the green badge's twin - the same circle (styles.unreadBadge), in the
+// very same spot - only blue and without a number (typically the bot answered last).
 const HUMAN_UNREAD_BLUE = '#2563eb';
 
 interface SavedView {
@@ -256,7 +257,9 @@ const ChatDivider = () => <Divider style={{ marginStart: 78 }} />;
 const chatKeyExtractor = (item: Chat) => item.phoneNumber;
 
 // Toggle chip for the quick filters (status / SLA / not-reviewed / internal) — the same look as the
-// Paper filter chips beside it, plus an optional coloured status dot and a count badge like the web.
+// Paper filter chips beside it, plus an optional coloured dot and a count badge like the web.
+// Marker language (same as the web): a CIRCLE is read-state (the blue "not read by a human" dot). The conversation status has NO marker:
+// its word is simply written in its colour (colorLabel), like the status tag on a chat row.
 const QuickFilterChip = React.memo(function QuickFilterChip({
   label,
   active,
@@ -264,6 +267,7 @@ const QuickFilterChip = React.memo(function QuickFilterChip({
   color,
   icon,
   dot,
+  colorLabel,
   count,
   rowDirection,
   theme,
@@ -274,6 +278,7 @@ const QuickFilterChip = React.memo(function QuickFilterChip({
   color: string;
   icon?: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
   dot?: boolean;
+  colorLabel?: boolean;
   count?: number;
   rowDirection: 'row' | 'row-reverse';
   theme: ReturnType<typeof useAppTheme>;
@@ -293,7 +298,7 @@ const QuickFilterChip = React.memo(function QuickFilterChip({
     >
       {dot ? <View style={[styles.quickChipDot, { backgroundColor: color }]} /> : null}
       {icon ? <MaterialCommunityIcons name={icon} size={16} color={active ? color : theme.colors.onSurfaceVariant} /> : null}
-      <Text style={[styles.filterChipText, active ? { color, fontWeight: '600' } : { color: theme.colors.onSurfaceVariant }]}>
+      <Text style={[styles.filterChipText, active ? { color, fontWeight: '600' } : { color: colorLabel ? color : theme.colors.onSurfaceVariant }]}>
         {label}
       </Text>
       {count ? (
@@ -304,6 +309,11 @@ const QuickFilterChip = React.memo(function QuickFilterChip({
     </Pressable>
   );
 });
+
+// Live chat-list feed (see the WebSocket effect in the screen): pushes that arrive within this window are applied together as ONE list update,
+// and the re-read of the server list that a push can ask for (a conversation the list does not hold yet) happens at most once per this gap.
+const LIVE_PUSH_BATCH_MS = 300;
+const LIVE_RELOAD_MIN_GAP_MS = 20000;
 
 export default function ChatsListScreen() {
   const router = useRouter();
@@ -340,7 +350,6 @@ export default function ChatsListScreen() {
   const setOwnerFilter = useChatStore((s) => s.setOwnerFilter);
   const loadChats = useChatStore((s) => s.loadChats);
   const refreshRecentChats = useChatStore((s) => s.refreshRecentChats);
-  const setChats = useChatStore((s) => s.setChats);
   const addOrUpdateChat = useChatStore((s) => s.addOrUpdateChat);
   const markAsUnread = useChatStore((s) => s.markAsUnread);
 
@@ -1644,60 +1653,66 @@ export default function ChatsListScreen() {
     }, [user?.organization, refreshChatsFull, refreshChatsIncremental, scrollChatsToTop, refreshViews])
   );
 
+  // Live feed of the chat list. The server pushes the org's changed contact documents over the WebSocket ("contacts": a new message, a NEW
+  // conversation, read state, owner / status edits) and the list follows them by itself - no pull needed. A burst of pushes is applied
+  // together. A conversation this list does not hold yet is not added from the push (the server's list decides who may see what): it asks
+  // for one cheap re-read of the most recent conversations instead - at most one per LIVE_RELOAD_MIN_GAP_MS, and only while this screen is
+  // in front (coming back to it refreshes the list anyway).
+  const reloadRecentRef = useRef(refreshChatsIncremental);
+  reloadRecentRef.current = refreshChatsIncremental;
+  const listFocusedRef = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      listFocusedRef.current = true;
+      return () => { listFocusedRef.current = false; };
+    }, [])
+  );
   useEffect(() => {
     if (!user?.organization) return;
 
     const ws = WebSocketService.getInstance(user.organization, null, 'message');
+    const pending = new Map<string, any>();
+    let flushTimer: ReturnType<typeof setTimeout> | null = null;
+    let reloadTimer: ReturnType<typeof setTimeout> | null = null;
+    let lastReloadAt = 0;
 
-    ws.on('any', ({ data }) => {
-      if (!data) return;
-      if (data.type === 'new_message' || data.type === 'message') {
-        const msg = data.message || data;
-        // Skip reactions - don't update chat list with reaction text
-        if (msg.type === 'reaction') return;
-        if (msg.phoneNumber || msg.from) {
-          const dir = (msg.direction || '').toLowerCase();
-          const isOutbound = dir === 'outbound' || !!msg.sentFromApp;
-          const base: any = {
-            id: msg.phoneNumber || msg.from,
-            phoneNumber: msg.phoneNumber || msg.from,
-            contactName:
-              msg.contactName ||
-              msg.senderName ||
-              msg.phoneNumber ||
-              msg.from,
-            lastMessage: msg.body || msg.message || msg.text || '',
-            lastMessageTime: msg.timestamp || new Date().toISOString(),
-            isOnline: msg.isOnline,
-            profilePicture: msg.profilePicture,
-          };
-          // Only inbound messages bump the unread badge. For outbound (sent from app/web by
-          // any agent) we omit unreadCount so addOrUpdateChat preserves the existing value
-          // instead of falsely marking the row unread (mirrors web).
-          if (!isOutbound) {
-            base.unreadCount = (msg.unreadCount ?? 0) + 1;
-            base.isRead = false;
-          }
-          addOrUpdateChat(base);
-          if (dir === 'inbound' || (!msg.sentFromApp && msg.from !== user?.wabaNumber)) {
-            notificationSound.playMessageSound();
-          }
-        }
+    const scheduleReload = () => {
+      if (reloadTimer) return;
+      reloadTimer = setTimeout(() => {
+        reloadTimer = null;
+        if (!listFocusedRef.current || AppState.currentState !== 'active') return;
+        lastReloadAt = Date.now();
+        Promise.resolve(reloadRecentRef.current()).catch(() => {});
+      }, Math.max(LIVE_PUSH_BATCH_MS, lastReloadAt + LIVE_RELOAD_MIN_GAP_MS - Date.now()));
+    };
+
+    const flush = () => {
+      flushTimer = null;
+      const batch = Array.from(pending.values());
+      pending.clear();
+      const unplaced = useChatStore.getState().applyContactPush(batch);
+      if (unplaced.length > 0 && listFocusedRef.current) scheduleReload();
+    };
+
+    ws.on('contacts', (msg) => {
+      const changed = msg?.data?.contacts ?? msg?.contacts;
+      if (!Array.isArray(changed)) return;
+      for (const c of changed) {
+        const k = chatKeyNorm(String(c?.phoneNumber || c?.id || ''));
+        if (k) pending.set(k, c);
       }
-      if (data.type === 'chat_list' || data.type === 'chats') {
-        if (Array.isArray(data.chats)) {
-          setChats(data.chats);
-        }
-      }
-      
+      if (!flushTimer && pending.size > 0) flushTimer = setTimeout(flush, LIVE_PUSH_BATCH_MS);
     });
 
     wsRef.current = ws;
     return () => {
+      if (flushTimer) clearTimeout(flushTimer);
+      if (reloadTimer) clearTimeout(reloadTimer);
+      ws.off('contacts');
       ws.close();
       wsRef.current = null;
     };
-  }, [user?.organization, addOrUpdateChat, setChats, loadChats]);
+  }, [user?.organization]);
 
   const toggleSearch = useCallback(() => {
     const willShow = !searchVisible;
@@ -2693,6 +2708,8 @@ export default function ChatsListScreen() {
   const renderChatItem = useCallback(
     ({ item }: { item: Chat }) => {
       const hasUnread = item.unreadCount > 0;
+      // Blue "not read by a human" dot: only for a chat that is already read - an unread one keeps the green badge alone.
+      const showHumanUnreadDot = item.humanReviewed === false && !hasUnread && item.isRead !== false;
       // Unread INTERNAL message (@-mention) directed at me — shown as a distinct purple badge,
       // separate from the regular red WhatsApp unread badge/bold.
       const hasUnreadInternal = !!currentUserId && (item.usersWithUnreadInternalMessages || []).includes(currentUserId);
@@ -2809,15 +2826,6 @@ export default function ChatsListScreen() {
                   </View>
                 ) : null}
               </View>
-              {/* Right beside the date/time (before it in the row, so on its right in Hebrew): nobody on the team has read this chat yet. */}
-              {item.humanReviewed === false && (
-                <View
-                  accessible
-                  accessibilityRole="image"
-                  accessibilityLabel={t('chats.notReviewedByHuman', 'לא נקרא ע"י גורם אנושי')}
-                  style={styles.humanUnreadDot}
-                />
-              )}
               <Text
                 variant="labelSmall"
                 style={[
@@ -2986,6 +2994,15 @@ export default function ChatsListScreen() {
                     {item.unreadCount > 99 ? '99+' : item.unreadCount}
                   </Text>
                 </View>
+              )}
+              {/* The chat is read but no person has read it (the bot answered last): the unread badge's twin - same circle, same spot, blue, no number. */}
+              {showHumanUnreadDot && (
+                <View
+                  accessible
+                  accessibilityRole="image"
+                  accessibilityLabel={t('chats.notReviewedByHuman', 'לא נקרא ע"י גורם אנושי')}
+                  style={[styles.unreadBadge, { backgroundColor: HUMAN_UNREAD_BLUE }]}
+                />
               )}
             </View>
           </View>
@@ -3316,7 +3333,7 @@ export default function ChatsListScreen() {
               key={s.value}
               label={t(s.labelKey, s.fallback)}
               color={s.color}
-              dot
+              colorLabel
               active={!!viewFilters?.status.includes(s.value)}
               onPress={() => toggleStatusChip(s.value)}
               rowDirection={scrollRowDirection}
@@ -4934,12 +4951,6 @@ const styles = StyleSheet.create({
   },
   chatTime: {
     fontSize: 12,
-  },
-  humanUnreadDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
-    backgroundColor: HUMAN_UNREAD_BLUE,
   },
   badgesRow: {
     alignItems: 'center',

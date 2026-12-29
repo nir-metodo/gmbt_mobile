@@ -468,7 +468,11 @@ export default function SettingsScreen() {
               ? (isRTL
                   ? 'דרך קו הארגון: המערכת מחייגת אליכם ואז מחברת ללקוח. השיחה מוקלטת ומתועדת ב-CRM.'
                   : "Through the organization's line: the system rings you, then connects the customer. The call is recorded and logged in the CRM.")
-              : (isRTL
+              : settings.telephonyPaymentBlocked
+                ? (isRTL
+                    ? 'הטלפוניה מושבתת: אין אמצעי תשלום בחשבון הארגון. כדי לחייג דרך קו הארגון יש להוסיף כרטיס אשראי (באתר: הגדרות ← הגדרת מסלול). בינתיים כפתור החיוג פותח את החייגן של הטלפון.'
+                    : "Telephony is off: the organization has no payment method. To call through the organization's line add a credit card (on the web: Settings → Plan). Meanwhile the call button opens your phone's dialer.")
+                : (isRTL
                   ? 'אין פתרון טלפוניה פעיל לארגון: כפתור החיוג פותח את החייגן של הטלפון ורק מתעד שבוצע חיוג.'
                   : 'No telephony solution is active for the organization: the call button opens your phone\'s dialer and only logs that a call was made.')}
             isRTL={isRTL}

@@ -525,6 +525,8 @@ export default function PhoneCallsTabScreen() {
   const [gambotCallStatus, setGambotCallStatus] = useState<string | null>(null);
   // A usable calling solution (SIP trunk; Twilio only for the master login). Without it the dialer only opens the phone's own dialer.
   const solutionAvailable = useSettingsStore((s) => s.telephonySolutionAvailable);
+  // No payment method on the account = the organization's line is switched off (the server refuses its calls): only the phone's own dialer is left, and the dialer says why.
+  const paymentBlocked = useSettingsStore((s) => s.telephonyPaymentBlocked);
 
   const user = useAuthStore((s) => s.user);
   const org = user?.organization || '';
@@ -1186,7 +1188,9 @@ export default function PhoneCallsTabScreen() {
               <View style={styles.dialHints}>
                 <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center' }}>
                   {!solutionAvailable
-                    ? t('phoneCalls.dialHintNative')
+                    ? (paymentBlocked
+                        ? (isRTL ? 'קו הארגון מושבת - אין אמצעי תשלום בחשבון. החיוג דרך החייגן של הטלפון.' : "The organization's line is off - no payment method on the account. Calls go through your phone's dialer.")
+                        : t('phoneCalls.dialHintNative'))
                     : (myExtension?.outboundCallerId === 'mobile' ? t('phoneCalls.dialHintFull') : (isRTL ? 'חיוג מגמבוט (מוקלט + CRM)' : 'Gambot dial (recorded + CRM)'))}
                 </Text>
               </View>            </>

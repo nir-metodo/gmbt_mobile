@@ -17,6 +17,11 @@ interface SettingsState {
    * the phone's own dialer and logs the call. `telephonyEnabled` (above) only decides whether the calls history screen is shown.
    */
   telephonySolutionAvailable: boolean;
+  /**
+   * The organization has no payment method (and is not exempt / granted by Gambot): telephony is a paid service, so the server refuses every call of the organization
+   * (GetTelephonySettings -> telephonyPaymentBlocked). The app then offers only the phone's own dialer and says why.
+   */
+  telephonyPaymentBlocked: boolean;
   telephonyProvider: 'twilio' | 'sip';
   /** Numbers the caller may dial from (Twilio-bought numbers are removed for everyone except the master login). */
   usableCallerNumbers: any[];
@@ -83,6 +88,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   language: 'he',
   telephonyEnabled: null,
   telephonySolutionAvailable: false,
+  telephonyPaymentBlocked: false,
   telephonyProvider: 'twilio',
   usableCallerNumbers: [],
   defaultCallerId: '',
@@ -178,6 +184,8 @@ export const useSettingsStore = create<SettingsState>((set) => ({
       const usable = nums.filter((pn: any) => legacyAllowed || !isLegacyNum(pn));
       const callerIdOk = settings?.defaultCallerId && usable.some((pn: any) => pn.number === settings.defaultCallerId);
       const pbxOn = !!settings?.enabled || nums.length > 0;
+      // No payment method = no telephony (the server refuses the calls too): the org's calling solution is not offered, the phone's own dialer is.
+      const paymentBlocked = settings?.telephonyPaymentBlocked === true;
 
       // The org may restrict the phone to users with an enabled extension. No user extensions at all = everyone may call.
       const exts: any[] = Array.isArray(settings?.extensions) ? settings.extensions.filter((e: any) => e && e.userId) : [];
@@ -195,10 +203,11 @@ export const useSettingsStore = create<SettingsState>((set) => ({
           : (settings?.outboundCallerIdMode === 'did' || settings?.outboundCallerIdMode === 'fixed' ? settings.outboundCallerIdMode : 'user'),
         outboundFixedCallerId: mine?.adminCallerIdMode === 'fixed' ? String(mine.adminCallerIdFixed || '') : String(settings?.outboundFixedCallerId || ''),
         myExtension: mine ? { extension: mine.extension, enabled: !!mine.enabled, ringMobile: mine.ringMobile === true, mobilePhone: mine.mobilePhone || '', outboundCallerId: (mine.adminCallerIdMode === 'user' || mine.outboundCallerId !== 'did') ? 'mobile' : 'did' } : null, // default = the user's own mobile (only an explicit "did" keeps the org number)
-        telephonySolutionAvailable: pbxOn && allowedByExtension && (legacyAllowed || provider === 'sip'),
+        telephonySolutionAvailable: pbxOn && !paymentBlocked && allowedByExtension && (legacyAllowed || provider === 'sip'),
+        telephonyPaymentBlocked: paymentBlocked,
       });
     } catch {
-      set({ telephonyEnabled: false, telephonySolutionAvailable: false });
+      set({ telephonyEnabled: false, telephonySolutionAvailable: false, telephonyPaymentBlocked: false });
     }
   },
 

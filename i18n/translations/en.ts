@@ -743,6 +743,7 @@ export default {
     agent: 'Agent',
     summarizeWithAi: 'Summarize call with AI',
     summarizeFailed: "Couldn't summarize the call (it may be too short)",
+    recordingFailed: 'The recording could not be played. Refresh the list and try again.',
     agentNotes: 'Call documentation',
     notesPlaceholder: 'Add notes about the call... (saved automatically)',
     noteSaved: 'Saved',

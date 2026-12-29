@@ -6,6 +6,7 @@ import { contactsApi } from '../services/api/contacts';
 import { queryPage, upsertMany } from '../services/db/repository';
 import { MESSAGES_TABLE, makeMessageMapper } from '../services/db/messagesTable';
 import { chatKeyNorm, isKeyedChat } from '../utils/channels';
+import { rememberRead, forgetRead, holdReadMarks } from '../utils/readMemory';
 
 const CHATS_CACHE_KEY = 'gambot_chats_cache';
 const PAGE_SIZE = 50;
@@ -65,8 +66,10 @@ interface ChatState {
 
   loadChats: (organization: string, userId?: string, dataVisibility?: string) => Promise<void>;
   refreshRecentChats: (organization: string, userId?: string, dataVisibility?: string) => Promise<void>;
-  setChats: (chats: Chat[]) => void;
   addOrUpdateChat: (chat: Chat) => void;
+  // Applies the org's live contacts push (the contact documents that just changed). Returns the contacts it could NOT place because
+  // this list does not hold them yet (the caller re-reads the server list for those).
+  applyContactPush: (contacts: any[]) => any[];
   setSearchQuery: (query: string) => void;
   setFilter: (filter: string) => void;
   setCategoryFilter: (category: string) => void;
@@ -105,6 +108,56 @@ function chatTimeMs(chat: Chat): number {
 // message yet would then jump to the top of the list. Same rule as the web chat list (Sidebar: lastMessageTime || time).
 function contactChatTime(c: any): string {
   return c.lastMessageTime || c.LastMessageTime || c.time || '';
+}
+
+// One contact document as a chat-list row. The server's contact list (REST) and its live contacts push (WebSocket) carry the same document,
+// so both build the row here.
+function contactToChat(c: any): Chat {
+  return {
+    id: c.id || c.Id || c.phoneNumber || c.PhoneNumber,
+    phoneNumber: c.phoneNumber || c.PhoneNumber || (isKeyedChat(c.id) ? c.id : ''),
+    contactName: c.name || c.Name || c.phoneNumber || c.PhoneNumber || '',
+    lastMessage: c.lastMessage || c.LastMessage || '',
+    lastMessageTime: contactChatTime(c),
+    unreadCount: c.isRead === false ? 1 : 0,
+    isRead: c.isRead,
+    profilePicture: c.photoURL || c.ProfilePicture || null,
+    isOnline: false,
+    category: c.lastConversationCategory || c.category || '',
+    status: c.lastConversationStatus || c.conversationStatus || 'Open',
+    lastConversationStatus: c.lastConversationStatus || c.conversationStatus || 'Open',
+    lastConversationCategory: c.lastConversationCategory || '',
+    lastMessageDirection: c.lastMessageDirection || '',
+    ownerId: c.ownerId || '',
+    ownerName: c.ownerName || '',
+    keys: c.keys,
+    tags: Array.isArray(c.keys) ? c.keys : [],
+    customerId: c.customerId || '',
+    customerEntityName: c.customerEntityName || '',
+    leadStageName: c.leadStageName || c.leadStage?.stageName || '',
+    leadStageColor: c.leadStageColor || c.leadStage?.stageColor || c.leadStage?.color || '',
+    caseStageName: c.caseStageName || c.caseStage?.stageName || '',
+    caseStageColor: c.caseStageColor || c.caseStage?.stageColor || c.caseStage?.color || '',
+    isCTWA: !!(c.ctwaClid || c.adSourceId),
+    lastFromNumberId: c.lastFromNumberId || c.wabaPhoneNumberId || '',
+    wabaPhoneNumberId: c.wabaPhoneNumberId || c.lastFromNumberId || '',
+    wabaPhoneNumberIds: Array.isArray(c.wabaPhoneNumberIds) ? c.wabaPhoneNumberIds : undefined,
+    humanReviewed: c.humanReviewed,
+    usersWithUnreadInternalMessages: c.usersWithUnreadInternalMessages || [],
+  } as Chat;
+}
+
+// True when merging `next` over `prev` would change nothing (every field `next` carries already has that value on `prev`). The recent-rows
+// refresh and the live push mostly deliver rows we already hold unchanged: those skip the list-wide upsert (a scan of the whole list per row).
+function sameChatRow(prev: Chat, next: Chat): boolean {
+  for (const k of Object.keys(next) as (keyof Chat)[]) {
+    const a: any = prev[k];
+    const b: any = next[k];
+    if (a === b) continue;
+    if (a && b && typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b)) continue;
+    return false;
+  }
+  return true;
 }
 
 function sortChatsDesc(list: Chat[]): Chat[] {
@@ -279,38 +332,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const contacts = await contactsApi.getAll(organization, { userId, dataVisibility, pageSize: 9999 });
       const chatList: Chat[] = (contacts || [])
         .filter((c: any) => c.phoneNumber || c.PhoneNumber || isKeyedChat(c.id))
-        .map((c: any) => ({
-          id: c.id || c.Id || c.phoneNumber || c.PhoneNumber,
-          phoneNumber: c.phoneNumber || c.PhoneNumber || (isKeyedChat(c.id) ? c.id : ''),
-          contactName: c.name || c.Name || c.phoneNumber || c.PhoneNumber || '',
-          lastMessage: c.lastMessage || c.LastMessage || '',
-          lastMessageTime: contactChatTime(c),
-          unreadCount: c.isRead === false ? 1 : 0,
-          isRead: c.isRead,
-          profilePicture: c.photoURL || c.ProfilePicture || null,
-          isOnline: false,
-          category: c.lastConversationCategory || c.category || '',
-          status: c.lastConversationStatus || c.conversationStatus || 'Open',
-          lastConversationStatus: c.lastConversationStatus || c.conversationStatus || 'Open',
-          lastConversationCategory: c.lastConversationCategory || '',
-          lastMessageDirection: c.lastMessageDirection || '',
-          ownerId: c.ownerId || '',
-          ownerName: c.ownerName || '',
-          keys: c.keys,
-          tags: Array.isArray(c.keys) ? c.keys : [],
-          customerId: c.customerId || '',
-          customerEntityName: c.customerEntityName || '',
-          leadStageName: c.leadStageName || c.leadStage?.stageName || '',
-          leadStageColor: c.leadStageColor || c.leadStage?.stageColor || c.leadStage?.color || '',
-          caseStageName: c.caseStageName || c.caseStage?.stageName || '',
-          caseStageColor: c.caseStageColor || c.caseStage?.stageColor || c.caseStage?.color || '',
-          isCTWA: !!(c.ctwaClid || c.adSourceId),
-          lastFromNumberId: c.lastFromNumberId || c.wabaPhoneNumberId || '',
-          wabaPhoneNumberId: c.wabaPhoneNumberId || c.lastFromNumberId || '',
-          wabaPhoneNumberIds: Array.isArray(c.wabaPhoneNumberIds) ? c.wabaPhoneNumberIds : undefined,
-          humanReviewed: c.humanReviewed,
-          usersWithUnreadInternalMessages: c.usersWithUnreadInternalMessages || [],
-        }));
+        // The server list can be ~1 minute behind: a chat the user read a moment ago must not come back with its badge.
+        .map((c: any) => holdReadMarks(contactToChat(c)));
       chatList.sort((a, b) => chatTimeMs(b) - chatTimeMs(a));
       const totalUnread = chatList.filter((c) => c.isRead === false).length;
       set({ chats: chatList, isLoadingChats: false, unreadCount: totalUnread });
@@ -334,54 +357,19 @@ export const useChatStore = create<ChatState>((set, get) => ({
         pageSize: 150,
       });
       const { addOrUpdateChat } = get();
+      const held = new Map<string, Chat>();
+      for (const x of get().chats) held.set(chatKeyNorm(x.phoneNumber), x);
       (contacts || [])
         .filter((c: any) => c.phoneNumber || c.PhoneNumber || isKeyedChat(c.id))
         .forEach((c: any) => {
-          addOrUpdateChat({
-            id: c.id || c.Id || c.phoneNumber || c.PhoneNumber,
-            phoneNumber: c.phoneNumber || c.PhoneNumber || (isKeyedChat(c.id) ? c.id : ''),
-            contactName: c.name || c.Name || c.phoneNumber || c.PhoneNumber || '',
-            lastMessage: c.lastMessage || c.LastMessage || '',
-            lastMessageTime: contactChatTime(c),
-            unreadCount: c.isRead === false ? 1 : 0,
-            isRead: c.isRead,
-            profilePicture: c.photoURL || c.ProfilePicture || null,
-            isOnline: false,
-            category: c.lastConversationCategory || c.category || '',
-            status: c.lastConversationStatus || c.conversationStatus || 'Open',
-            lastConversationStatus: c.lastConversationStatus || c.conversationStatus || 'Open',
-            lastConversationCategory: c.lastConversationCategory || '',
-            lastMessageDirection: c.lastMessageDirection || '',
-            ownerId: c.ownerId || '',
-            ownerName: c.ownerName || '',
-            keys: c.keys,
-            tags: Array.isArray(c.keys) ? c.keys : [],
-            customerId: c.customerId || '',
-            customerEntityName: c.customerEntityName || '',
-            leadStageName: c.leadStageName || c.leadStage?.stageName || '',
-            leadStageColor: c.leadStageColor || c.leadStage?.stageColor || c.leadStage?.color || '',
-            caseStageName: c.caseStageName || c.caseStage?.stageName || '',
-            caseStageColor: c.caseStageColor || c.caseStage?.stageColor || c.caseStage?.color || '',
-            isCTWA: !!(c.ctwaClid || c.adSourceId),
-            lastFromNumberId: c.lastFromNumberId || c.wabaPhoneNumberId || '',
-            wabaPhoneNumberId: c.wabaPhoneNumberId || c.lastFromNumberId || '',
-          wabaPhoneNumberIds: Array.isArray(c.wabaPhoneNumberIds) ? c.wabaPhoneNumberIds : undefined,
-            humanReviewed: c.humanReviewed,
-            usersWithUnreadInternalMessages: c.usersWithUnreadInternalMessages || [],
-          } as Chat);
+          const next = holdReadMarks(contactToChat(c));
+          const prev = held.get(chatKeyNorm(next.phoneNumber));
+          if (prev && sameChatRow(prev, next)) return;
+          addOrUpdateChat(next);
         });
     } catch {
       // Non-fatal: WebSocket remains the primary realtime path.
     }
-  },
-
-  setChats: (chats) => {
-    // Always keep newest-first. A WebSocket `chat_list`/`chats` payload arrives in server
-    // order, and setting it as-is broke the sorted invariant that addOrUpdateChat's
-    // binary-search insert relies on — which then scrambled the list on the next update.
-    const sorted = sortChatsDesc(chats);
-    const totalUnread = sorted.reduce((acc, c) => acc + (c.unreadCount || 0), 0);
-    set({ chats: sorted, unreadCount: totalUnread });
   },
 
   addOrUpdateChat: (chat) => {
@@ -414,6 +402,51 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const totalUnread = newChats.reduce((acc, c) => acc + (c.unreadCount || 0), 0);
       return { chats: newChats, unreadCount: totalUnread };
     });
+  },
+
+  // The org's live contacts feed: the contact documents that just changed (a new message, a new conversation, read state, owner / status /
+  // tag edits). A row we already hold is updated in place and moves to its place by its last message. A contact we do NOT hold is never
+  // added from the push - whether THIS user may see it (own chats, assigned numbers) is the server list's decision - so those are returned
+  // for the caller to re-read the list.
+  applyContactPush: (contacts) => {
+    const unknown: any[] = [];
+    const incoming = Array.isArray(contacts) ? contacts : [];
+    if (incoming.length === 0) return unknown;
+    // One pass over the list for the whole batch (a bulk change can carry many contacts).
+    const held = new Map<string, Chat>();
+    for (const x of get().chats) held.set(chatKeyNorm(x.phoneNumber), x);
+    for (const c of incoming) {
+      if (!c || typeof c !== 'object') continue;
+      const key = chatKeyNorm(String(c.phoneNumber || c.PhoneNumber || (isKeyedChat(c.id) ? c.id : '') || ''));
+      if (!key) continue;
+      const prev = held.get(key);
+      if (c.deleted === true) {
+        // Moved to the recycle bin: it leaves the list and must not bounce back on the next push.
+        if (prev) {
+          held.delete(key);
+          set((state) => {
+            const chats = state.chats.filter((x) => chatKeyNorm(x.phoneNumber) !== key);
+            return { chats, unreadCount: chats.reduce((acc, x) => acc + (x.unreadCount || 0), 0) };
+          });
+        }
+        continue;
+      }
+      if (!prev) {
+        unknown.push(c);
+        continue;
+      }
+      let next = holdReadMarks(contactToChat(c));
+      // The lead / case stage badges are not part of the contact document (the app sets them itself after a stage change): don't blank them.
+      const stageKeys = ['leadStageName', 'leadStageColor', 'caseStageName', 'caseStageColor'] as const;
+      for (const k of stageKeys) if (!next[k] && prev[k]) next = { ...next, [k]: prev[k] };
+      // A push can lag and carry an OLDER last message than the row already shows (e.g. right after we sent one): keep what is shown.
+      if (chatTimeMs(next) < chatTimeMs(prev)) {
+        next = { ...next, lastMessage: prev.lastMessage, lastMessageTime: prev.lastMessageTime, lastMessageDirection: prev.lastMessageDirection };
+      }
+      if (sameChatRow(prev, next)) continue;
+      get().addOrUpdateChat(next);
+    }
+    return unknown;
   },
 
   setSearchQuery: (query) => set({ searchQuery: query }),
@@ -838,24 +871,26 @@ export const useChatStore = create<ChatState>((set, get) => ({
       return n === target || core(n) === core(target);
     };
     set((state) => {
-      const chats = state.chats.map((c) =>
-        matches(c.phoneNumber)
-          ? {
-              ...c,
-              unreadCount: 0,
-              isRead: true,
-              // Opening a chat is the human review: the server (MarkMessagesAsReadAsync) clears humanReviewed together with isRead.
-              // Mirror it here, otherwise the row stays in the "לא נקרא ע"י גורם אנושי" filter until the next list refresh.
-              humanReviewed: true,
-              // Opening a chat loads its messages via GetMessagesByPhoneNumber, which clears this
-              // user from usersWithUnreadInternalMessages server-side. Strip it locally too so the
-              // internal-mention badge disappears immediately.
-              usersWithUnreadInternalMessages: userId
-                ? (c.usersWithUnreadInternalMessages || []).filter((u) => u !== userId)
-                : c.usersWithUnreadInternalMessages,
-            }
-          : c
-      );
+      const chats = state.chats.map((c) => {
+        if (!matches(c.phoneNumber)) return c;
+        // The server's list can be ~1 minute behind and the list screen re-reads it when it comes back into focus: remember that the user
+        // read this chat (and up to which message) so that re-read cannot bring the badge back (see utils/readMemory.ts).
+        rememberRead(c.phoneNumber, chatTimeMs(c));
+        return {
+          ...c,
+          unreadCount: 0,
+          isRead: true,
+          // Opening a chat is the human review: the server (MarkMessagesAsReadAsync) clears humanReviewed together with isRead.
+          // Mirror it here, otherwise the row stays in the "לא נקרא ע"י גורם אנושי" filter until the next list refresh.
+          humanReviewed: true,
+          // Opening a chat loads its messages via GetMessagesByPhoneNumber, which clears this
+          // user from usersWithUnreadInternalMessages server-side. Strip it locally too so the
+          // internal-mention badge disappears immediately.
+          usersWithUnreadInternalMessages: userId
+            ? (c.usersWithUnreadInternalMessages || []).filter((u) => u !== userId)
+            : c.usersWithUnreadInternalMessages,
+        };
+      });
       return { chats, unreadCount: chats.filter((c) => c.isRead === false).length };
     });
     try {
@@ -867,6 +902,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   // the unread filter and tab badge. Optimistic; recomputes the unread badge from
   // the updated list so the tab count stays accurate.
   markAsUnread: async (organization, phoneNumber) => {
+    forgetRead(phoneNumber); // on purpose: a list re-read must show it unread, not hold it as "just read"
     let prevChats: Chat[] = [];
     set((state) => {
       prevChats = state.chats;
