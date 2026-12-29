@@ -22,6 +22,7 @@ export default {
     close: 'Close',
     refresh: 'Refresh',
     retry: 'Retry',
+    noConnection: 'No internet connection. Data will refresh when the connection is back.',
     clear: 'Clear',
     apply: 'Apply',
     all: 'All',

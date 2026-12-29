@@ -31,6 +31,7 @@ import { Swipeable } from 'react-native-gesture-handler';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import OfflineBanner from '../../../components/OfflineBanner';
 import { useContactStore } from '../../../stores/contactStore';
 import { useAuthStore } from '../../../stores/authStore';
 import { useAppTheme } from '../../../hooks/useAppTheme';
@@ -1255,6 +1256,8 @@ export default function ContactsListScreen() {
               </Menu>
             </View>
           </Pressable>
+
+          <OfflineBanner />
 
           {/* Always-visible search */}
           <View style={[styles.searchWrap, { backgroundColor: theme.custom.headerBackground }]}>

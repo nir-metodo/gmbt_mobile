@@ -1,5 +1,6 @@
 import { WS_BASE_URL } from '../constants/api';
 import { secureStorage } from './storage';
+import { classifyNetworkChange, subscribeNetwork } from '../utils/network';
 
 type EventHandler = (data: any) => void;
 
@@ -19,6 +20,8 @@ class WebSocketService {
   private reconnectAttempts = 0;
   private isClosedManually = false;
   private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
+  private initializing = false;
+  private static networkAttached = false;
 
   private constructor(organization: string, chatId: string | null = null, type = 'message') {
     this.organization = organization;
@@ -31,6 +34,7 @@ class WebSocketService {
   }
 
   static getInstance(organization: string, chatId: string | null = null, type = 'message'): WebSocketService {
+    WebSocketService.attachNetworkRecovery();
     const key = `${organization}_${chatId || 'none'}_${type}`;
     const existing = WebSocketService.instances.get(key);
     if (existing?.websocket?.readyState === WebSocket.OPEN ||
@@ -57,20 +61,62 @@ class WebSocketService {
     });
   }
 
-  static reconnectAll() {
+  /**
+   * Connect again right now (no backoff). By default only the sockets that are not open; `force` also replaces the open ones - after a
+   * wifi <-> cellular switch an "open" socket is bound to the old network and is dead, but it only notices at the next heartbeat (30 s).
+   */
+  static reconnectAll(force = false) {
     WebSocketService.instances.forEach((instance) => {
-      if (
-        instance.websocket?.readyState !== WebSocket.OPEN &&
-        instance.websocket?.readyState !== WebSocket.CONNECTING
-      ) {
-        instance.reconnectAttempts = 0;
-        instance.isClosedManually = false;
-        instance.initWebSocket();
-      }
+      const state = instance.websocket?.readyState;
+      const alive = state === WebSocket.OPEN || state === WebSocket.CONNECTING;
+      if (!alive || force) instance.recycle();
     });
   }
 
+  /** The network came back / moved to another one (utils/network.ts): reconnect at once, in addition to the backoff below. Attached once. */
+  private static attachNetworkRecovery() {
+    if (WebSocketService.networkAttached) return;
+    WebSocketService.networkAttached = true;
+    subscribeNetwork((next, prev) => {
+      const change = classifyNetworkChange(next, prev);
+      if (change === 'recovered') WebSocketService.reconnectAll();
+      else if (change === 'switched') WebSocketService.reconnectAll(true);
+    });
+  }
+
+  /** Drop the current socket (its handlers are detached, so it cannot schedule a second reconnect) and connect a fresh one now. */
+  private recycle() {
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
+    }
+    this.stopPing();
+    const old = this.websocket;
+    this.websocket = null;
+    if (old) {
+      old.onopen = null;
+      old.onmessage = null;
+      old.onerror = null;
+      old.onclose = null;
+      try { old.close(); } catch { /* already closed */ }
+    }
+    this.reconnectAttempts = 0;
+    this.isClosedManually = false;
+    this.initWebSocket();
+  }
+
+  /** One connection attempt at a time (the token read is async: a second call during it would open a second socket). */
   private async initWebSocket() {
+    if (this.initializing) return;
+    this.initializing = true;
+    try {
+      await this.connect();
+    } finally {
+      this.initializing = false;
+    }
+  }
+
+  private async connect() {
     let token: string | null = null;
     try {
       token = await secureStorage.getToken();

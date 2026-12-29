@@ -17,6 +17,7 @@ import { CallUi } from '../../modules/call-ui';
 
 const BRIDGE_WINDOW_MS = 60_000;
 const AUTO_ANSWER_WINDOW_MS = 60_000;
+const NETWORK_SETTLE_MS = 1_500;
 
 let JsSIP: any = null;
 let loadFailed = false;
@@ -57,6 +58,8 @@ class SipPhone {
   private autoAnswer: { callId: string; from: string; name: string; until: number } | null = null;
   /** The call the user pressed Answer on in the system call screen (iPhone): that system call carries the audio, so it must never be dismissed. */
   private nativeAnsweredCallId = '';
+  private netTimer: ReturnType<typeof setTimeout> | null = null;
+  private iceRestarting = false;
 
   /** Arm the auto-answer for the call the user accepted on the native call screen (see modules/call-ui). */
   armAutoAnswer(a: { callId: string; from: string; name: string }) {
@@ -157,6 +160,7 @@ class SipPhone {
 
   /** Unregister (removes this phone from the PBX so nothing rings a closed app) and drop the connection. */
   stop() {
+    if (this.netTimer) { clearTimeout(this.netTimer); this.netTimer = null; }
     const ua = this.ua;
     this.ua = null;
     this.startedFor = '';
@@ -309,6 +313,73 @@ class SipPhone {
 
   hangup() {
     try { this.session?.terminate(); } catch { /* ignore */ }
+  }
+
+  /**
+   * The phone's network changed (see utils/network.ts): the link came back after being lost, or moved wifi <-> cellular. The WSS to the PBX and
+   * the call's media were bound to the old network, so:
+   *  - in a call: restart ICE (a re-INVITE with fresh ICE credentials) - only when the media really stopped flowing, see restartIceIfNeeded;
+   *  - no call, nothing ringing: drop the phone and register again (the REGISTER over a half-dead socket would only time out);
+   *  - a call that is ringing: left alone.
+   * Debounced: NetInfo often reports several events for one switch.
+   */
+  onNetworkChange(change: 'recovered' | 'switched' | 'lost'): void {
+    if (change === 'lost' || !this.ua) return;
+    if (this.netTimer) clearTimeout(this.netTimer);
+    this.netTimer = setTimeout(() => {
+      this.netTimer = null;
+      this.recoverAfterNetworkChange().catch(() => {});
+    }, NETWORK_SETTLE_MS);
+  }
+
+  private async recoverAfterNetworkChange(): Promise<void> {
+    const org = this.startedFor;
+    if (!this.ua || !org) return;
+    if (useSipPhoneStore.getState().inCall && this.session) {
+      await this.restartIceIfNeeded(this.session);
+      return;
+    }
+    if (this.session || this.autoAnswer) return; // ringing / an accepted call still on its way: never tear the phone down under it
+    this.stop();
+    await this.start(org);
+  }
+
+  /** Resolve true once the SIP signalling socket is connected (JsSIP reconnects it by itself after a network change). */
+  private async waitTransport(timeoutMs: number): Promise<boolean> {
+    const until = Date.now() + timeoutMs;
+    while (Date.now() < until) {
+      try { if (this.ua?.isConnected?.()) return true; } catch { /* ignore */ }
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    return false;
+  }
+
+  /**
+   * ICE restart for the live call. JsSIP ends the call when the re-INVITE fails or the socket is down, so it is only attempted when needed:
+   * the signalling socket is back, and the media connection is not healthy (a healthy one is re-checked once after a few seconds, because
+   * the old network's candidate pair dies only after the consent checks time out).
+   */
+  private async restartIceIfNeeded(session: any): Promise<void> {
+    if (this.iceRestarting) return;
+    this.iceRestarting = true;
+    try {
+      if (!(await this.waitTransport(12_000))) return;
+      const healthy = () => {
+        const st = session?.connection?.iceConnectionState;
+        return st === 'connected' || st === 'completed';
+      };
+      if (healthy()) {
+        await new Promise((r) => setTimeout(r, 4000));
+        if (this.session !== session || !useSipPhoneStore.getState().inCall) return;
+        if (healthy()) return;
+      }
+      if (this.session !== session || !useSipPhoneStore.getState().inCall) return;
+      session.renegotiate({ rtcOfferConstraints: { iceRestart: true } });
+    } catch {
+      /* the call goes on as it is */
+    } finally {
+      this.iceRestarting = false;
+    }
   }
 }
 

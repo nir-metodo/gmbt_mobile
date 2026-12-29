@@ -7,6 +7,7 @@ import { useSipPhoneStore } from '../stores/sipPhoneStore';
 import { sipPhone } from '../services/sip/sipPhone';
 import { attachCallUiEvents } from '../services/sip/callUiBridge';
 import { ensureMicrophonePermission } from '../services/callReadiness';
+import { classifyNetworkChange, subscribeNetwork } from '../utils/network';
 
 /**
  * Keeps the app's SIP phone registered while the app is in the foreground (organizations on the SIP trunk only).
@@ -58,9 +59,15 @@ export function useSipPhone() {
     const unsubCall = useSipPhoneStore.subscribe((s, prev) => {
       if (prev.inCall && !s.inCall && AppState.currentState !== 'active') sipPhone.stop();
     });
+    // wifi <-> cellular, or the link came back: restart ICE in a call / register the phone again (see SipPhone.onNetworkChange).
+    const unsubNet = subscribeNetwork((next, prev) => {
+      const change = classifyNetworkChange(next, prev);
+      if (change) sipPhone.onNetworkChange(change);
+    });
     return () => {
       sub.remove();
       unsubCall();
+      unsubNet();
       detachCallUi();
       sipPhone.stop();
     };

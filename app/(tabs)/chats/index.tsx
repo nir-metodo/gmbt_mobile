@@ -40,6 +40,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import OfflineBanner from '../../../components/OfflineBanner';
 import { useChatStore } from '../../../stores/chatStore';
 import { chatKeyNorm, channelOfKey, channelLabel, isChannelAllowed, type ChatChannel } from '../../../utils/channels';
 import { useAuthStore } from '../../../stores/authStore';
@@ -3627,6 +3628,8 @@ export default function ChatsListScreen() {
           </Pressable>
         </View>
       )}
+
+      <OfflineBanner />
 
       {/* Chat list */}
       <FlashList

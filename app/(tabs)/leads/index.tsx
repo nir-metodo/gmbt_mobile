@@ -20,6 +20,7 @@ import { useMultiSelect, SelectCheck, SelectionHeader, BulkActionBar, type BulkA
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import OfflineBanner from '../../../components/OfflineBanner';
 import { useLeadStore } from '../../../stores/leadStore';
 import { useAuthStore } from '../../../stores/authStore';
 import { leadsApi } from '../../../services/api/leads';
@@ -1877,6 +1878,8 @@ export default function LeadsListScreen() {
           </Menu>
         </View>
       </View>
+
+      <OfflineBanner />
 
       {/* Search — always visible, one field */}
       <View style={[styles.searchWrap, { backgroundColor: theme.custom.headerBackground }]}>

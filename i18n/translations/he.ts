@@ -22,6 +22,7 @@ export default {
     close: 'סגור',
     refresh: 'רענן',
     retry: 'נסה שוב',
+    noConnection: 'אין חיבור לאינטרנט. הנתונים יתעדכנו כשהחיבור יחזור.',
     clear: 'נקה',
     apply: 'החל',
     all: 'הכל',
