@@ -110,19 +110,19 @@ export function DocumentListItem({
         <View style={[styles.bottomRow, { flexDirection: rowDirection }]}>
           {statusLabel ? (
             <View style={[styles.pill, { backgroundColor: withAlpha(statusColor, 0.16) }]}>
-              <Text style={{ color: statusColor, fontSize: 11, fontWeight: '700' }}>{statusLabel}</Text>
+              <Text style={{ color: statusColor, fontSize: 12, fontWeight: '700' }}>{statusLabel}</Text>
             </View>
           ) : null}
           {pills?.map((p, i) => (
             <View key={i} style={[styles.pill, { backgroundColor: withAlpha(p.color, 0.16) }]}>
-              <Text style={{ color: p.color, fontSize: 11, fontWeight: '700' }}>{p.label}</Text>
+              <Text style={{ color: p.color, fontSize: 12, fontWeight: '700' }}>{p.label}</Text>
             </View>
           ))}
           <View style={{ flex: 1 }} />
           {viewCount && viewCount > 0 ? (
             <View style={[styles.meta, { flexDirection: rowDirection }]}>
               <MaterialCommunityIcons name="eye-check-outline" size={13} color="#53bdeb" />
-              <Text style={{ color: '#53bdeb', fontSize: 11, fontWeight: '600' }}>{viewCount}</Text>
+              <Text style={{ color: '#53bdeb', fontSize: 12, fontWeight: '600' }}>{viewCount}</Text>
             </View>
           ) : null}
           {date ? (

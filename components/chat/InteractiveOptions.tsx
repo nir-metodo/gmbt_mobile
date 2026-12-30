@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
     minWidth: 200,
   },
   footer: {
-    fontSize: 11.5,
+    fontSize: 12,
   },
   optionsColumn: {
     gap: 4,
@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingTop: 6,
     paddingBottom: 2,
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
   },
   row: {
@@ -247,6 +247,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   rowDescription: {
-    fontSize: 11.5,
+    fontSize: 12,
   },
 });

@@ -55,6 +55,8 @@ import { HeaderMenu } from '../../../../components/HeaderMenu';
 import { StickySaveBar } from '../../../../components/StickySaveBar';
 import { PrimaryActionBar } from '../../../../components/PrimaryActionBar';
 import { CollapsibleSection } from '../../../../components/CollapsibleSection';
+import { ActionBar, ActionButton } from '../../../../components/ActionBar';
+import { toast } from '../../../../utils/toast';
 
 const BRAND_COLOR = '#2e6155';
 
@@ -412,7 +414,7 @@ export default function OrderDetailScreen() {
       fetchOrder(); // refresh the activity timeline
     } catch (err: any) {
       setOrder((prev) => (prev ? { ...prev, status: prevStatus } : prev));
-      Alert.alert(t('common.error'), err.message || t('errors.generic'));
+      toast(t('common.error'), err.message || t('errors.generic'));
     } finally {
       setUpdatingStatus(false);
     }
@@ -432,11 +434,11 @@ export default function OrderDetailScreen() {
           onPress: async () => {
             try {
               await ordersApi.delete(user.organization, id);
-              Alert.alert(t('common.success', 'הצלחה'), t('orders.deleteSuccess', 'ההזמנה נמחקה'));
+              toast(t('common.success', 'הצלחה'), t('orders.deleteSuccess', 'ההזמנה נמחקה'));
               if (router.canGoBack()) router.back();
               else router.replace('/(tabs)/more/orders');
             } catch (err: any) {
-              Alert.alert(t('common.error'), err.message || t('errors.generic'));
+              toast(t('common.error'), err.message || t('errors.generic'));
             }
           },
         },
@@ -455,7 +457,7 @@ export default function OrderDetailScreen() {
       setNoteAttachment(null);
       await fetchOrder();
     } catch (err: any) {
-      Alert.alert(t('common.error'), err.message || t('errors.generic'));
+      toast(t('common.error'), err.message || t('errors.generic'));
     } finally {
       setSavingNote(false);
     }
@@ -465,7 +467,7 @@ export default function OrderDetailScreen() {
   const handleCreate = useCallback(async () => {
     if (!user?.organization) return;
     if (!formCustomerName.trim() && !formCustomerPhone.trim()) {
-      Alert.alert(t('common.error'), t('orders.customerRequired', 'יש להזין שם לקוח או טלפון'));
+      toast(t('common.error'), t('orders.customerRequired', 'יש להזין שם לקוח או טלפון'));
       return;
     }
     setCreating(true);
@@ -516,7 +518,7 @@ export default function OrderDetailScreen() {
         router.replace('/(tabs)/more/orders');
       }
     } catch (err: any) {
-      Alert.alert(t('common.error'), err.message || t('errors.generic'));
+      toast(t('common.error'), err.message || t('errors.generic'));
     } finally {
       setCreating(false);
     }
@@ -539,7 +541,7 @@ export default function OrderDetailScreen() {
   if (error && !order) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.colors.background }]}>
-        <Appbar.Header style={{ backgroundColor: BRAND_COLOR, width: '100%', position: 'absolute', top: 0 }} mode="center-aligned">
+        <Appbar.Header style={{ backgroundColor: theme.custom.headerBackground, width: '100%', position: 'absolute', top: 0 }} mode="center-aligned">
           <Appbar.BackAction onPress={() => router.back()} color="#FFF" />
           <Appbar.Content title={t('orders.title')} titleStyle={{ color: '#FFF', fontWeight: '700' }} />
         </Appbar.Header>
@@ -600,28 +602,16 @@ export default function OrderDetailScreen() {
 
             {/* ── פעולות מהירות (כמו בליד / פנייה): התקשר, וואטסאפ, משימה, הערה ── */}
             {!isNew && order ? (
-              <View style={[styles.quickActionsRow, { flexDirection }]}>
+              <ActionBar>
                 {formCustomerPhone.trim() ? (
                   <>
-                    <Pressable style={[styles.quickActionBtn, { backgroundColor: theme.colors.primaryContainer }]} onPress={handleCallCustomer}>
-                      <MaterialCommunityIcons name="phone" size={20} color={theme.colors.primary} />
-                      <Text variant="labelMedium" style={{ color: theme.colors.primary, fontWeight: '600' }}>{t('common.call')}</Text>
-                    </Pressable>
-                    <Pressable style={[styles.quickActionBtn, { backgroundColor: '#25D36620' }]} onPress={handleOpenChat}>
-                      <MaterialCommunityIcons name="whatsapp" size={20} color="#25D366" />
-                      <Text variant="labelMedium" style={{ color: '#25D366', fontWeight: '600' }}>WhatsApp</Text>
-                    </Pressable>
+                    <ActionButton icon="phone" label={t('common.call')} color={theme.colors.primary} bg={theme.colors.primaryContainer} onPress={handleCallCustomer} />
+                    <ActionButton icon="whatsapp" label="WhatsApp" color="#25D366" bg="#E8F5E9" onPress={handleOpenChat} />
                   </>
                 ) : null}
-                <Pressable style={[styles.quickActionBtn, { backgroundColor: '#FFF3E0' }]} onPress={() => setAddTaskVisible(true)}>
-                  <MaterialCommunityIcons name="clipboard-check-outline" size={20} color="#FF9800" />
-                  <Text variant="labelMedium" style={{ color: '#FF9800', fontWeight: '600' }}>{t('tasks.taskShort', 'משימה')}</Text>
-                </Pressable>
-                <Pressable style={[styles.quickActionBtn, { backgroundColor: '#9C27B018' }]} onPress={() => setNoteModalVisible(true)}>
-                  <MaterialCommunityIcons name="note-plus-outline" size={20} color="#9C27B0" />
-                  <Text variant="labelMedium" style={{ color: '#9C27B0', fontWeight: '600' }}>{t('phoneCalls.noteShort', 'הערה')}</Text>
-                </Pressable>
-              </View>
+                <ActionButton icon="clipboard-check-outline" label={t('tasks.taskShort', 'משימה')} color="#FF9800" bg="#FFF3E0" onPress={() => setAddTaskVisible(true)} />
+                <ActionButton icon="note-plus-outline" label={t('phoneCalls.noteShort', 'הערה')} color="#9C27B0" bg="#F3E5F5" onPress={() => setNoteModalVisible(true)} />
+              </ActionBar>
             ) : null}
 
             {/* ── פרטי לקוח ── */}
@@ -978,7 +968,7 @@ export default function OrderDetailScreen() {
           >
             <View style={[styles.modalHeader, { flexDirection }]}>
               <Text variant="titleMedium" style={{ color: theme.colors.onSurface, fontWeight: '700' }}>בחר מקטלוג</Text>
-              <IconButton icon="close" size={20} onPress={() => { setInventoryVisible(false); setInventorySearch(''); }} />
+              <IconButton accessibilityLabel="close" icon="close" size={20} onPress={() => { setInventoryVisible(false); setInventorySearch(''); }} />
             </View>
             <TextInput
               label="חפש פריט..."
@@ -1031,7 +1021,7 @@ export default function OrderDetailScreen() {
             <Text variant="titleMedium" style={{ color: theme.colors.onSurface, fontWeight: '700' }}>
               {t('orders.addNote')}
             </Text>
-            <IconButton icon="close" size={20} onPress={() => { setNoteModalVisible(false); setNoteText(''); setNoteAttachment(null); }} />
+            <IconButton accessibilityLabel="close" icon="close" size={20} onPress={() => { setNoteModalVisible(false); setNoteText(''); setNoteAttachment(null); }} />
           </View>
           <TextInput
             mode="outlined"

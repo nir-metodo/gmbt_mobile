@@ -380,7 +380,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   statusBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   docMeta: {

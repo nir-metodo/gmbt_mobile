@@ -219,11 +219,11 @@ export default function EmailCampaignResultsScreen() {
             )}
           </View>
           <View style={[styles.badge, { backgroundColor: m.color + '22' }]}>
-            <Text style={{ color: m.color, fontWeight: '700', fontSize: 11 }}>{m.label}</Text>
+            <Text style={{ color: m.color, fontWeight: '700', fontSize: 12 }}>{m.label}</Text>
           </View>
         </View>
         {(!!item.sentAt || !!item.openedAt) && (
-          <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11, textAlign, marginTop: 4 }}>
+          <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12, textAlign, marginTop: 4 }}>
             {item.sentAt ? `${he ? 'נשלח' : 'Sent'}: ${formatDateTime(item.sentAt, he)}` : ''}
             {item.openedAt ? `   ${he ? 'נפתח' : 'Opened'}: ${formatDateTime(item.openedAt, he)}` : ''}
           </Text>
@@ -293,8 +293,8 @@ function StatBox({ label, value, sub, color }: { label: string; value: string; s
   return (
     <View style={[styles.statBox, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
       <Text style={{ fontSize: 20, fontWeight: '800', color }}>{value}</Text>
-      <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}>{label}</Text>
-      {!!sub && <Text style={{ fontSize: 10, color: theme.colors.onSurfaceVariant }}>{sub}</Text>}
+      <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>{label}</Text>
+      {!!sub && <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>{sub}</Text>}
     </View>
   );
 }

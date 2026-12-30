@@ -9,6 +9,7 @@ import { useRTL } from '../../../../hooks/useRTL';
 import { useAuthStore } from '../../../../stores/authStore';
 import axiosInstance from '../../../../services/api/axiosInstance';
 import { ENDPOINTS } from '../../../../constants/api';
+import { dyn } from '../../../../utils/dynColor';
 
 const BRAND = '#2563eb';
 
@@ -115,7 +116,7 @@ export default function ReportViewScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <Appbar.Header style={{ backgroundColor: BRAND }}>
+      <Appbar.Header style={{ backgroundColor: theme.custom.headerBackground }}>
         <Appbar.BackAction onPress={() => router.back()} color="#fff" />
         <Appbar.Content title={title} titleStyle={styles.headerTitle} />
         {!!html && <Appbar.Action icon="share-variant" onPress={handleShare} color="#fff" />}
@@ -154,5 +155,5 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   headerTitle: { color: '#fff', fontWeight: '700', fontSize: 18 },
-  webview: { flex: 1, backgroundColor: '#f0f2f5' },
+  webview: { flex: 1, get backgroundColor() { return dyn('bg', '#f0f2f5'); } },
 });

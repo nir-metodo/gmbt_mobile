@@ -177,7 +177,7 @@ export default function EmailAudienceEditor({ organization, filters, onChange, o
     const header = (title: string) => (
       <View style={[styles.rowHeader, { flexDirection }]}>
         <Text style={{ flex: 1, textAlign, fontWeight: '700', color: theme.colors.onSurface }}>{title}</Text>
-        <IconButton icon="close" size={18} onPress={() => update(rows.filter((_, i) => i !== idx))} />
+        <IconButton accessibilityLabel="close" icon="close" size={18} onPress={() => update(rows.filter((_, i) => i !== idx))} />
       </View>
     );
     const card = { backgroundColor: theme.colors.surfaceVariant, borderColor: theme.colors.outline };
@@ -337,7 +337,7 @@ export default function EmailAudienceEditor({ organization, filters, onChange, o
           </Button>
         )}
       </View>
-      <Text style={{ textAlign, color: theme.colors.onSurfaceVariant, fontSize: 11, marginTop: 6 }}>
+      <Text style={{ textAlign, color: theme.colors.onSurfaceVariant, fontSize: 12, marginTop: 6 }}>
         {he
           ? 'אנשי קשר ללא כתובת מייל או שהסירו את עצמם מהרשימה לא יקבלו את הקמפיין — בשלב האישור תראו את הרשימה המדויקת.'
           : 'Contacts without an email address, or who unsubscribed, are skipped — you will see the exact list in the review step.'}

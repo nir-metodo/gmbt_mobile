@@ -49,7 +49,7 @@ import { useContactStore } from '../../../stores/contactStore';
 import { useLeadStore } from '../../../stores/leadStore';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useRTL } from '../../../hooks/useRTL';
-import { rtlRow } from '../../../hooks/useRowDirection';
+import { rtlRow, rtlStart } from '../../../hooks/useRowDirection';
 import {
   formatMessageTime,
   formatMessageDateSeparator,
@@ -62,6 +62,8 @@ import {
 } from '../../../utils/conversationStatus';
 import { numId, numLabel, numIsPrimary, getPrimaryNumberId, inferMessageNumberId } from '../../../utils/wabaNumbers';
 import { getCurrentPath } from '../../../utils/navOrigin';
+import { dyn } from '../../../utils/dynColor';
+import { toast } from '../../../utils/toast';
 
 import WebSocketService from '../../../services/websocket';
 import { MessageBubble } from '../../../components/chat/MessageBubble';
@@ -160,7 +162,7 @@ const ConversationCountdownBadge = React.memo(function ConversationCountdownBadg
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 10, paddingHorizontal: 6, paddingVertical: 2, marginEnd: 2 }}>
       <MaterialCommunityIcons name="clock-outline" size={13} color={color} />
-      <Text style={{ color, fontSize: 11, fontWeight: '600', marginStart: 3 }}>
+      <Text style={{ color, fontSize: 12, fontWeight: '600', marginStart: 3 }}>
         {hours}:{mins.toString().padStart(2, '0')}:{secs.toString().padStart(2, '0')}
       </Text>
     </View>
@@ -195,7 +197,7 @@ const ScrollToBottomButton = forwardRef<
       <MaterialCommunityIcons name="chevron-down" size={22} color={iconColor} />
       {count > 0 ? (
         <View style={{ position: 'absolute', top: -8, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: '#2e6155', alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>{count > 99 ? '99+' : count}</Text>
+          <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{count > 99 ? '99+' : count}</Text>
         </View>
       ) : null}
     </Pressable>
@@ -1248,7 +1250,7 @@ export default function ChatConversationScreen() {
         contactId: phoneNumber as string,
       });
     } catch {
-      Alert.alert(t('common.error'), t('phoneCalls.gambotCallFailed', 'Failed to initiate call'));
+      toast(t('common.error'), t('phoneCalls.gambotCallFailed', 'Failed to initiate call'));
     } finally {
       setIsInitiatingCall(false);
     }
@@ -1357,7 +1359,7 @@ export default function ChatConversationScreen() {
       setShowAddNoteModal(false);
       setTimeout(refreshTimeline, 1200);
     } catch (e) {
-      Alert.alert(isRTL ? 'שגיאה' : 'Error', isRTL ? 'שמירת ההערה נכשלה' : 'Failed to save note');
+      toast(isRTL ? 'שגיאה' : 'Error', isRTL ? 'שמירת ההערה נכשלה' : 'Failed to save note');
     } finally {
       setSavingNote(false);
     }
@@ -1381,7 +1383,7 @@ export default function ChatConversationScreen() {
       setTimeout(refreshTimeline, 1200);
       return true;
     } catch {
-      Alert.alert(isRTL ? 'שגיאה' : 'Error', isRTL ? 'שמירת ההערה נכשלה' : 'Failed to save note');
+      toast(isRTL ? 'שגיאה' : 'Error', isRTL ? 'שמירת ההערה נכשלה' : 'Failed to save note');
       return false;
     }
   }, [user, phoneNumber, isRTL, pushLocalTimeline, refreshTimeline]);
@@ -1420,7 +1422,7 @@ export default function ChatConversationScreen() {
       .updateOwner(user.organization, phoneNumber as string, ownerId, user.fullname || user.displayName || 'system')
       .catch(() => {
         addOrUpdateChat({ phoneNumber: phoneNumber as string, ownerId: prevOwnerId, ownerName: prevOwnerName } as any);
-        Alert.alert(isRTL ? 'שגיאה' : 'Error', isRTL ? 'שיוך הבעלות נכשל' : 'Failed to assign owner');
+        toast(isRTL ? 'שגיאה' : 'Error', isRTL ? 'שיוך הבעלות נכשל' : 'Failed to assign owner');
       });
   }, [user?.organization, user?.fullname, user?.displayName, phoneNumber, isRTL, addOrUpdateChat, chat?.ownerId, chat?.ownerName]);
 
@@ -1487,7 +1489,7 @@ export default function ChatConversationScreen() {
       if (sendingTemplateRef.current) return; // already sending — block double tap
       const templateId = template.id || template.templateId || template.Id || '';
       if (!templateId) {
-        Alert.alert(t('common.error'), t('chats.templateSendError'));
+        toast(t('common.error'), t('chats.templateSendError'));
         return;
       }
       sendingTemplateRef.current = true;
@@ -1510,7 +1512,7 @@ export default function ChatConversationScreen() {
         setRecipientReplied24h(false);
       } catch (err: any) {
         const msg = err?.response?.data?.Message || err?.message || t('chats.templateSendError');
-        Alert.alert(t('common.error'), msg);
+        toast(t('common.error'), msg);
       } finally {
         sendingTemplateRef.current = false;
         setIsSendingTemplate(false);
@@ -1599,7 +1601,7 @@ export default function ChatConversationScreen() {
     if (!user?.organization || !phoneNumber) return;
     const scheduledTime = scheduledDateTime ? scheduledDateTime.toISOString() : '';
     if (!scheduledTime) {
-      Alert.alert(t('common.error'), t('chats.pickDateTime', 'בחר תאריך ושעה'));
+      toast(t('common.error'), t('chats.pickDateTime', 'בחר תאריך ושעה'));
       return;
     }
     // Messages scheduled more than 23h ahead MUST be a template (WhatsApp 24h-window rule,
@@ -1619,7 +1621,7 @@ export default function ChatConversationScreen() {
     try {
       if (scheduleMessageType === 'template') {
         if (!scheduleTemplate) {
-          Alert.alert(t('common.error'), isRTL ? 'בחר תבנית' : 'Select a template');
+          toast(t('common.error'), isRTL ? 'בחר תבנית' : 'Select a template');
           setIsScheduling(false);
           return;
         }
@@ -1640,7 +1642,7 @@ export default function ChatConversationScreen() {
         });
       } else {
         if (!scheduleText.trim()) {
-          Alert.alert(t('common.error'), t('chats.enterMessage', 'הזן הודעה'));
+          toast(t('common.error'), t('chats.enterMessage', 'הזן הודעה'));
           setIsScheduling(false);
           return;
         }
@@ -1657,10 +1659,10 @@ export default function ChatConversationScreen() {
       setScheduleVarValues({});
       // Refresh so the pending "scheduled" bubble appears in the thread (like web).
       await loadMessages(user.organization, phoneNumber as string);
-      Alert.alert(t('common.success'), t('chats.scheduleSuccess', 'ההודעה תוזמנה בהצלחה'));
+      toast(t('common.success'), t('chats.scheduleSuccess', 'ההודעה תוזמנה בהצלחה'));
     } catch (err: any) {
       const msg = err?.response?.data?.Message || err?.message || t('chats.scheduleError', 'תזמון ההודעה נכשל');
-      Alert.alert(t('common.error'), msg);
+      toast(t('common.error'), msg);
     } finally {
       setIsScheduling(false);
     }
@@ -1672,10 +1674,10 @@ export default function ChatConversationScreen() {
     try {
       await chatsApi.cancelScheduledMessage(user.organization, scheduledMessageId);
       await loadMessages(user.organization, phoneNumber as string);
-      Alert.alert(t('common.success'), t('chats.scheduledCancelled', 'ההודעה המתוזמנת בוטלה'));
+      toast(t('common.success'), t('chats.scheduledCancelled', 'ההודעה המתוזמנת בוטלה'));
     } catch (err: any) {
       const msg = err?.response?.data?.Message || err?.message || t('chats.scheduledCancelError', 'ביטול ההודעה נכשל');
-      Alert.alert(t('common.error'), msg);
+      toast(t('common.error'), msg);
     }
   }, [user, phoneNumber, loadMessages, t]);
 
@@ -2345,7 +2347,7 @@ export default function ChatConversationScreen() {
       closeQuickMsgEditor();
     } catch (err: any) {
       console.error('[handleSaveQuickMsg] failed:', err?.response?.status, err?.response?.data || err?.message);
-      Alert.alert(t('common.error', 'Error'), isRTL ? 'שמירת ההודעה המהירה נכשלה' : 'Failed to save quick message');
+      toast(t('common.error', 'Error'), isRTL ? 'שמירת ההודעה המהירה נכשלה' : 'Failed to save quick message');
     } finally {
       setSavingQuickMsg(false);
     }
@@ -2430,7 +2432,7 @@ export default function ChatConversationScreen() {
         }
         setReplyToMessage(null);
       } catch {
-        Alert.alert(t('common.error'), t('chats.sendFailed', 'שליחת ההודעה נכשלה'));
+        toast(t('common.error'), t('chats.sendFailed', 'שליחת ההודעה נכשלה'));
       }
     },
     [user, phoneNumber, isInternalNote, sendMessage, sendInternalMessage, replyToMessage, mentionedUsers, t, activeWabaNumber, sendFromNumberId, scrollToNewest, ensureContactExists],
@@ -2492,7 +2494,7 @@ export default function ChatConversationScreen() {
     } catch (err: any) {
       if (await confirmMediaSent(tempId)) return;
       updateMessageStatus(tempId, 'failed');
-      Alert.alert(t('common.error'), mediaSendFailReason(err));
+      toast(t('common.error'), mediaSendFailReason(err));
     }
   }, [user?.organization, phoneNumber, user?.uID, user?.userId, t, sendFromNumberId, addOptimisticMedia, updateMessageStatus, scrollToNewest, replyToMessage, confirmMediaSent, mediaSendFailReason]);
 
@@ -2522,7 +2524,7 @@ export default function ChatConversationScreen() {
         await FileSystem.writeAsStringAsync(fileUri, d.base64, { encoding: FileSystem.EncodingType.Base64 });
         await sendPickedMedia(fileUri, name, q.mediaMimeType || d.contentType || 'application/octet-stream', Number(q.mediaSize) || undefined, text);
       } catch {
-        Alert.alert(t('common.error', 'Error'), isRTL ? 'שליחת ההודעה המהירה נכשלה' : 'Failed to send quick message');
+        toast(t('common.error', 'Error'), isRTL ? 'שליחת ההודעה המהירה נכשלה' : 'Failed to send quick message');
       }
     };
     Alert.alert(
@@ -2600,7 +2602,7 @@ export default function ChatConversationScreen() {
       user.email || user.Email || '',
       sendFromNumberId,
     ).catch(() => {
-      Alert.alert(t('common.error'), t('chats.sendFailed', 'שליחת ההודעה נכשלה'));
+      toast(t('common.error'), t('chats.sendFailed', 'שליחת ההודעה נכשלה'));
     });
   }, [user, phoneNumber, sendPickedMedia, sendMessage, activeWabaNumber, sendFromNumberId, t]);
 
@@ -2612,7 +2614,7 @@ export default function ChatConversationScreen() {
     setShowAttachSheet(false);
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert(t('common.permissionDenied', 'הרשאה נדרשת'), t('chats.cameraPermission', 'יש לאפשר גישה למצלמה בהגדרות האפליקציה'));
+      toast(t('common.permissionDenied', 'הרשאה נדרשת'), t('chats.cameraPermission', 'יש לאפשר גישה למצלמה בהגדרות האפליקציה'));
       return;
     }
     try {
@@ -2622,7 +2624,7 @@ export default function ChatConversationScreen() {
         sendPickedMedia(asset.uri, asset.fileName || `photo_${Date.now()}.jpg`, asset.mimeType || 'image/jpeg', asset.fileSize);
       }
     } catch (err: any) {
-      Alert.alert(t('common.error'), err?.message || t('errors.generic', 'אירעה שגיאה'));
+      toast(t('common.error'), err?.message || t('errors.generic', 'אירעה שגיאה'));
     }
   }, [t, sendPickedMedia]);
 
@@ -2630,7 +2632,7 @@ export default function ChatConversationScreen() {
     setShowAttachSheet(false);
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert(t('common.permissionDenied', 'הרשאה נדרשת'), t('chats.galleryPermission', 'יש לאפשר גישה לגלריה בהגדרות האפליקציה'));
+      toast(t('common.permissionDenied', 'הרשאה נדרשת'), t('chats.galleryPermission', 'יש לאפשר גישה לגלריה בהגדרות האפליקציה'));
       return;
     }
     try {
@@ -2643,7 +2645,7 @@ export default function ChatConversationScreen() {
         sendPickedMedia(asset.uri, asset.fileName || `media_${Date.now()}.${ext}`, mime, asset.fileSize);
       }
     } catch (err: any) {
-      Alert.alert(t('common.error'), err?.message || t('errors.generic', 'אירעה שגיאה'));
+      toast(t('common.error'), err?.message || t('errors.generic', 'אירעה שגיאה'));
     }
   }, [t, sendPickedMedia]);
 
@@ -2657,7 +2659,7 @@ export default function ChatConversationScreen() {
         sendPickedMedia(doc.uri, doc.name, doc.mimeType || 'application/octet-stream', doc.size);
       }
     } catch (err: any) {
-      Alert.alert(t('common.error'), err?.message || t('errors.generic', 'אירעה שגיאה'));
+      toast(t('common.error'), err?.message || t('errors.generic', 'אירעה שגיאה'));
     }
   }, [t, sendPickedMedia]);
 
@@ -2675,7 +2677,7 @@ export default function ChatConversationScreen() {
       if (fileInfo.exists && fileInfo.size) fileSize = fileInfo.size;
       // A recording that is missing or empty can never be sent (retry would fail the same way): tell the user right away to record again.
       if (!fileInfo.exists || fileInfo.size === 0) {
-        Alert.alert(t('common.error'), t('chats.recordingMissing', 'ההקלטה לא נשמרה במכשיר. הקלט שוב.'));
+        toast(t('common.error'), t('chats.recordingMissing', 'ההקלטה לא נשמרה במכשיר. הקלט שוב.'));
         return;
       }
     } catch { /* cannot inspect the file: send it anyway, the upload will report a real failure */ }
@@ -2704,7 +2706,7 @@ export default function ChatConversationScreen() {
       // Surface the ACTUAL reason (closed 24h window, file too large, network, backend rejection)
       // instead of a generic "failed" — the previous silent/generic alert is exactly why voice
       // failures felt like "sometimes it doesn't send, unclear why".
-      Alert.alert(t('common.error'), mediaSendFailReason(err));
+      toast(t('common.error'), mediaSendFailReason(err));
     }
   }, [user?.organization, user?.uID, user?.userId, phoneNumber, t, sendFromNumberId, addOptimisticMedia, updateMessageStatus, scrollToNewest, replyToMessage, confirmMediaSent, mediaSendFailReason]);
 
@@ -2790,7 +2792,7 @@ export default function ChatConversationScreen() {
         updateMessage(targetId, { reactions: emoji ? { me: emoji } : {} } as Partial<Message>);
       }
     } catch {
-      Alert.alert(t('common.error'), t('chats.reactionFailed', 'שליחת הריאקציה נכשלה'));
+      toast(t('common.error'), t('chats.reactionFailed', 'שליחת הריאקציה נכשלה'));
     }
   }, [user?.organization, selectedMessage, phoneNumber, t, updateMessage]);
 
@@ -3067,7 +3069,7 @@ export default function ChatConversationScreen() {
             <View style={{ marginHorizontal: 12, marginVertical: 6 }}>
               <LeadSourceFormCard entry={entry} isRTL={lang === 'he'} />
               {leadTs ? (
-                <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant, marginTop: 2, paddingHorizontal: 4, textAlign: lang === 'he' ? 'right' : 'left' }}>
+                <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, marginTop: 2, paddingHorizontal: 4, textAlign: lang === 'he' ? 'right' : 'left' }}>
                   {formatMessageTime(leadTs)}
                 </Text>
               ) : null}
@@ -3103,7 +3105,7 @@ export default function ChatConversationScreen() {
             </View>
             <View style={{ flex: 1 }}>
               {isNoteEntry ? (
-                <Text style={{ fontSize: 10, fontWeight: '700', color: theme.dark ? '#FFE082' : '#8D6E63', marginBottom: 2 }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: theme.dark ? '#FFE082' : '#8D6E63', marginBottom: 2 }}>
                   {t('chats.internalNoteLabel', 'הערה פנימית · לא נראית ללקוח')}
                 </Text>
               ) : null}
@@ -3122,10 +3124,10 @@ export default function ChatConversationScreen() {
               ) : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2, gap: 6 }}>
                 {entryBy ? (
-                  <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}>{entryBy}</Text>
+                  <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>{entryBy}</Text>
                 ) : null}
                 {entryTs ? (
-                  <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}>{formatMessageTime(entryTs)}</Text>
+                  <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>{formatMessageTime(entryTs)}</Text>
                 ) : null}
               </View>
               {isTaskEntry ? (() => {
@@ -3326,7 +3328,7 @@ export default function ChatConversationScreen() {
                 visible={menuVisible}
                 onDismiss={() => setMenuVisible(false)}
                 anchor={
-                  <IconButton
+                  <IconButton accessibilityLabel="dots vertical"
                     icon="dots-vertical"
                     size={20}
                     iconColor={theme.custom.headerText}
@@ -3463,7 +3465,7 @@ export default function ChatConversationScreen() {
                   >
                     <MaterialCommunityIcons name="circle" size={8} color={liveColor} />
                     <MaterialCommunityIcons name="phone-outline" size={12} color={theme.colors.primary} style={{ marginStart: 4 }} />
-                    <Text style={{ fontSize: 11, fontWeight: '600', color: theme.colors.primary, marginStart: 4 }} numberOfLines={1}>
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: theme.colors.primary, marginStart: 4 }} numberOfLines={1}>
                       {viewedLabel}{viewedNum && numIsPrimary(viewedNum) ? ' ★' : ''}
                     </Text>
                     {numberFilter ? (
@@ -3477,7 +3479,7 @@ export default function ChatConversationScreen() {
                 <Menu.Item
                   disabled
                   title={isRTL ? 'מספר השיחה / שליחה' : 'Chat / send from number'}
-                  titleStyle={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}
+                  titleStyle={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}
                 />
                 {wabaNumbers.map((n) => {
                   const id = numId(n);
@@ -3497,7 +3499,7 @@ export default function ChatConversationScreen() {
                     <Menu.Item
                       disabled
                       title={isRTL ? 'סינון הודעות לפי מספר' : 'Filter messages by number'}
-                      titleStyle={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}
+                      titleStyle={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}
                     />
                     <Menu.Item
                       leadingIcon={!numberFilter ? 'check' : undefined}
@@ -3527,7 +3529,7 @@ export default function ChatConversationScreen() {
             style={[styles.metaChip, { backgroundColor: chat?.ownerName ? 'rgba(46,97,85,0.12)' : '#fef3c7' }]}
           >
             <MaterialCommunityIcons name="account" size={12} color={chat?.ownerName ? '#2e6155' : '#b45309'} />
-            <Text style={{ fontSize: 11, fontWeight: '600', color: chat?.ownerName ? '#2e6155' : '#b45309', marginStart: 4 }} numberOfLines={1}>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: chat?.ownerName ? '#2e6155' : '#b45309', marginStart: 4 }} numberOfLines={1}>
               {chat?.ownerName || (isRTL ? 'לא משויך' : 'Unassigned')}
             </Text>
             <MaterialCommunityIcons name="chevron-down" size={14} color={chat?.ownerName ? '#2e6155' : '#b45309'} style={{ marginStart: 2 }} />
@@ -3539,7 +3541,7 @@ export default function ChatConversationScreen() {
             anchor={
               <Pressable onPress={() => setShowStatusMenu(true)} style={[styles.metaChip, { backgroundColor: conversationStatusColors(getChatConversationStatus({ lastConversationStatus: chatStatus })).bg }]}>
                 <MaterialCommunityIcons name="circle" size={8} color={conversationStatusColors(getChatConversationStatus({ lastConversationStatus: chatStatus })).fg} />
-                <Text style={{ fontSize: 11, fontWeight: '600', color: conversationStatusColors(getChatConversationStatus({ lastConversationStatus: chatStatus })).fg, marginStart: 4 }}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: conversationStatusColors(getChatConversationStatus({ lastConversationStatus: chatStatus })).fg, marginStart: 4 }}>
                   {conversationStatusLabel(getChatConversationStatus({ lastConversationStatus: chatStatus }), t)}
                 </Text>
                 <MaterialCommunityIcons name="chevron-down" size={14} color="#64748b" style={{ marginStart: 2 }} />
@@ -3558,7 +3560,7 @@ export default function ChatConversationScreen() {
             anchor={
               <Pressable onPress={() => setShowCategoryMenu(true)} style={[styles.metaChip, { backgroundColor: chatCategory ? '#e0e7ff' : '#f1f5f9' }]}>
                 <MaterialCommunityIcons name="tag-outline" size={12} color={chatCategory ? '#4f46e5' : '#64748b'} />
-                <Text style={{ fontSize: 11, fontWeight: '600', color: chatCategory ? '#4f46e5' : '#64748b', marginStart: 4 }} numberOfLines={1}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: chatCategory ? '#4f46e5' : '#64748b', marginStart: 4 }} numberOfLines={1}>
                   {chatCategory || t('chats.category', 'קטגוריה')}
                 </Text>
                 <MaterialCommunityIcons name="chevron-down" size={14} color="#64748b" style={{ marginStart: 2 }} />
@@ -3578,13 +3580,13 @@ export default function ChatConversationScreen() {
               visible={showLeadStageMenu}
               onDismiss={() => setShowLeadStageMenu(false)}
               anchor={
-                <Pressable onPress={() => setShowLeadStageMenu(true)} style={[styles.metaChip, { backgroundColor: '#dcfce7', maxWidth: 240 }]}>
+                <Pressable onPress={() => setShowLeadStageMenu(true)} style={[styles.metaChip, { backgroundColor: theme.dark ? '#303733' : '#dcfce7', maxWidth: 240 }]}>
                   <MaterialCommunityIcons name="account-star-outline" size={12} color="#16a34a" />
-                  <Text style={{ fontSize: 11, fontWeight: '600', color: '#16a34a', marginStart: 4 }} numberOfLines={1}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: '#16a34a', marginStart: 4 }} numberOfLines={1}>
                     {activeLeadStageLabel || (isRTL ? 'ליד' : 'Lead')}
                   </Text>
                   {contactLeads.length > 1 && (
-                    <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#16a34a', marginStart: 4, opacity: 0.85 }}>+{contactLeads.length - 1}</Text>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#16a34a', marginStart: 4, opacity: 0.85 }}>+{contactLeads.length - 1}</Text>
                   )}
                   <MaterialCommunityIcons name="chevron-down" size={14} color="#16a34a" style={{ marginStart: 2 }} />
                 </Pressable>
@@ -3609,9 +3611,9 @@ export default function ChatConversationScreen() {
               visible={showCaseStageMenu}
               onDismiss={() => setShowCaseStageMenu(false)}
               anchor={
-                <Pressable onPress={() => setShowCaseStageMenu(true)} style={[styles.metaChip, { backgroundColor: '#f3e8ff', maxWidth: 240 }]}>
+                <Pressable onPress={() => setShowCaseStageMenu(true)} style={[styles.metaChip, { backgroundColor: theme.dark ? '#353338' : '#f3e8ff', maxWidth: 240 }]}>
                   <MaterialCommunityIcons name="ticket-outline" size={12} color="#9333ea" />
-                  <Text style={{ fontSize: 11, fontWeight: '600', color: '#9333ea', marginStart: 4 }} numberOfLines={1}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: '#9333ea', marginStart: 4 }} numberOfLines={1}>
                     {activeCaseStageLabel || (isRTL ? 'פנייה' : 'Case')}
                   </Text>
                   <MaterialCommunityIcons name="chevron-down" size={14} color="#9333ea" style={{ marginStart: 2 }} />
@@ -3646,15 +3648,15 @@ export default function ChatConversationScreen() {
                   const { contactsApi } = require('../../../services/api');
                   contactsApi.update(user?.organization, { phoneNumber: phoneNumber as string, tags: newTags }, user?.uID || user?.userId, user?.fullname).catch(() => {});
                 }}
-                style={[styles.metaChip, { backgroundColor: '#fef3c7' }]}
+                style={[styles.metaChip, { backgroundColor: theme.dark ? '#38352c' : '#fef3c7' }]}
               >
-                <Text style={{ fontSize: 10, fontWeight: '600', color: '#92400e' }}>{tag}</Text>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: '#92400e' }}>{tag}</Text>
               </Pressable>
             ))}
             {/* + Tag chip — clicking opens the inline input row below */}
-            <Pressable onPress={() => setShowAddTagInline(true)} style={[styles.metaChip, { backgroundColor: '#e0f2f1' }]}>
+            <Pressable onPress={() => setShowAddTagInline(true)} style={[styles.metaChip, { backgroundColor: theme.dark ? '#313535' : '#e0f2f1' }]}>
               <MaterialCommunityIcons name="plus" size={12} color="#009688" />
-              <Text style={{ fontSize: 10, fontWeight: '600', color: '#009688', marginStart: 2 }}>{isRTL ? 'הוסף תיוג' : 'Add Tag'}</Text>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: '#009688', marginStart: 2 }}>{isRTL ? 'הוסף תיוג' : 'Add Tag'}</Text>
             </Pressable>
           </View>
           {/* Note / Assign moved to the Quick Actions sheet (⚡) to remove header duplicates */}
@@ -3666,7 +3668,7 @@ export default function ChatConversationScreen() {
           <View style={{
             flexDirection: rtlRow(isRTL),
             alignItems: 'center',
-            backgroundColor: '#f0fdf4',
+            backgroundColor: theme.colors.surfaceVariant,
             borderBottomWidth: 1,
             borderBottomColor: '#86efac',
             paddingHorizontal: 12,
@@ -3685,7 +3687,7 @@ export default function ChatConversationScreen() {
                 fontSize: 14,
                 // The row background is a fixed light green, so the text must always be dark —
                 // theme.colors.onSurface turns near-white in dark mode and became invisible here.
-                color: '#111827',
+                color: theme.colors.onSurface,
                 fontWeight: '600',
                 padding: 0,
                 textAlign: isRTL ? 'right' : 'left',
@@ -3714,14 +3716,14 @@ export default function ChatConversationScreen() {
               horizontal
               keyboardShouldPersistTaps="always"
               showsHorizontalScrollIndicator={false}
-              style={{ backgroundColor: '#f0fdf4', borderBottomWidth: 1, borderBottomColor: '#86efac' }}
+              style={{ backgroundColor: theme.colors.surfaceVariant, borderBottomWidth: 1, borderBottomColor: '#86efac' }}
               contentContainerStyle={{ flexDirection: rtlRow(isRTL), gap: 8, paddingHorizontal: 12, paddingVertical: 6 }}
             >
               {tagSuggestions.map((tg) => (
                 <Pressable
                   key={`sugg-${tg}`}
                   onPress={() => handleAddTag(tg)}
-                  style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#dcfce7', borderColor: '#86efac', borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4, gap: 4 }}
+                  style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: theme.dark ? '#303733' : '#dcfce7', borderColor: '#86efac', borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4, gap: 4 }}
                 >
                   <MaterialCommunityIcons name="tag-outline" size={12} color="#16a34a" />
                   <Text style={{ fontSize: 12, color: '#166534', fontWeight: '600' }}>{tg}</Text>
@@ -3862,7 +3864,7 @@ export default function ChatConversationScreen() {
                         onPress={() => handlePickNumber(id)}
                         style={{ paddingHorizontal: 10, paddingVertical: 4, marginEnd: 6, borderRadius: 12, backgroundColor: isActive ? (theme.dark ? '#1e3a32' : '#d1fae5') : (theme.dark ? '#334155' : '#e2e8f0') }}
                       >
-                        <Text style={{ fontSize: 11, fontWeight: isActive ? '700' : '400', color: isActive ? theme.colors.primary : theme.colors.onSurface }}>{numLabel}</Text>
+                        <Text style={{ fontSize: 12, fontWeight: isActive ? '700' : '400', color: isActive ? theme.colors.primary : theme.colors.onSurface }}>{numLabel}</Text>
                       </Pressable>
                     );
                   })}
@@ -4066,7 +4068,7 @@ export default function ChatConversationScreen() {
                 >
                   {t('chats.scheduleMessage')}
                 </Text>
-                <IconButton
+                <IconButton accessibilityLabel="close"
                   icon="close"
                   size={20}
                   onPress={() => setShowScheduleModal(false)}
@@ -4165,9 +4167,9 @@ export default function ChatConversationScreen() {
                                   {tpl.friendlyName || tpl.name}
                                 </Text>
                                 {tpl.friendlyName && tpl.name && tpl.friendlyName !== tpl.name && (
-                                  <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }} numberOfLines={1}>{tpl.name}</Text>
+                                  <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }} numberOfLines={1}>{tpl.name}</Text>
                                 )}
-                                <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
+                                <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
                                   {getTemplateBodyText(tpl)}
                                 </Text>
                               </Pressable>
@@ -4202,7 +4204,7 @@ export default function ChatConversationScreen() {
                                 />
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
                                   <MaterialCommunityIcons name={auto ? 'flash' : 'pencil'} size={12} color={auto ? '#6c63ff' : theme.colors.onSurfaceVariant} />
-                                  <Text style={{ fontSize: 10, color: auto ? '#6c63ff' : theme.colors.onSurfaceVariant }}>
+                                  <Text style={{ fontSize: 12, color: auto ? '#6c63ff' : theme.colors.onSurfaceVariant }}>
                                     {auto ? (isRTL ? 'אוטומטי' : 'Auto') : (isRTL ? 'ידני' : 'Manual')}
                                   </Text>
                                 </View>
@@ -4534,7 +4536,7 @@ export default function ChatConversationScreen() {
                 <Text variant="titleMedium" style={{ fontWeight: '700', color: theme.colors.onSurface, flex: 1 }}>
                   {t('chats.quickMessages')}
                 </Text>
-                <IconButton icon="close" size={20} onPress={() => setShowQuickMessages(false)} />
+                <IconButton accessibilityLabel="close" icon="close" size={20} onPress={() => setShowQuickMessages(false)} />
               </View>
               {isLoadingQuickMessages ? (
                 <View style={styles.loadingContainer}>
@@ -4567,7 +4569,7 @@ export default function ChatConversationScreen() {
                         </Text>
                       </Pressable>
                       {qm.canEdit !== false && (
-                        <IconButton
+                        <IconButton accessibilityLabel="pencil"
                           icon="pencil-outline"
                           size={18}
                           onPress={() => { setShowQuickMessages(false); openQuickMsgEditor(qm); }}
@@ -4604,7 +4606,7 @@ export default function ChatConversationScreen() {
                 <Text variant="titleMedium" style={{ fontWeight: '700', color: theme.colors.onSurface, flex: 1 }}>
                   {t('chats.quickActions', 'פעולות מהירות')}
                 </Text>
-                <IconButton icon="close" size={20} onPress={() => setShowQuickActionsSheet(false)} />
+                <IconButton accessibilityLabel="close" icon="close" size={20} onPress={() => setShowQuickActionsSheet(false)} />
               </View>
               {/* Compact icon grid (same pattern as the attach sheet) — every CRM action in one tap from here.
                   Lead / case swap between "create" and "open" depending on whether the contact already has one. */}
@@ -4659,7 +4661,7 @@ export default function ChatConversationScreen() {
                 <Text variant="titleMedium" style={{ fontWeight: '700', color: theme.colors.onSurface, flex: 1 }}>
                   {isRTL ? 'שייך בעלים' : 'Assign Owner'}
                 </Text>
-                <IconButton icon="close" size={20} onPress={() => setShowAssignOwnerModal(false)} />
+                <IconButton accessibilityLabel="close" icon="close" size={20} onPress={() => setShowAssignOwnerModal(false)} />
               </View>
               {isLoadingOwners ? (
                 <ActivityIndicator style={{ marginVertical: 20 }} />
@@ -4754,7 +4756,7 @@ export default function ChatConversationScreen() {
                   <Text variant="titleMedium" style={{ fontWeight: '700', color: theme.colors.onSurface }}>
                     {isRTL ? '📝 הוסף הערה' : '📝 Add Note'}
                   </Text>
-                  <IconButton icon="close" size={20} onPress={() => { Keyboard.dismiss(); setShowAddNoteModal(false); }} />
+                  <IconButton accessibilityLabel="close" icon="close" size={20} onPress={() => { Keyboard.dismiss(); setShowAddNoteModal(false); }} />
                 </View>
 
                 <MentionChips
@@ -4862,7 +4864,7 @@ export default function ChatConversationScreen() {
                       {isRTL ? 'ציר זמן' : 'Timeline'}
                     </Text>
                   </View>
-                  <IconButton icon="close" size={22} onPress={() => setShowTimelineSheet(false)} />
+                  <IconButton accessibilityLabel="close" icon="close" size={22} onPress={() => setShowTimelineSheet(false)} />
                 </View>
 
                 {/* Filter chips */}
@@ -4933,7 +4935,7 @@ export default function ChatConversationScreen() {
                         return (
                           <View key={entry.timelineEntryId || entry.id || idx} style={{ marginBottom: 14 }}>
                             <LeadSourceFormCard entry={entry} isRTL={isRTL} />
-                            {ts ? <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant, marginTop: 2, textAlign: isRTL ? 'right' : 'left' }}>{formatMessageTime(ts)}</Text> : null}
+                            {ts ? <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, marginTop: 2, textAlign: isRTL ? 'right' : 'left' }}>{formatMessageTime(ts)}</Text> : null}
                           </View>
                         );
                       }
@@ -4948,13 +4950,13 @@ export default function ChatConversationScreen() {
                               <RecordingPlayer uri={String(entry.recordingUrl)} durationSec={Number(entry.duration) || undefined} />
                             ) : null}
                             <View style={{ flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 8, marginTop: 2 }}>
-                              {by ? <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}>{by}</Text> : null}
-                              {ts ? <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}>{formatMessageTime(ts)}</Text> : null}
+                              {by ? <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>{by}</Text> : null}
+                              {ts ? <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>{formatMessageTime(ts)}</Text> : null}
                             </View>
                             {isTask ? (
                               <Pressable
                                 onPress={() => { setShowTimelineSheet(false); router.push({ pathname: '/(tabs)/tasks/[id]', params: { id: String(taskId) } } as any); }}
-                                style={{ marginTop: 6, alignSelf: isRTL ? 'flex-end' : 'flex-start', flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 4, backgroundColor: '#2e6155', paddingVertical: 5, paddingHorizontal: 10, borderRadius: 14 }}
+                                style={{ marginTop: 6, alignSelf: rtlStart(isRTL), flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 4, backgroundColor: '#2e6155', paddingVertical: 5, paddingHorizontal: 10, borderRadius: 14 }}
                               >
                                 <MaterialCommunityIcons name="clipboard-text-outline" size={13} color="#fff" />
                                 <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>{isRTL ? 'צפה במשימה' : 'View task'}</Text>
@@ -4963,7 +4965,7 @@ export default function ChatConversationScreen() {
                             {entry.relatedQuoteId ? (
                               <Pressable
                                 onPress={() => { setShowTimelineSheet(false); router.push({ pathname: '/(tabs)/more/quotes/[id]', params: { id: String(entry.relatedQuoteId) } } as any); }}
-                                style={{ marginTop: 6, alignSelf: isRTL ? 'flex-end' : 'flex-start', flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 4, backgroundColor: '#0d9488', paddingVertical: 5, paddingHorizontal: 10, borderRadius: 14 }}
+                                style={{ marginTop: 6, alignSelf: rtlStart(isRTL), flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 4, backgroundColor: '#0d9488', paddingVertical: 5, paddingHorizontal: 10, borderRadius: 14 }}
                               >
                                 <MaterialCommunityIcons name="file-document-outline" size={13} color="#fff" />
                                 <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>{isRTL ? 'פתח הצעה' : 'Open quote'}</Text>
@@ -4972,7 +4974,7 @@ export default function ChatConversationScreen() {
                             {ty === 'outbound_phone_call_completed' && entry.callId ? (
                               <Pressable
                                 onPress={() => { setShowTimelineSheet(false); router.push({ pathname: '/(tabs)/calls', params: { callId: String(entry.callId), phone: String(phoneNumber || '') } } as any); }}
-                                style={{ marginTop: 6, alignSelf: isRTL ? 'flex-end' : 'flex-start', flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 4, backgroundColor: '#2e6155', paddingVertical: 5, paddingHorizontal: 10, borderRadius: 14 }}
+                                style={{ marginTop: 6, alignSelf: rtlStart(isRTL), flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 4, backgroundColor: '#2e6155', paddingVertical: 5, paddingHorizontal: 10, borderRadius: 14 }}
                               >
                                 <MaterialCommunityIcons name="phone-in-talk-outline" size={13} color="#fff" />
                                 <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>{isRTL ? 'מעבר לרשומת השיחה' : 'Open call record'}</Text>
@@ -5038,7 +5040,7 @@ export default function ChatConversationScreen() {
                       textAlign: isRTL ? 'right' : 'left',
                     }}
                   />
-                  <IconButton
+                  <IconButton accessibilityLabel="send"
                     icon="send"
                     size={22}
                     mode="contained"
@@ -5384,11 +5386,11 @@ export default function ChatConversationScreen() {
         <Modal visible animationType="fade" transparent onRequestClose={() => { setGalleryZoomed(false); setGalleryVisible(false); }}>
           <View style={styles.galleryOverlay}>
             <View style={styles.galleryHeader}>
-              <IconButton icon="close" size={28} iconColor="#fff" onPress={() => { setGalleryZoomed(false); setGalleryVisible(false); }} />
+              <IconButton accessibilityLabel="close" icon="close" size={28} iconColor="#fff" onPress={() => { setGalleryZoomed(false); setGalleryVisible(false); }} />
               <Text style={styles.galleryCounter}>
                 {galleryIndex + 1} / {mediaMessages.length}
               </Text>
-              <IconButton
+              <IconButton accessibilityLabel="download"
                 icon="download"
                 size={28}
                 iconColor="#fff"
@@ -5792,7 +5794,7 @@ const styles = StyleSheet.create({
   },
   priorityChip: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    get backgroundColor() { return dyn('bg', '#f5f5f5'); },
     borderRadius: 8,
     paddingVertical: 8,
     alignItems: 'center',

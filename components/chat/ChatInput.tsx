@@ -16,6 +16,7 @@ import {
   Animated,
   ActivityIndicator,
 } from 'react-native';
+import { toast } from '../../utils/toast';
 
 import { Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -285,7 +286,7 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({
         setRecordingSeconds((s) => s + 1);
       }, 1000);
     } catch {
-      Alert.alert(t('common.error'), t('chats.recordFailed', 'ההקלטה נכשלה'));
+      toast(t('common.error'), t('chats.recordFailed', 'ההקלטה נכשלה'));
     }
   }, [onVoiceMessage, t]);
 
@@ -425,7 +426,7 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({
             style={[styles.numberChip, { backgroundColor: theme.dark ? '#334155' : '#e2e8f0' }]}
           >
             <MaterialCommunityIcons name="sim-outline" size={13} color={theme.colors.primary} />
-            <Text style={{ fontSize: 11, color: theme.colors.primary, fontWeight: '600' }}>
+            <Text style={{ fontSize: 12, color: theme.colors.primary, fontWeight: '600' }}>
               {displayNumber || t('chats.selectNumber', 'בחר מספר')}
             </Text>
             <MaterialCommunityIcons name="chevron-down" size={14} color={theme.colors.primary} />
@@ -447,7 +448,7 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({
               ]}
             >
               <MaterialCommunityIcons name="note-text-outline" size={13} color={noteMode ? '#3E2723' : (theme.dark ? '#FFE082' : '#8D6E63')} />
-              <Text style={{ fontSize: 11, fontWeight: '700', color: noteMode ? '#3E2723' : (theme.dark ? '#FFE082' : '#8D6E63') }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: noteMode ? '#3E2723' : (theme.dark ? '#FFE082' : '#8D6E63') }}>
                 {t('chats.noteChip', 'הערה')}
               </Text>
             </Pressable>
@@ -722,7 +723,7 @@ const styles = StyleSheet.create({
     marginStart: 6,
   },
   noteBannerHint: {
-    fontSize: 11,
+    fontSize: 12,
     marginStart: 8,
     flex: 1,
     fontStyle: 'italic',

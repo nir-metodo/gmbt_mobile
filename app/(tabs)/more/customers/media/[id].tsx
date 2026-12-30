@@ -64,6 +64,7 @@ import {
   type Parties,
 } from '../../../../../utils/customerMediaFilter';
 import { formatDateTime, withAlpha } from '../../../../../utils/formatters';
+import { toast } from '../../../../../utils/toast';
 
 const GAP = 4;
 const PAD = 8;
@@ -301,7 +302,7 @@ export default function CustomerMediaScreen() {
               if (folderId === f.id) setFolderId('');
               setFolderEdit(null);
             } catch (e: any) {
-              Alert.alert(t('common.error'), e?.message || t('errors.generic'));
+              toast(t('common.error'), e?.message || t('errors.generic'));
             }
           },
         },
@@ -327,7 +328,7 @@ export default function CustomerMediaScreen() {
               patchData(withoutFiles(new Set(own.map((i) => i.id))));
               clearSelection();
             } catch (e: any) {
-              Alert.alert(t('common.error'), e?.message || t('errors.generic'));
+              toast(t('common.error'), e?.message || t('errors.generic'));
               load({ force: true });
             }
           },
@@ -359,7 +360,7 @@ export default function CustomerMediaScreen() {
     }
     setUpload(null);
     if (saved) { setSnack(t('customerMedia.uploaded', { count: saved })); setSource((s) => (s === 'chat' || s === 'contact' ? 'all' : s)); buzz(); }
-    if (rejected.length) Alert.alert(t('customerMedia.uploadFailed'), rejected.join('\n'));
+    if (rejected.length) toast(t('customerMedia.uploadFailed'), rejected.join('\n'));
     load({ force: true }); // the server's copy has the new files (and their urls)
   }, [org, customerId, folderId, load, t]);
 
@@ -471,7 +472,7 @@ export default function CustomerMediaScreen() {
       >
         {opts?.icon ? <MaterialCommunityIcons name={opts.icon as any} size={15} color={active ? color : (opts.color || theme.colors.onSurfaceVariant)} /> : null}
         <Text style={{ color: active ? color : theme.colors.onSurface, fontWeight: active ? '700' : '500', fontSize: 13 }} numberOfLines={1}>{label}</Text>
-        {opts?.count !== undefined ? <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11 }}>{opts.count}</Text> : null}
+        {opts?.count !== undefined ? <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>{opts.count}</Text> : null}
       </Pressable>
     );
   };
@@ -584,7 +585,7 @@ export default function CustomerMediaScreen() {
               {chip('new', t('customerMedia.newFolder'), false, () => setFolderEdit({ folder: null }), { icon: 'folder-plus-outline' })}
             </ScrollView>
             {folders.length === 0 && all.length > 0 && !selecting ? (
-              <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant, textAlign, paddingHorizontal: PAD + 4, paddingBottom: 4 }}>{t('customerMedia.folderHint')}</Text>
+              <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, textAlign, paddingHorizontal: PAD + 4, paddingBottom: 4 }}>{t('customerMedia.folderHint')}</Text>
             ) : null}
           </View>
 
@@ -745,7 +746,7 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 14, paddingVertical: 0 },
   filterBtn: { width: 42, height: 42, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   filterBadge: { position: 'absolute', top: -5, end: -5, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: BRAND, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  filterBadgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  filterBadgeText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   selectBar: { alignItems: 'center', gap: 14, paddingHorizontal: 16, height: 56 },
   chipRow: { gap: 8, paddingHorizontal: PAD + 2, paddingVertical: 5, alignItems: 'center' },
   chip: { alignItems: 'center', gap: 5, borderWidth: 1, borderRadius: 16, paddingHorizontal: 11, height: 30 },

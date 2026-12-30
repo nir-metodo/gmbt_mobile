@@ -287,7 +287,7 @@ export default function UsersScreen() {
               mode="flat"
               icon={() => <MaterialCommunityIcons name={roleCfg.icon as any} size={14} color={roleCfg.color} />}
               style={{ backgroundColor: roleCfg.color + '15' }}
-              textStyle={{ color: roleCfg.color, fontSize: 11, fontWeight: '600' }}
+              textStyle={{ color: roleCfg.color, fontSize: 12, fontWeight: '600' }}
             >
               {t(`users.role_${item.securityRole}`)}
             </Chip>
@@ -326,7 +326,7 @@ export default function UsersScreen() {
   return (
     <View style={[s.container, { backgroundColor: theme.colors.background }]}>
       {/* Header */}
-      <Appbar.Header style={{ backgroundColor: BRAND_COLOR }} mode="center-aligned">
+      <Appbar.Header style={{ backgroundColor: theme.custom.headerBackground }} mode="center-aligned">
         <Appbar.BackAction onPress={() => router.back()} color="#FFF" />
         <Appbar.Content title={t('users.title')} titleStyle={s.headerTitle} />
       </Appbar.Header>
@@ -374,7 +374,7 @@ export default function UsersScreen() {
               <Text variant="titleLarge" style={{ color: theme.colors.onSurface, flex: 1, textAlign: isRTL ? 'right' : 'left', fontWeight: '700' }}>
                 {editingUser?.id ? t('users.editUser') : t('users.addUser')}
               </Text>
-              <IconButton icon="close" size={22} onPress={() => { setModalVisible(false); setEditingUser(null); }} />
+              <IconButton accessibilityLabel="close" icon="close" size={22} onPress={() => { setModalVisible(false); setEditingUser(null); }} />
             </View>
 
             <TextInput

@@ -12,6 +12,7 @@ import EmailHtmlPreview from '../campaigns/email/EmailHtmlPreview';
 import { emailCampaignsApi, type EmailTemplateInfo } from '../../services/api/emailCampaigns';
 import { WEB_APP_BASE_URL } from '../../constants/api';
 import { rtlRow } from '../../hooks/useRowDirection';
+import { EmptyState } from '../EmptyState';
 
 /** Email templates: browse + preview, start an email campaign. Designing a new template opens the web editor. */
 export default function EmailTemplatesTab() {
@@ -75,10 +76,7 @@ export default function EmailTemplatesTab() {
             </Card>
           )}
           ListEmptyComponent={
-            <View style={styles.center}>
-              <MaterialCommunityIcons name="email-outline" size={44} color={theme.colors.onSurfaceVariant} />
-              <Text style={{ color: theme.colors.onSurfaceVariant, marginTop: 8 }}>{isRTL ? 'אין תבניות מייל' : 'No email templates'}</Text>
-            </View>
+            <EmptyState icon="email-outline" title={isRTL ? 'אין תבניות מייל' : 'No email templates'} />
           }
         />
       )}
@@ -90,7 +88,7 @@ export default function EmailTemplatesTab() {
           <Pressable style={[styles.sheet, { backgroundColor: theme.colors.surface, paddingBottom: insets.bottom + 12 }]} onPress={(e) => e.stopPropagation()}>
             <View style={[styles.rowBetween, { flexDirection: rtlRow(isRTL), marginBottom: 6 }]}>
               <Text numberOfLines={1} style={[styles.name, { flex: 1, color: theme.colors.onSurface, textAlign }]}>{selected?.name}</Text>
-              <IconButton icon="close" size={20} onPress={() => setSelected(null)} />
+              <IconButton accessibilityLabel="close" icon="close" size={20} onPress={() => setSelected(null)} />
             </View>
             <ScrollView style={{ maxHeight: 460 }}>
               {selected?.subject ? (

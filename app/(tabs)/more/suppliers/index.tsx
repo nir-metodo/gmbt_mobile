@@ -39,6 +39,7 @@ import { ScreenHeader } from '../../../../components/ScreenHeader';
 import { ListToolbar } from '../../../../components/ListToolbar';
 import { EmptyState } from '../../../../components/EmptyState';
 import { appCache } from '../../../../services/cache';
+import { toast } from '../../../../utils/toast';
 
 const BRAND_COLOR = '#7C3AED';
 
@@ -140,7 +141,7 @@ export default function SuppliersScreen() {
 
   const handleSave = async () => {
     if (!formName.trim()) {
-      Alert.alert(t('common.error'), t('common.required'));
+      toast(t('common.error'), t('common.required'));
       return;
     }
     setSaving(true);
@@ -163,7 +164,7 @@ export default function SuppliersScreen() {
       resetForm();
       fetchSuppliers();
     } catch (err: any) {
-      Alert.alert(t('common.error'), err.message || t('errors.generic'));
+      toast(t('common.error'), err.message || t('errors.generic'));
     } finally {
       setSaving(false);
     }
@@ -183,7 +184,7 @@ export default function SuppliersScreen() {
               await suppliersApi.delete(user!.organization, supplier.id);
               fetchSuppliers();
             } catch (err: any) {
-              Alert.alert(t('common.error'), err.message || t('errors.generic'));
+              toast(t('common.error'), err.message || t('errors.generic'));
             }
           },
         },
@@ -209,19 +210,19 @@ export default function SuppliersScreen() {
           ) : null}
         </View>
         {/* Supplier's expenses (same as the web "Expenses" tab) + snap an invoice for this supplier */}
-        <IconButton
+        <IconButton accessibilityLabel="camera plus"
           icon="camera-plus-outline"
           size={20}
           iconColor={BRAND_COLOR}
           onPress={() => router.push({ pathname: '/(tabs)/more/expenses/[id]', params: { id: 'new', capture: 'camera', supplierId: item.id } } as any)}
         />
-        <IconButton
+        <IconButton accessibilityLabel="cash minus"
           icon="cash-minus"
           size={20}
           iconColor={BRAND_COLOR}
           onPress={() => router.push({ pathname: '/(tabs)/more/expenses', params: { supplierId: item.id, supplierName: item.name } } as any)}
         />
-        <IconButton icon="delete-outline" size={20} onPress={() => handleDelete(item)} iconColor="#F44336" />
+        <IconButton accessibilityLabel="delete" icon="delete-outline" size={20} onPress={() => handleDelete(item)} iconColor="#F44336" />
       </View>
       {(item.phone || item.email) && (
         <View style={[styles.cardDetails, { flexDirection }]}>
@@ -245,7 +246,7 @@ export default function SuppliersScreen() {
   if (loading && suppliers.length === 0) {
     return (
       <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-        <Appbar.Header style={{ backgroundColor: BRAND_COLOR }} mode="center-aligned">
+        <Appbar.Header style={{ backgroundColor: theme.custom.headerBackground }} mode="center-aligned">
           <Appbar.Content title={t('more.suppliers')} titleStyle={styles.headerTitle} />
         </Appbar.Header>
         <View style={styles.centered}><ActivityIndicator size="large" color={BRAND_COLOR} /></View>

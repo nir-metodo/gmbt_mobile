@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   hintText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   chip: {

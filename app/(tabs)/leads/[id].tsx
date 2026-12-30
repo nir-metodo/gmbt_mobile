@@ -43,10 +43,11 @@ import { chatsApi } from '../../../services/api/chats';
 import { quotesApi } from '../../../services/api/quotes';
 import { paymentsApi } from '../../../services/api/payments';
 import PaymentFormSheet from '../../../components/PaymentFormSheet';
+import { ActionBar, ActionButton } from '../../../components/ActionBar';
 import { askWonDeal, isWonStage, type WonDeal } from '../../../utils/wonDeal';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useRTL } from '../../../hooks/useRTL';
-import { rtlRow } from '../../../hooks/useRowDirection';
+import { rtlRow, rtlStart } from '../../../hooks/useRowDirection';
 import {
   formatCurrency,
   formatDate,
@@ -67,7 +68,11 @@ import {
 } from '../../../components/DynamicFieldsSection';
 import { NoteAttachmentRow, type NoteAttachment } from '../../../components/NoteAttachmentRow';
 import { loadQuoteCatalog, buildQuoteItemsFromProducts, quoteItemTotals } from '../../../utils/quoteCatalogLines';
+import { describeSaveError } from '../../../utils/errorMessages';
 import type { Lead, LeadStage, TimelineEvent, OrgUser, Template } from '../../../types';
+import { dyn } from '../../../utils/dynColor';
+import { toast } from '../../../utils/toast';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Crash-proof date/time formatter. On Android (Hermes) `Date.toLocaleString(locale, { dateStyle, timeStyle })`
 // can throw a RangeError when full ICU/Intl isn't available, which in a release build (no error boundary)
@@ -268,6 +273,18 @@ export default function LeadDetailScreen() {
   const [catalogItems, setCatalogItems] = useState<any[]>([]);
   // Whether the org enabled the in-form "Create Quote" action (sales-funnel setting; web parity).
   const [enableQuoteFromLeadForm, setEnableQuoteFromLeadForm] = useState(false);
+  // Products/services card: open by default; once the user closes it, it stays closed in every lead (remembered on the device).
+  const [catalogCollapsed, setCatalogCollapsed] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem('lead_products_collapsed').then((v) => { if (v === '1') setCatalogCollapsed(true); }).catch(() => {});
+  }, []);
+  const toggleCatalogCollapsed = () => {
+    setCatalogCollapsed((prev) => {
+      const next = !prev;
+      AsyncStorage.setItem('lead_products_collapsed', next ? '1' : '0').catch(() => {});
+      return next;
+    });
+  };
   const [catalogSearch, setCatalogSearch] = useState('');
   // Org-defined lead sources + the inline "add source" row (org-wide or just this lead)
   const [customSources, setCustomSources] = useState<{ value: string; label?: string; labelHe?: string; labelEn?: string }[]>([]);
@@ -571,7 +588,7 @@ export default function LeadDetailScreen() {
           ),
         }));
         setForm((prev) => ({ ...prev, stageName: lead.stageName, stage: lead.stage, stageId: lead.stageId }));
-        Alert.alert(t('common.error'));
+        toast(t('common.error'));
       }
     },
     [organization, lead, pipelineStages, user, t],
@@ -642,7 +659,7 @@ export default function LeadDetailScreen() {
           router.push({ pathname: '/(tabs)/leads/quote/[id]', params: { id: newQuoteId, autoSend: '1' } });
         }
       } catch {
-        Alert.alert(t('common.error'), t('quotes.createError', 'שגיאה ביצירת הצעת מחיר'));
+        toast(t('common.error'), t('quotes.createError', 'שגיאה ביצירת הצעת מחיר'));
       } finally {
         setAutoQuoteLoading(false);
       }
@@ -662,11 +679,11 @@ export default function LeadDetailScreen() {
           try {
             await deleteLead(organization, lead.id);
             skipGuardRef.current = true;
-            Alert.alert(t('common.success', 'הצלחה'), t('leads.deleteSuccess', 'הליד נמחק בהצלחה'));
+            toast(t('common.success', 'הצלחה'), t('leads.deleteSuccess', 'הליד נמחק בהצלחה'));
             if (router.canGoBack()) router.back();
             else router.replace('/(tabs)/leads');
           } catch {
-            Alert.alert(t('common.error'), t('leads.deleteError', 'מחיקת הליד נכשלה'));
+            toast(t('common.error'), t('leads.deleteError', 'מחיקת הליד נכשלה'));
           }
         },
       },
@@ -718,7 +735,7 @@ export default function LeadDetailScreen() {
       await tasksApi.complete(organization, taskId, user?.uID || user?.userId || '', user?.fullname || user?.name || 'Gambot');
       await Promise.all([fetchLeadTimeline(), fetchLeadTasks()]);
     } catch {
-      Alert.alert(t('common.error'));
+      toast(t('common.error'));
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [organization, user, fetchLeadTasks]);
@@ -794,7 +811,7 @@ export default function LeadDetailScreen() {
       setNoteModalVisible(false);
       fetchLeadTimeline();
     } catch {
-      Alert.alert(t('common.error'));
+      toast(t('common.error'));
     } finally {
       setAddingNote(false);
     }
@@ -852,8 +869,8 @@ export default function LeadDetailScreen() {
         Keyboard.dismiss();
       }
       return true;
-    } catch {
-      Alert.alert(t('common.error'));
+    } catch (err) {
+      toast(t('common.error'), describeSaveError(err));
       return false;
     } finally {
       setSaving(false);
@@ -1209,8 +1226,8 @@ export default function LeadDetailScreen() {
                     {lang === 'he' ? 'פולואפ אוטומטי' : 'Auto Follow-up'}
                   </Text>
                   {form.followUpEnabled ? (
-                    <View style={{ backgroundColor: '#dcfce7', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, marginStart: 8 }}>
-                      <Text style={{ fontSize: 10, color: '#166534', fontWeight: '700' }}>{lang === 'he' ? 'פעיל' : 'Active'}</Text>
+                    <View style={{ backgroundColor: theme.dark ? '#303733' : '#dcfce7', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, marginStart: 8 }}>
+                      <Text style={{ fontSize: 12, color: '#166534', fontWeight: '700' }}>{lang === 'he' ? 'פעיל' : 'Active'}</Text>
                     </View>
                   ) : null}
                 </View>
@@ -1400,14 +1417,16 @@ export default function LeadDetailScreen() {
     <>
               {catalogEnabled && catalogItems.length > 0 && (
                 <View style={[styles.formSectionCard, { backgroundColor: theme.colors.surface }]}>
-                  <View style={[styles.formSectionHeader, { flexDirection }]}>
+                  <Pressable onPress={toggleCatalogCollapsed} accessibilityRole="button" style={[styles.formSectionHeader, { flexDirection }]}>
                     <View style={styles.formSectionAccent} />
                     <MaterialCommunityIcons name="cart-outline" size={18} color="#2e6155" />
-                    <Text variant="titleSmall" style={styles.formSectionTitle}>
+                    <Text variant="titleSmall" style={[styles.formSectionTitle, { flex: 1 }]}>
                       {lang === 'he' ? 'מוצרים/שירותים' : 'Products of Interest'}
+                      {catalogCollapsed && (form.interestedProducts || []).length > 0 ? ` (${(form.interestedProducts || []).length})` : ''}
                     </Text>
-                  </View>
-                  {catalogItems.length > 6 && (
+                    <MaterialCommunityIcons name={catalogCollapsed ? 'chevron-down' : 'chevron-up'} size={22} color={theme.colors.onSurfaceVariant} />
+                  </Pressable>
+                  {!catalogCollapsed && catalogItems.length > 6 && (
                     <TextInput
                       placeholder={lang === 'he' ? 'חיפוש מוצר...' : 'Search product...'}
                       placeholderTextColor={theme.colors.onSurfaceVariant}
@@ -1416,7 +1435,7 @@ export default function LeadDetailScreen() {
                       style={[styles.catalogSearchInput, { backgroundColor: theme.dark ? 'rgba(255,255,255,0.06)' : '#f3f4f6', color: theme.colors.onSurface, borderColor: theme.colors.outline, textAlign }]}
                     />
                   )}
-                  <View style={styles.catalogGrid}>
+                  {!catalogCollapsed && <View style={styles.catalogGrid}>
                     {catalogItems
                       .filter((item: any) => {
                         if (!catalogSearch.trim()) return true;
@@ -1481,8 +1500,8 @@ export default function LeadDetailScreen() {
                           </Pressable>
                         );
                       })}
-                  </View>
-                  {(form.interestedProducts || []).length > 0 && (
+                  </View>}
+                  {!catalogCollapsed && (form.interestedProducts || []).length > 0 && (
                     <View style={[styles.catalogSummary, { backgroundColor: theme.dark ? 'rgba(46,97,85,0.15)' : '#ecfdf5' }]}>
                       <Text style={{ fontSize: 13, color: '#2e6155', fontWeight: '600' }}>
                         {lang === 'he' ? 'נבחרו' : 'Selected'}: {(form.interestedProducts || []).length} {lang === 'he' ? 'פריטים' : 'items'} | {lang === 'he' ? 'שווי' : 'Value'}: ₪{(form.interestedProducts || []).reduce((s: number, p: any) => s + (p.unitPrice || 0) * (p.quantity || 1), 0).toLocaleString()}
@@ -1527,7 +1546,7 @@ export default function LeadDetailScreen() {
       setForm((prev) => ({ ...prev, source: v }));
       closeAddSource();
     } catch (err: any) {
-      Alert.alert(t('common.error'), err?.message || (lang === 'he' ? 'הוספת המקור נכשלה' : 'Could not add the source'));
+      toast(t('common.error'), err?.message || (lang === 'he' ? 'הוספת המקור נכשלה' : 'Could not add the source'));
     } finally {
       setSavingSource(false);
     }
@@ -2088,8 +2107,8 @@ export default function LeadDetailScreen() {
           ) : null}
         </View>
         {form.followUpEnabled ? (
-          <View style={{ backgroundColor: '#dcfce7', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 }}>
-            <Text style={{ fontSize: 10, color: '#166534', fontWeight: '700' }}>{lang === 'he' ? 'פולואפ פעיל' : 'Follow-up on'}</Text>
+          <View style={{ backgroundColor: theme.dark ? '#303733' : '#dcfce7', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 }}>
+            <Text style={{ fontSize: 12, color: '#166534', fontWeight: '700' }}>{lang === 'he' ? 'פולואפ פעיל' : 'Follow-up on'}</Text>
           </View>
         ) : null}
         <MaterialCommunityIcons name={moreOpen ? 'chevron-up' : 'chevron-down'} size={20} color={theme.colors.onSurfaceVariant} />
@@ -2140,7 +2159,7 @@ export default function LeadDetailScreen() {
             visible={menuVisible}
             onDismiss={() => setMenuVisible(false)}
             anchor={
-              <IconButton
+              <IconButton accessibilityLabel="dots vertical"
                 icon="dots-vertical"
                 iconColor={theme.custom.headerText}
                 size={24}
@@ -2169,7 +2188,7 @@ export default function LeadDetailScreen() {
       >
         {/* Just created: stay on the saved lead and offer the likely next step (no auto bounce back) */}
         {!isNew && lead && savedParam === '1' && !savedBarDismissed ? (
-          <View style={{ flexDirection, alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: 12, marginBottom: 8, borderRadius: 12, backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0' }}>
+          <View style={{ flexDirection, alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: 12, marginBottom: 8, borderRadius: 12, backgroundColor: theme.dark ? '#343836' : '#ECFDF5', borderWidth: 1, borderColor: dyn('line', '#A7F3D0') }}>
             <Text variant="titleSmall" style={{ color: '#065F46', fontWeight: '700', flex: 1, textAlign }}>
               {lang === 'he' ? '✓ הליד נשמר. מה עכשיו?' : '✓ Lead saved. What now?'}
             </Text>
@@ -2230,7 +2249,7 @@ export default function LeadDetailScreen() {
 
         {/* Action buttons */}
         {!isNew ? (
-          <View style={[styles.actionsRow, { flexDirection }]}>
+          <ActionBar>
             <ActionButton
               icon="phone"
               label={t('contacts.makeCall')}
@@ -2288,7 +2307,7 @@ export default function LeadDetailScreen() {
                 onPress={handleOpenPayment}
               />
             ) : null}
-          </View>
+          </ActionBar>
         ) : null}
 
         {/* Customers module: "convert to customer", or the customer this lead already belongs to */}
@@ -2515,7 +2534,7 @@ export default function LeadDetailScreen() {
             style={[styles.modalContainer, { backgroundColor: theme.colors.background, paddingTop: insets.top }]}
           >
             <View style={[styles.modalHeader, { borderBottomColor: theme.colors.outline, flexDirection }]}>
-              <IconButton icon="close" iconColor={theme.colors.onSurfaceVariant} size={22} onPress={goBack} style={{ margin: 0 }} />
+              <IconButton icon="close" iconColor={theme.colors.onSurfaceVariant} size={22} onPress={goBack} style={{ margin: 0 }}  accessibilityLabel="close"/>
               <Text variant="titleMedium" style={{ color: theme.colors.onSurface, fontWeight: '700', flex: 1, textAlign }}>
                 {t('leads.addLead')}
               </Text>
@@ -2768,35 +2787,6 @@ export default function LeadDetailScreen() {
   );
 }
 
-function ActionButton({
-  icon,
-  label,
-  color,
-  bg,
-  onPress,
-}: {
-  icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
-  label: string;
-  color: string;
-  bg: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable style={styles.actionBtn} onPress={onPress}>
-      <View style={[styles.actionBtnCircle, { backgroundColor: bg }]}>
-        <MaterialCommunityIcons name={icon} size={22} color={color} />
-      </View>
-      <Text
-        variant="labelSmall"
-        style={{ color, marginTop: 4, fontWeight: '500', textAlign: 'center' }}
-        numberOfLines={2}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 function InfoRow({
   icon,
   label,
@@ -3028,7 +3018,7 @@ function LeadTasksSection({
           </Text>
           {openCount > 0 ? (
             <View style={{ backgroundColor: withAlpha('#FF9800', 0.16), borderRadius: 10, minWidth: 20, paddingHorizontal: 6, paddingVertical: 1, alignItems: 'center' }}>
-              <Text style={{ color: '#FF9800', fontSize: 11, fontWeight: '700' }}>{openCount}</Text>
+              <Text style={{ color: '#FF9800', fontSize: 12, fontWeight: '700' }}>{openCount}</Text>
             </View>
           ) : null}
         </View>
@@ -3098,7 +3088,7 @@ function LeadTasksSection({
                     {due ? (
                       <View style={{ flexDirection, alignItems: 'center', gap: 3 }}>
                         <MaterialCommunityIcons name="clock-outline" size={12} color={dueColor} />
-                        <Text style={{ fontSize: 11, color: dueColor, fontWeight: overdue ? '700' : '400' }}>
+                        <Text style={{ fontSize: 12, color: dueColor, fontWeight: overdue ? '700' : '400' }}>
                           {formatDate(due.toISOString())}
                           {overdue ? ` · ${t('tasks.overdue', 'באיחור')}` : ''}
                         </Text>
@@ -3107,7 +3097,7 @@ function LeadTasksSection({
                     {assignee ? (
                       <View style={{ flexDirection, alignItems: 'center', gap: 3 }}>
                         <MaterialCommunityIcons name="account-outline" size={12} color={theme.colors.onSurfaceVariant} />
-                        <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}>{assignee}</Text>
+                        <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>{assignee}</Text>
                       </View>
                     ) : null}
                   </View>
@@ -3233,7 +3223,7 @@ function TimelineSection({
         return (
           <View key={id} style={[styles.timelineItem, { flexDirection }]}>
             <View style={[styles.timelineDot, { backgroundColor: color }]} />
-            <View style={[styles.timelineBody, { alignItems: isRTL ? 'flex-end' : 'flex-start' }]}>
+            <View style={[styles.timelineBody, { alignItems: rtlStart(isRTL) }]}>
               <View style={{ flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 4, marginBottom: 2 }}>
                 {icon ? <Text style={{ fontSize: 14 }}>{icon}</Text> : null}
                 {label ? (
@@ -3406,7 +3396,7 @@ const celebStyles = StyleSheet.create({
     alignItems: 'center',
   },
   card: {
-    backgroundColor: '#fff',
+    get backgroundColor() { return dyn('bg', '#fff'); },
     borderRadius: 20,
     padding: 32,
     alignItems: 'center',
@@ -3425,12 +3415,12 @@ const celebStyles = StyleSheet.create({
   wonTitle: {
     fontSize: 24,
     fontWeight: '800',
-    color: '#1f2937',
+    get color() { return dyn('text', '#1f2937'); },
     marginBottom: 4,
   },
   wonLeadName: {
     fontSize: 16,
-    color: '#6b7280',
+    get color() { return dyn('text', '#6b7280'); },
     textAlign: 'center',
   },
   wonValue: {
@@ -3440,7 +3430,7 @@ const celebStyles = StyleSheet.create({
     marginTop: 8,
   },
   quoteCard: {
-    backgroundColor: '#fff',
+    get backgroundColor() { return dyn('bg', '#fff'); },
     borderRadius: 20,
     padding: 28,
     alignItems: 'center',
@@ -3459,12 +3449,12 @@ const celebStyles = StyleSheet.create({
   quoteTitle: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#1f2937',
+    get color() { return dyn('text', '#1f2937'); },
     textAlign: 'center',
   },
   quoteSubtitle: {
     fontSize: 14,
-    color: '#6b7280',
+    get color() { return dyn('text', '#6b7280'); },
     textAlign: 'center',
     marginTop: 6,
   },
@@ -3552,7 +3542,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   timelineFilterLabel: { fontSize: 12, fontWeight: '600' as const },
-  timelineFilterCount: { fontSize: 10, fontWeight: '500' as const, marginStart: 2 },
+  timelineFilterCount: { fontSize: 12, fontWeight: '500' as const, marginStart: 2 },
   stagePickerOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',

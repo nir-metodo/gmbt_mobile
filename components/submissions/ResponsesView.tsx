@@ -313,8 +313,8 @@ export default function ResponsesView({ initialFilter }: { initialFilter?: Respo
               </Text>
             </View>
             {item.signed ? (
-              <View style={[styles.badge, { backgroundColor: '#f3e8ff' }]}>
-                <Text style={{ fontSize: 11, fontWeight: '700', color: '#5b21b6' }}>{t('submissions.signed')}</Text>
+              <View style={[styles.badge, { backgroundColor: theme.dark ? '#353338' : '#f3e8ff' }]}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#5b21b6' }}>{t('submissions.signed')}</Text>
               </View>
             ) : null}
             <ForwardChevron size={20} color={theme.colors.onSurfaceVariant} />

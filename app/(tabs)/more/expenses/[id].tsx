@@ -34,6 +34,8 @@ import {
   matchSupplierByName,
 } from '../../../../services/api/expenses';
 import { appCache } from '../../../../services/cache';
+import { dyn } from '../../../../utils/dynColor';
+import { toast } from '../../../../utils/toast';
 
 const BRAND_COLOR = '#2e6155';
 const NO_SUPPLIER = '__none__';
@@ -136,7 +138,7 @@ export default function ExpenseFormScreen() {
         if (found) applyExpense(found);
         else { Alert.alert(t('common.error'), t('expenses.notFound')); router.back(); }
       } catch (err: any) {
-        Alert.alert(t('common.error'), err.message || t('errors.generic'));
+        toast(t('common.error'), err.message || t('errors.generic'));
       } finally {
         setLoading(false);
       }
@@ -210,7 +212,7 @@ export default function ExpenseFormScreen() {
         added.push(...res.files);
         // the first photo / PDF is read for its details (judged by the picked file's type, not its name)
         if (!toExtract && res.files[0] && EXTRACTABLE_MIME.test((a.mimeType || '').toLowerCase())) toExtract = res.files[0];
-        if (res.rejected.length) Alert.alert(t('common.error'), t('expenses.fileRejected', { name: res.rejected.join(', ') }));
+        if (res.rejected.length) toast(t('common.error'), t('expenses.fileRejected', { name: res.rejected.join(', ') }));
       }
       if (!added.length) return;
       const next = [...files, ...added];
@@ -219,7 +221,7 @@ export default function ExpenseFormScreen() {
       await persistFiles(next);
     } catch (err: any) {
       toExtract = null;
-      Alert.alert(t('common.error'), err.message || t('expenses.uploadFailed'));
+      toast(t('common.error'), err.message || t('expenses.uploadFailed'));
     } finally {
       setUploading(false);
     }
@@ -287,7 +289,7 @@ export default function ExpenseFormScreen() {
       const url = await expensesApi.getFileUrl(org, f.bucketPath);
       await Linking.openURL(url);
     } catch (err: any) {
-      Alert.alert(t('common.error'), err.message || t('errors.generic'));
+      toast(t('common.error'), err.message || t('errors.generic'));
     }
   };
 
@@ -332,7 +334,7 @@ export default function ExpenseFormScreen() {
       appCache.invalidate(`expenses_${org}`);
       router.back();
     } catch (err: any) {
-      Alert.alert(t('common.error'), err.message || t('errors.generic'));
+      toast(t('common.error'), err.message || t('errors.generic'));
     } finally {
       setSaving(false);
     }
@@ -351,7 +353,7 @@ export default function ExpenseFormScreen() {
             appCache.invalidate(`expenses_${org}`);
             router.back();
           } catch (err: any) {
-            Alert.alert(t('common.error'), err.message || t('errors.generic'));
+            toast(t('common.error'), err.message || t('errors.generic'));
           }
         },
       },
@@ -391,7 +393,7 @@ export default function ExpenseFormScreen() {
       <ScreenHeader
         title={isNew ? t('expenses.newExpense') : t('expenses.expense')}
         onBack={() => router.back()}
-        actions={!isNew ? <IconButton icon="delete-outline" iconColor={theme.custom.headerText} onPress={onDelete} /> : undefined}
+        actions={!isNew ? <IconButton icon="delete-outline" iconColor={theme.custom.headerText} onPress={onDelete}  accessibilityLabel="delete"/> : undefined}
       />
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 14 }} keyboardShouldPersistTaps="handled">
@@ -429,7 +431,7 @@ export default function ExpenseFormScreen() {
                 )}
                 <Text numberOfLines={1} style={{ flex: 1, textAlign }}>{f.name}</Text>
               </Pressable>
-              <IconButton icon="close" size={18} onPress={() => removeFile(f)} />
+              <IconButton accessibilityLabel="close" icon="close" size={18} onPress={() => removeFile(f)} />
             </View>
           ))}
         </View>
@@ -589,15 +591,15 @@ const styles = StyleSheet.create({
   uploadingRow: { alignItems: 'center', gap: 8 },
   fileRow: { alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingStart: 8 },
   fileMain: { flex: 1, alignItems: 'center', gap: 10, paddingVertical: 6 },
-  thumb: { width: 44, height: 44, borderRadius: 8, backgroundColor: '#f3f4f6' },
+  thumb: { width: 44, height: 44, borderRadius: 8, get backgroundColor() { return dyn('bg', '#f3f4f6'); } },
   thumbIcon: { alignItems: 'center', justifyContent: 'center' },
   row: { gap: 10 },
   statusBtn: {
-    flex: 1, height: 46, borderRadius: 12, borderWidth: 1, borderColor: '#d1d5db',
+    flex: 1, height: 46, borderRadius: 12, borderWidth: 1, get borderColor() { return dyn('line', '#d1d5db'); },
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
   },
-  label: { fontSize: 12, color: '#6b7280', marginBottom: 6 },
-  chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: '#d1d5db' },
+  label: { fontSize: 12, get color() { return dyn('text', '#6b7280'); }, marginBottom: 6 },
+  chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, borderWidth: 1, get borderColor() { return dyn('line', '#d1d5db'); } },
   chipOn: { backgroundColor: BRAND_COLOR, borderColor: BRAND_COLOR },
-  chipText: { fontSize: 13, fontWeight: '600', color: '#374151' },
+  chipText: { fontSize: 13, fontWeight: '600', get color() { return dyn('text', '#374151'); } },
 });

@@ -17,6 +17,7 @@ import { ENDPOINTS } from '../../constants/api';
 import { askWonDeal, isWonStage, type WonDeal } from '../../utils/wonDeal';
 import ContactInternalMessages from '../ContactInternalMessages';
 import { rtlRow } from '../../hooks/useRowDirection';
+import { dyn } from '../../utils/dynColor';
 
 interface Props {
   visible: boolean;
@@ -553,7 +554,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#e2e8f0',
+    get borderBottomColor() { return dyn('line', '#e2e8f0'); },
   },
   timelineDot: {
     width: 8,

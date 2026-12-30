@@ -1,3 +1,5 @@
+import { dyn } from '../../../../utils/dynColor';
+import { toast } from '../../../../utils/toast';
 ﻿import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
@@ -37,6 +39,7 @@ import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { phoneCallsApi } from '../../../../services/api/phoneCalls';
+import { readList as readDiskList, cacheList as cacheDiskList } from '../../../../services/db/genericCache';
 import { usersApi } from '../../../../services/api/users';
 import { useAppTheme } from '../../../../hooks/useAppTheme';
 import { useRTL } from '../../../../hooks/useRTL';
@@ -198,7 +201,7 @@ function CallHistoryItem({ call, expanded, onPress, isRTL, t, themeColors, onDia
               compact
               mode="flat"
               style={{ marginHorizontal: 8, backgroundColor: call.status === 'answered' ? '#2A9D8F20' : '#E6394620' }}
-              textStyle={{ fontSize: 11, color: call.status === 'answered' ? '#2A9D8F' : '#E63946' }}
+              textStyle={{ fontSize: 12, color: call.status === 'answered' ? '#2A9D8F' : '#E63946' }}
             >
               {t(`phoneCalls.${call.status}`)}
             </Chip>
@@ -241,11 +244,11 @@ const itemStyles = StyleSheet.create({
   dialBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginStart: 8 },
   badges: { alignItems: 'center', gap: 6 },
   durPill: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10 },
-  durText: { fontSize: 11, fontWeight: '600', writingDirection: 'ltr' },
+  durText: { fontSize: 12, fontWeight: '600', writingDirection: 'ltr' },
   detail: { paddingHorizontal: 14, paddingBottom: 14 },
   detailRow: { alignItems: 'center', marginBottom: 8 },
   actionBtn: { alignSelf: 'flex-start', marginVertical: 8, borderColor: BRAND_COLOR },
-  section: { marginTop: 10, padding: 10, backgroundColor: '#F8F9FA', borderRadius: 10 },
+  section: { marginTop: 10, padding: 10, get backgroundColor() { return dyn('bg', '#F8F9FA'); }, borderRadius: 10 },
   sectionHeader: { alignItems: 'center' },
   actionItem: { marginTop: 4, alignItems: 'flex-start' },
 });
@@ -571,8 +574,10 @@ export default function PhoneCallsTabScreen() {
       merged.sort((a, b) => callTime(b.createdAt) - callTime(a.createdAt));
       setCalls(merged);
       setCallsError(null);
+      if (dateRange === 'all' && !agentFilter && merged.length > 0) cacheDiskList('phone_calls_' + effectiveScope, org, merged.slice(0, 300), (c: any) => c.id);
     } catch (err: any) {
-      setCalls([]);
+      // Keep what is already on screen (saved copy / previous load); only show the error when there is nothing to show.
+      setCalls((prev) => prev);
       setCallsError(err.message || t('errors.generic'));
     }
   }, [org, effectiveScope, agentFilter, dateRange, user?.uID, user?.userId, t]);
@@ -614,6 +619,20 @@ export default function PhoneCallsTabScreen() {
     await Promise.all([fetchCalls(), fetchRules()]);
     setLoading(false);
   }, [fetchCalls, fetchRules]);
+
+  // Saved calls on the device: the list opens instantly and still works with no signal.
+  useEffect(() => {
+    if (!org || dateRange !== 'all' || agentFilter) return;
+    let active = true;
+    readDiskList<PhoneCall>('phone_calls_' + effectiveScope, org).then((cached) => {
+      if (!active || cached.length === 0) return;
+      const sorted = [...cached].sort((a, b) => callTime(b.createdAt) - callTime(a.createdAt)).slice(0, 300);
+      setCalls((prev) => (prev.length > 0 ? prev : sorted));
+      setLoading(false);
+    });
+    return () => { active = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [org, effectiveScope]);
 
   useEffect(() => {
     loadData();
@@ -688,7 +707,7 @@ export default function PhoneCallsTabScreen() {
       setRuleModalVisible(false);
       setEditingRule(null);
     } catch (err: any) {
-      Alert.alert(t('common.error'), err.message || t('errors.generic'));
+      toast(t('common.error'), err.message || t('errors.generic'));
     }
   }, [org, rules, t]);
 
@@ -697,11 +716,11 @@ export default function PhoneCallsTabScreen() {
   const handleCallerIdChange = useCallback(async (value: 'did' | 'mobile') => {
     const phone = (user as any)?.phoneNumber || (user as any)?.PhoneNumber || (user as any)?.phone || myExtension?.mobilePhone || '';
     if (value === 'mobile' && !phone) {
-      Alert.alert(t('phoneCalls.gambotCallTitle'), t('phoneCalls.noAgentPhone'));
+      toast(t('phoneCalls.gambotCallTitle'), t('phoneCalls.noAgentPhone'));
       return;
     }
     const res = await setMyOutboundCallerId(org, value, phone);
-    if (!res.ok) Alert.alert(t('common.error'), t('phoneCalls.callerIdFailed'));
+    if (!res.ok) toast(t('common.error'), t('phoneCalls.callerIdFailed'));
   }, [user, myExtension?.mobilePhone, setMyOutboundCallerId, org, t]);
 
   const handleDial = useCallback((phone?: string) => {
@@ -793,7 +812,7 @@ export default function PhoneCallsTabScreen() {
     } else {
       setGambotCallActive(false);
       setGambotCallStatus(null);
-      Alert.alert(t('common.error'), t('phoneCalls.gambotCallFailed'));
+      toast(t('common.error'), t('phoneCalls.gambotCallFailed'));
     }
   }, [org, user, t, fetchCalls, isRTL, router]);
 
@@ -1001,7 +1020,7 @@ export default function PhoneCallsTabScreen() {
               <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[BRAND_COLOR]} tintColor={BRAND_COLOR} />
             }
             ListEmptyComponent={
-              callsError
+              callsError && calls.length === 0
                 ? <EmptyState icon="alert-circle-outline" message={callsError} />
                 : <EmptyState icon="phone-off" message={t('phoneCalls.noCalls')} />
             }
@@ -1062,7 +1081,7 @@ export default function PhoneCallsTabScreen() {
                 <Text variant="titleLarge" style={{ color: theme.colors.onSurface, fontWeight: '700' }}>
                   {t('phoneCalls.makeCall')}
                 </Text>
-                <IconButton
+                <IconButton accessibilityLabel="close"
                   icon="close"
                   size={22}
                   onPress={() => { setDialerVisible(false); setDialNumber(''); }}
@@ -1076,7 +1095,7 @@ export default function PhoneCallsTabScreen() {
                   {dialNumber || t('phoneCalls.enterPhoneNumber')}
                 </Text>
                 {dialNumber.length > 0 && (
-                  <IconButton
+                  <IconButton accessibilityLabel="backspace"
                     icon="backspace-outline"
                     size={22}
                     onPress={() => setDialNumber(prev => prev.slice(0, -1))}
@@ -1112,7 +1131,7 @@ export default function PhoneCallsTabScreen() {
                           {d}
                         </Text>
                         {sub ? (
-                          <Text style={{ fontSize: 10, color: theme.colors.onSurfaceVariant, letterSpacing: 2, marginTop: -2 }}>
+                          <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, letterSpacing: 2, marginTop: -2 }}>
                             {sub}
                           </Text>
                         ) : null}
@@ -1336,7 +1355,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingVertical: 8,
     paddingHorizontal: 16,
-    backgroundColor: '#ecfdf5',
+    get backgroundColor() { return dyn('bg', '#ecfdf5'); },
     borderRadius: 20,
   },
   inCallEndBtn: {

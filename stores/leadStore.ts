@@ -70,12 +70,15 @@ export const useLeadStore = create<LeadState>((set, get) => ({
     try {
       const { userId, userName } = actingUser();
       const result = await leadsApi.create(organization, lead, userId, userName);
-      if (result) {
-        set((state) => ({ leads: [result, ...state.leads] }));
-        cacheList('leads', organization, [result], (l) => l.id);
+      // The API answers { Success, Message: <new lead id> } (a failure was already thrown by the API layer) — callers use the id to continue (e.g. "create a quote from this lead").
+      const newId = (result?.Message || result?.message || result?.id || '') as string;
+      if (newId) {
+        // Add the lead the user typed (with its new id), never the raw API answer: that is not a lead and showed up as an empty row.
+        const created = { ...lead, id: newId } as Lead;
+        set((state) => ({ leads: [created, ...state.leads] }));
+        cacheList('leads', organization, [created], (l) => l.id);
       }
-      // The API answers { Success, Message: <new lead id> } — callers use the id to continue (e.g. "create a quote from this lead").
-      return (result?.Message || result?.message || result?.id || '') as string;
+      return newId;
     } catch (err) {
       throw err;
     }

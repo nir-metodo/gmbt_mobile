@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, Linking, Alert } from 'react-native';
+import { View, StyleSheet, Linking } from 'react-native';
 import { Text, Button, IconButton } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -8,6 +8,8 @@ import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../hooks/useAppTheme';
 import { useRTL } from '../hooks/useRTL';
 import { WEB_APP_BASE_URL } from '../constants/api';
+import { dyn } from '../utils/dynColor';
+import { toast } from '../utils/toast';
 
 interface WebFeatureScreenProps {
   titleKey: string;
@@ -32,10 +34,10 @@ export default function WebFeatureScreen({ titleKey, path, icon = 'open-in-new',
       if (supported) {
         await Linking.openURL(url);
       } else {
-        Alert.alert(t('common.error'), t('errors.generic'));
+        toast(t('common.error'), t('errors.generic'));
       }
     } catch {
-      Alert.alert(t('common.error'), t('errors.generic'));
+      toast(t('common.error'), t('errors.generic'));
     }
   };
 
@@ -128,7 +130,7 @@ const styles = StyleSheet.create({
   enterpriseNote: {
     marginTop: 24,
     fontSize: 12,
-    color: '#6B7280',
+    get color() { return dyn('text', '#6B7280'); },
     textAlign: 'center',
     opacity: 0.8,
   },

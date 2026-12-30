@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
   },
   chipText: { fontSize: 13 },
   countBadge: { minWidth: 20, paddingHorizontal: 5, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  countText: { fontSize: 11, fontWeight: '700' },
+  countText: { fontSize: 12, fontWeight: '700' },
 });
 
 export default StatusFilterBar;

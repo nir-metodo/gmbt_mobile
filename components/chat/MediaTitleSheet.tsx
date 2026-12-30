@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { mediaApi } from '../../services/api/media';
 import type { MediaFolder } from '../../types';
+import { dyn } from '../../utils/dynColor';
 
 const PRIMARY = '#2e6155';
 
@@ -96,7 +97,7 @@ export function MediaTitleSheet({
           setSaving(false);
           return;
         }
-        const res: any = await mediaApi.createFolder(organization, { name, color: '#6b7280', scope: 'organization' });
+        const res: any = await mediaApi.createFolder(organization, { name, color: theme.colors.onSurfaceVariant, scope: 'organization' });
         finalFolderId = res?.message || res?.Message || '';
         if (!(res?.success ?? res?.Success) || !finalFolderId) throw new Error('create folder failed');
       }
@@ -190,7 +191,7 @@ export function MediaTitleSheet({
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
   sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 16, paddingTop: 8 },
-  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: '#cbd5e1', marginBottom: 12 },
+  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, get backgroundColor() { return dyn('bg', '#cbd5e1'); }, marginBottom: 12 },
   label: { fontSize: 12, fontWeight: '600', marginTop: 8, marginBottom: 4, textAlign: 'right' },
   input: { borderRadius: 10, paddingHorizontal: 12, height: 44, fontSize: 15, textAlign: 'right' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

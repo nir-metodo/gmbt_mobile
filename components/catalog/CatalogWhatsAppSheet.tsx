@@ -5,6 +5,7 @@ import * as Clipboard from 'expo-clipboard';
 import PhoneNumberInput from '../PhoneNumberInput';
 import { sendDocAndAlert } from '../../utils/sendDocAlert';
 import { useAppTheme } from '../../hooks/useAppTheme';
+import { toast } from '../../utils/toast';
 
 const BRAND_COLOR = '#2e6155';
 
@@ -44,14 +45,14 @@ export function CatalogWhatsAppSheet({ share, user, onClose }: Props) {
   const copy = async () => {
     if (!share) return;
     await Clipboard.setStringAsync(share.url);
-    Alert.alert('הקישור הועתק', 'הקישור הועתק ללוח');
+    toast('הקישור הועתק', 'הקישור הועתק ללוח');
   };
 
   const confirmSend = () => {
     if (!share) return;
     Keyboard.dismiss();
     if (!phone || phone.replace(/\D/g, '').length < 7) {
-      Alert.alert('שליחה בוואטסאפ', 'יש להזין מספר טלפון של הלקוח.');
+      toast('שליחה בוואטסאפ', 'יש להזין מספר טלפון של הלקוח.');
       return;
     }
     Alert.alert(
@@ -96,7 +97,7 @@ export function CatalogWhatsAppSheet({ share, user, onClose }: Props) {
           <Text variant="titleMedium" style={{ color: theme.colors.onSurface, flex: 1 }} numberOfLines={1}>
             {share?.title || ''}
           </Text>
-          <IconButton icon="close" size={20} onPress={onClose} />
+          <IconButton icon="close" size={20} onPress={onClose}  accessibilityLabel="close"/>
         </View>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView keyboardShouldPersistTaps="handled">

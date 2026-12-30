@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, StyleSheet, Pressable, ActivityIndicator, Linking, Alert } from 'react-native';
+import { View, StyleSheet, Pressable, ActivityIndicator, Linking } from 'react-native';
 import { Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -10,6 +10,7 @@ import { useContactStore } from '../../stores/contactStore';
 import { useAuthStore } from '../../stores/authStore';
 import { cleanPhoneNumber } from '../../utils/phoneNumber';
 import type { Contact } from '../../types';
+import { toast } from '../../utils/toast';
 
 const last9 = (s: string) => (s || '').replace(/\D/g, '').slice(-9);
 
@@ -97,7 +98,7 @@ export function SharedContactItem({ contact, organization, textColor, subColor, 
       setJustAdded(true);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } catch {
-      Alert.alert(t('common.error'), t('chats.addContactFailed', 'הוספת איש הקשר נכשלה'));
+      toast(t('common.error'), t('chats.addContactFailed', 'הוספת איש הקשר נכשלה'));
     } finally {
       setAdding(false);
     }

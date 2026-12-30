@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +13,8 @@ import { formatDateTime } from '../../utils/formatters';
 import type { SubmissionRecord } from '../../services/api/submissions';
 import { PdfViewerModal } from '../PdfViewerModal';
 import type { PdfViewRequest } from '../../utils/pdfViewer';
+import { dyn } from '../../utils/dynColor';
+import { toast } from '../../utils/toast';
 
 interface Props {
   record: SubmissionRecord | null;
@@ -49,7 +51,7 @@ export default function SubmissionDetailSheet({ record, onDismiss, onOpenChat, o
       if (url) setPdfView({ url, title: record.sourceTitle || record.name || 'PDF' });
       else throw new Error('no url');
     } catch {
-      Alert.alert(t('submissions.pdfFailed'));
+      toast(t('submissions.pdfFailed'));
     } finally {
       setPdfBusy(false);
     }
@@ -150,6 +152,6 @@ const styles = StyleSheet.create({
   contact: { flexWrap: 'wrap', gap: 14, padding: 10, borderRadius: 12, marginBottom: 6 },
   contactItem: { alignItems: 'center', gap: 5 },
   row: { paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
-  image: { width: '100%', height: 140, marginTop: 6, backgroundColor: '#f8fafc', borderRadius: 8 },
+  image: { width: '100%', height: 140, marginTop: 6, get backgroundColor() { return dyn('bg', '#f8fafc'); }, borderRadius: 8 },
   actions: { gap: 10, marginTop: 12 },
 });

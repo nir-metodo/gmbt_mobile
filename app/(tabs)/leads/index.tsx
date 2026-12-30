@@ -21,6 +21,8 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import OfflineBanner from '../../../components/OfflineBanner';
+import { readList as readDiskList, cacheList as cacheDiskList } from '../../../services/db/genericCache';
+import ListSkeleton from '../../../components/ListSkeleton';
 import { useLeadStore } from '../../../stores/leadStore';
 import { useAuthStore } from '../../../stores/authStore';
 import { leadsApi } from '../../../services/api/leads';
@@ -38,6 +40,8 @@ import { placeSmartCall } from '../../../utils/phoneCall';
 import { loadQuoteCatalog, buildQuoteItemsFromProducts, quoteItemTotals } from '../../../utils/quoteCatalogLines';
 import { spacing, borderRadius } from '../../../constants/theme';
 import type { Lead, LeadStage } from '../../../types';
+import { dyn } from '../../../utils/dynColor';
+import { toast } from '../../../utils/toast';
 
 
 const DEFAULT_STAGE_COLORS: Record<string, string> = {
@@ -245,7 +249,7 @@ function LeadTaskBadge({
       }}
     >
       <MaterialCommunityIcons name="clock-outline" size={12} color={color} />
-      <Text style={{ fontSize: 10, color, fontWeight: '700' }}>
+      <Text style={{ fontSize: 12, color, fontWeight: '700' }}>
         {label}{info.count > 1 ? ` (${info.count})` : ''}
       </Text>
     </View>
@@ -268,7 +272,7 @@ function LeadOwner({ lead, theme, size = 22 }: { lead: any; theme: any; size?: n
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
       <OwnerAvatar name={lead?.ownerName} theme={theme} size={size} />
-      <Text style={{ fontSize: 11, fontWeight: '700', color: theme.colors.onSurfaceVariant }}>+{extra}</Text>
+      <Text style={{ fontSize: 12, fontWeight: '700', color: theme.colors.onSurfaceVariant }}>+{extra}</Text>
     </View>
   );
 }
@@ -336,7 +340,7 @@ function QuickChip({
       </Text>
       {count != null && count > 0 ? (
         <View style={{ backgroundColor: color, borderRadius: 8, minWidth: 16, paddingHorizontal: 4, alignItems: 'center' }}>
-          <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{count}</Text>
+          <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{count}</Text>
         </View>
       ) : null}
       {caret ? <MaterialCommunityIcons name="chevron-down" size={14} color={fg} /> : null}
@@ -568,11 +572,18 @@ export default function LeadsListScreen() {
     };
   }, [filterMine, user]);
 
+  // True when no filter / search / "mine only" narrows the list - only then is the answer a faithful copy of the org's leads to save on the device.
+  const isUnfiltered = useCallback(
+    () => Object.values(buildFilters()).every((v) => (Array.isArray(v) ? v.length === 0 : !v)) && !filterMine,
+    [buildFilters, filterMine],
+  );
+
   // Monotonic request id: a newer request (filter change / refresh / load-all) supersedes any
   // in-flight one so a slow earlier response can never overwrite fresher data.
   const requestSeqRef = useRef(0);
 
   // ── Fetch a page ────────────────────────────────────────────────────────────
+  const [loadFailed, setLoadFailed] = useState(false);
   const fetchPage = useCallback(async (pageNum: number, reset: boolean) => {
     if (!organization) return;
     // Load-more calls are serialised; a reset (filter change / refresh) always runs and wins.
@@ -588,6 +599,7 @@ export default function LeadsListScreen() {
         ...requestScope(),
       });
       if (seq !== requestSeqRef.current) return; // superseded
+      setLoadFailed(false);
       const newItems = result.data ?? [];
       const total = result.total ?? 0;
       setTotalCount(total);
@@ -598,10 +610,12 @@ export default function LeadsListScreen() {
         return merged;
       });
       setPage(pageNum);
+      if (newItems.length > 0 && isUnfiltered()) cacheDiskList('leads', organization, newItems, (l: any) => l.id);
       // Sync store after state update so detail screens can modify individual leads
       setTimeout(() => useLeadStore.setState({ leads: latestLeadsRef.current }), 0);
     } catch {
-      /* keep existing data on error */
+      /* keep existing data on error, but tell the user the list may be incomplete */
+      if (seq === requestSeqRef.current) setLoadFailed(true);
     } finally {
       if (seq === requestSeqRef.current) {
         fetchingRef.current = false;
@@ -635,6 +649,7 @@ export default function LeadsListScreen() {
       setLeads(all);
       latestLeadsRef.current = all;
       setHasMore(all.length < total);
+      if (all.length > 0 && isUnfiltered()) cacheDiskList('leads', organization, all, (l: any) => l.id);
       setPage(Math.max(1, Math.ceil(all.length / PAGE_SIZE)));
       setTimeout(() => useLeadStore.setState({ leads: all }), 0);
     } catch {
@@ -675,6 +690,26 @@ export default function LeadsListScreen() {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [organization, needsAll, debouncedSearch, filterSource, filterStatus, filterPriority, filterDateRange, filterMine, filterUtmSource, filterUtmMedium, filterUtmCampaign, filterCampaignId, filterFormId, filterAdId]);
+
+  // Instant open (and usable with no signal): show the leads saved on the device while the server answers.
+  // The server response replaces them; if it fails the saved leads stay on screen.
+  useEffect(() => {
+    if (!organization) return;
+    let active = true;
+    readDiskList<any>('leads', organization).then((cached) => {
+      if (!active || cached.length === 0) return;
+      const ts = (l: any) => Date.parse(l.createdOn || l.createdAt || '') || 0;
+      const seed = [...cached].sort((a, b) => ts(b) - ts(a)).slice(0, 1000);
+      setLeads((prev) => {
+        if (prev.length > 0) return prev;
+        latestLeadsRef.current = seed;
+        return seed;
+      });
+      setIsLoading(false);
+    });
+    return () => { active = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [organization]);
 
   // Pipeline stages (colors / won / auto-quote config) only depend on the org.
   useEffect(() => {
@@ -1214,7 +1249,7 @@ export default function LeadsListScreen() {
       const newStageName = stageObj?.name || newStage;
 
       if (!organization || !lead.id || !newStageId) {
-        Alert.alert(t('common.error', 'Error'), 'Missing required data');
+        toast(t('common.error', 'Error'), 'Missing required data');
         return;
       }
 
@@ -1261,7 +1296,7 @@ export default function LeadsListScreen() {
               : l,
           ),
         );
-        Alert.alert(t('common.error', 'Error'), err?.message || t('errors.generic'));
+        toast(t('common.error', 'Error'), err?.message || t('errors.generic'));
       }
     },
     [organization, user, t, pipelineStages],
@@ -1340,7 +1375,7 @@ export default function LeadsListScreen() {
           router.push({ pathname: '/(tabs)/more/quotes/[id]', params: { id: newQuoteId } });
         }
       } catch {
-        Alert.alert(t('common.error', 'Error'), t('quotes.createError', 'שגיאה ביצירת הצעת מחיר'));
+        toast(t('common.error', 'Error'), t('quotes.createError', 'שגיאה ביצירת הצעת מחיר'));
       } finally {
         setAutoQuoteLoading(false);
       }
@@ -1599,7 +1634,7 @@ export default function LeadsListScreen() {
               hitSlop={4}
               style={[styles.stagePill, { backgroundColor: withAlpha(sColor, 0.16) }]}
             >
-              <Text style={{ fontSize: 11, fontWeight: '600', color: sColor }} numberOfLines={1}>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: sColor }} numberOfLines={1}>
                 {stageName}
               </Text>
             </Pressable>
@@ -1607,7 +1642,7 @@ export default function LeadsListScreen() {
             {(item as any).score ? (
               <View style={[styles.signalChip, { backgroundColor: withAlpha(scoreColor((item as any).score), 0.16) }]}>
                 <MaterialCommunityIcons name="fire" size={12} color={scoreColor((item as any).score)} />
-                <Text style={{ fontSize: 10, fontWeight: '700', color: scoreColor((item as any).score) }}>{Number((item as any).score)}</Text>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: scoreColor((item as any).score) }}>{Number((item as any).score)}</Text>
               </View>
             ) : null}
             {item.priority ? (
@@ -1621,7 +1656,7 @@ export default function LeadsListScreen() {
             <View style={{ flex: 1 }} />
             {/* Last activity sits right next to the owner avatar (same line) */}
             {activity ? (
-              <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant, flexShrink: 0 }} numberOfLines={1}>
+              <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, flexShrink: 0 }} numberOfLines={1}>
                 {activity}
               </Text>
             ) : null}
@@ -1697,7 +1732,7 @@ export default function LeadsListScreen() {
             {(item as any).score ? (
               <View style={[styles.signalChip, { backgroundColor: withAlpha(scoreColor((item as any).score), 0.16) }]}>
                 <MaterialCommunityIcons name="fire" size={12} color={scoreColor((item as any).score)} />
-                <Text style={{ fontSize: 10, fontWeight: '700', color: scoreColor((item as any).score) }}>{Number((item as any).score)}</Text>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: scoreColor((item as any).score) }}>{Number((item as any).score)}</Text>
               </View>
             ) : null}
             {item.priority ? (
@@ -1710,7 +1745,7 @@ export default function LeadsListScreen() {
             ) : lastTs ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                 <MaterialCommunityIcons name="history" size={12} color={stale ? '#ef4444' : theme.colors.onSurfaceVariant} />
-                <Text style={{ fontSize: 10, color: stale ? '#ef4444' : theme.colors.onSurfaceVariant, fontWeight: stale ? '700' : '400' }}>
+                <Text style={{ fontSize: 12, color: stale ? '#ef4444' : theme.colors.onSurfaceVariant, fontWeight: stale ? '700' : '400' }}>
                   {activityLabel(item)}
                 </Text>
               </View>
@@ -1725,7 +1760,17 @@ export default function LeadsListScreen() {
   );
 
   const renderEmpty = useCallback(
-    () => (
+    () => loadFailed ? (
+      <View style={styles.emptyWrap}>
+        <MaterialCommunityIcons name="cloud-off-outline" size={72} color={theme.colors.onSurfaceVariant} style={{ opacity: 0.35 }} />
+        <Text variant="titleMedium" style={{ color: theme.colors.onSurface, fontWeight: '600', marginTop: 12 }}>
+          {tr('לא הצלחנו לטעון את הלידים', 'Could not load leads')}
+        </Text>
+        <Button mode="contained" icon="refresh" onPress={() => fetchPage(1, true)} style={{ marginTop: 12 }}>
+          {tr('נסה שוב', 'Try again')}
+        </Button>
+      </View>
+    ) : (
       <View style={styles.emptyWrap}>
         <MaterialCommunityIcons
           name="trending-up"
@@ -1750,7 +1795,7 @@ export default function LeadsListScreen() {
         )}
       </View>
     ),
-    [theme, t, tr, hasAnyFilter, clearAllFilters],
+    [theme, t, tr, hasAnyFilter, clearAllFilters, loadFailed, fetchPage],
   );
 
   const sortOptions = [
@@ -1918,7 +1963,7 @@ export default function LeadsListScreen() {
               </Text>
               {unseenCount > 0 && (
                 <View style={{ backgroundColor: '#ef4444', borderRadius: 9, minWidth: 18, paddingHorizontal: 4, paddingVertical: 1, alignItems: 'center' }}>
-                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{unseenCount}</Text>
+                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{unseenCount}</Text>
                 </View>
               )}
             </View>
@@ -2060,14 +2105,14 @@ export default function LeadsListScreen() {
 
       {/* Unseen banner */}
       {activeViewId === '__new' && (
-        <View style={{ flexDirection, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: '#fef2f2', alignItems: 'center', gap: 8 }}>
+        <View style={{ flexDirection, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: theme.colors.surfaceVariant, alignItems: 'center', gap: 8 }}>
           <Text style={{ color: '#ef4444', fontSize: 12, fontWeight: '600' }}>●</Text>
           <Text style={{ color: '#dc2626', fontSize: 12, flex: 1 }}>
             {visibleLeads.length} {t('leads.unseenLeads', 'לידים שלא נצפו')}
           </Text>
           {visibleLeads.length > 0 && (
-            <Pressable onPress={markAllLeadsSeen} style={{ paddingHorizontal: 10, paddingVertical: 4, backgroundColor: '#fee2e2', borderRadius: 8 }}>
-              <Text style={{ color: '#dc2626', fontSize: 11, fontWeight: '600' }}>{t('leads.markAllSeen', 'סמן הכול כנצפה')}</Text>
+            <Pressable onPress={markAllLeadsSeen} style={{ paddingHorizontal: 10, paddingVertical: 4, backgroundColor: theme.dark ? '#383232' : '#fee2e2', borderRadius: 8 }}>
+              <Text style={{ color: '#dc2626', fontSize: 12, fontWeight: '600' }}>{t('leads.markAllSeen', 'סמן הכול כנצפה')}</Text>
             </Pressable>
           )}
         </View>
@@ -2077,9 +2122,7 @@ export default function LeadsListScreen() {
 
       {/* Content */}
       {isLoading && leads.length === 0 ? (
-        <View style={[styles.centered, { flex: 1 }]}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-        </View>
+        <ListSkeleton />
       ) : viewMode === 'list' ? (
         <FlashList
           data={filteredLeads}
@@ -2628,7 +2671,7 @@ const celebStyles = StyleSheet.create({
     alignItems: 'center',
   },
   card: {
-    backgroundColor: '#fff',
+    get backgroundColor() { return dyn('bg', '#fff'); },
     borderRadius: 20,
     padding: 32,
     alignItems: 'center',
@@ -2637,11 +2680,11 @@ const celebStyles = StyleSheet.create({
     elevation: 10,
   },
   trophy: { fontSize: 56, marginBottom: 12 },
-  wonTitle: { fontSize: 24, fontWeight: '800', color: '#1f2937', marginBottom: 4 },
-  wonLeadName: { fontSize: 16, color: '#6b7280', textAlign: 'center' },
+  wonTitle: { fontSize: 24, fontWeight: '800', get color() { return dyn('text', '#1f2937'); }, marginBottom: 4 },
+  wonLeadName: { fontSize: 16, get color() { return dyn('text', '#6b7280'); }, textAlign: 'center' },
   wonValue: { fontSize: 20, fontWeight: '700', color: '#16a34a', marginTop: 8 },
   quoteCard: {
-    backgroundColor: '#fff',
+    get backgroundColor() { return dyn('bg', '#fff'); },
     borderRadius: 20,
     padding: 28,
     alignItems: 'center',
@@ -2650,8 +2693,8 @@ const celebStyles = StyleSheet.create({
     elevation: 10,
   },
   quoteEmoji: { fontSize: 40, marginBottom: 8 },
-  quoteTitle: { fontSize: 20, fontWeight: '700', color: '#1f2937', textAlign: 'center' },
-  quoteSubtitle: { fontSize: 14, color: '#6b7280', textAlign: 'center', marginTop: 6 },
+  quoteTitle: { fontSize: 20, fontWeight: '700', get color() { return dyn('text', '#1f2937'); }, textAlign: 'center' },
+  quoteSubtitle: { fontSize: 14, get color() { return dyn('text', '#6b7280'); }, textAlign: 'center', marginTop: 6 },
 });
 
 const styles = StyleSheet.create({
@@ -2678,7 +2721,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  filterBadgeText: { color: '#fff', fontSize: 10, fontWeight: '700' },
+  filterBadgeText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   segment: {
     backgroundColor: 'rgba(255,255,255,0.18)',
     borderRadius: 16,
@@ -2692,7 +2735,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 14,
   },
-  segmentItemActive: { backgroundColor: '#FFF' },
+  segmentItemActive: { backgroundColor: dyn('bg', '#FFF') },
   searchWrap: {
     paddingHorizontal: 14,
     justifyContent: 'center',
@@ -2749,7 +2792,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   stageChip: { height: 28 },
-  stageChipText: { fontSize: 11, lineHeight: 16, marginVertical: 0 },
+  stageChipText: { fontSize: 12, lineHeight: 16, marginVertical: 0 },
   listContent: { paddingTop: 4, paddingBottom: 100 },
   leadRow: {
     alignItems: 'stretch',

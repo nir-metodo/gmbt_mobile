@@ -7,6 +7,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuthStore } from '../../../../stores/authStore';
 import { emailApi, EmailTemplate } from '../../../../services/api/email';
 import { calendarApi, Connection } from '../../../../services/api/calendar';
+import { dyn } from '../../../../utils/dynColor';
+import { toast } from '../../../../utils/toast';
 
 const BRAND_COLOR = '#2e6155';
 
@@ -63,16 +65,16 @@ export default function EmailScreen() {
 
   const handleSend = async () => {
     if (!connectionId) {
-      Alert.alert(isRTL ? 'שגיאה' : 'Error', isRTL ? 'יש לבחור חיבור (Google/Microsoft)' : 'Please select a connection');
+      toast(isRTL ? 'שגיאה' : 'Error', isRTL ? 'יש לבחור חיבור (Google/Microsoft)' : 'Please select a connection');
       return;
     }
     const emails = toEmails.split(',').map(e => e.trim()).filter(Boolean);
     if (emails.length === 0) {
-      Alert.alert(isRTL ? 'שגיאה' : 'Error', isRTL ? 'יש למלא כתובת מייל' : 'Please enter email address');
+      toast(isRTL ? 'שגיאה' : 'Error', isRTL ? 'יש למלא כתובת מייל' : 'Please enter email address');
       return;
     }
     if (!subject.trim()) {
-      Alert.alert(isRTL ? 'שגיאה' : 'Error', isRTL ? 'יש למלא נושא' : 'Please enter subject');
+      toast(isRTL ? 'שגיאה' : 'Error', isRTL ? 'יש למלא נושא' : 'Please enter subject');
       return;
     }
 
@@ -91,7 +93,7 @@ export default function EmailScreen() {
         [{ text: 'OK', onPress: () => { resetForm(); } }]
       );
     } catch (e: any) {
-      Alert.alert(isRTL ? 'שגיאה' : 'Error', e?.message || 'Failed to send email');
+      toast(isRTL ? 'שגיאה' : 'Error', e?.message || 'Failed to send email');
     } finally {
       setSending(false);
     }
@@ -248,7 +250,7 @@ export default function EmailScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f9fafb' },
+  container: { flex: 1, get backgroundColor() { return dyn('bg', '#f9fafb'); } },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   header: {
     flexDirection: 'row',
@@ -257,11 +259,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     backgroundColor: 'white',
     borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
+    get borderBottomColor() { return dyn('line', '#e5e7eb'); },
   },
-  headerTitle: { flex: 1, fontSize: 20, fontWeight: '700', color: '#1f2937', textAlign: 'center' },
+  headerTitle: { flex: 1, fontSize: 20, fontWeight: '700', get color() { return dyn('text', '#1f2937'); }, textAlign: 'center' },
   form: { flex: 1, paddingHorizontal: 16, paddingTop: 16 },
-  formInput: { marginBottom: 12, backgroundColor: 'white' },
+  formInput: { marginBottom: 12, get backgroundColor() { return dyn('bg', 'white'); } },
   templateBtn: { marginBottom: 12, borderColor: BRAND_COLOR, borderRadius: 8, alignSelf: 'flex-start' },
   sendBtn: { marginTop: 8, borderRadius: 8, paddingVertical: 4 },
   emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },

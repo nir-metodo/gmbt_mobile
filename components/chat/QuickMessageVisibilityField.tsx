@@ -5,6 +5,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { usersApi } from '../../services/api/users';
 import type { OrgUser, QuickMessageVisibility } from '../../types';
+import { rtlRow } from '../../hooks/useRowDirection';
 
 export const EMPTY_QUICK_VISIBILITY: QuickMessageVisibility = { visibility: 'all', sharedWithUserIds: [] };
 
@@ -52,7 +53,7 @@ export const QuickMessageVisibilityField: React.FC<Props> = ({ organization, myI
       <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant, textAlign: align }}>
         {isRTL ? 'מי יכול להשתמש בהודעה' : 'Who can use this message'}
       </Text>
-      <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 6 }}>
+      <View style={{ flexDirection: rtlRow(isRTL), flexWrap: 'wrap', gap: 6 }}>
         {options.map((o) => (
           <Chip
             key={o.key}
@@ -81,7 +82,7 @@ export const QuickMessageVisibilityField: React.FC<Props> = ({ organization, myI
                   <Pressable
                     key={id}
                     onPress={() => toggle(id)}
-                    style={({ pressed }) => [{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 8 }, pressed && { backgroundColor: theme.colors.surfaceVariant }]}
+                    style={({ pressed }) => [{ flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 8 }, pressed && { backgroundColor: theme.colors.surfaceVariant }]}
                   >
                     <MaterialCommunityIcons name={on ? 'checkbox-marked' : 'checkbox-blank-outline'} size={20} color={on ? theme.colors.primary : theme.colors.onSurfaceVariant} />
                     <Text variant="bodyMedium" style={{ color: theme.colors.onSurface, flex: 1, textAlign: align }} numberOfLines={1}>

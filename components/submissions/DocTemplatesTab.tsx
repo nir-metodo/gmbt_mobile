@@ -81,17 +81,17 @@ export default function DocTemplatesTab({ onViewResponses }: { onViewResponses?:
           ) : null}
         </View>
         {onViewResponses ? (
-          <Pressable onPress={() => onViewResponses(item.id)} hitSlop={8} style={[styles.iconBtn, { backgroundColor: '#ede9fe' }]}>
+          <Pressable onPress={() => onViewResponses(item.id)} hitSlop={8} style={[styles.iconBtn, { backgroundColor: theme.dark ? '#343338' : '#ede9fe' }]}>
             <MaterialCommunityIcons name="inbox-full-outline" size={20} color={DOC_COLOR} />
           </Pressable>
         ) : null}
-        <Pressable onPress={() => setSharing(item)} hitSlop={8} style={[styles.iconBtn, { backgroundColor: '#dcfce7' }]}>
+        <Pressable onPress={() => setSharing(item)} hitSlop={8} style={[styles.iconBtn, { backgroundColor: theme.dark ? '#303733' : '#dcfce7' }]}>
           <MaterialCommunityIcons name="link-variant" size={20} color="#16a34a" />
         </Pressable>
         <Pressable
           onPress={() => router.push({ pathname: '/(tabs)/more/esignature/create', params: { templateId: item.id } } as any)}
           hitSlop={8}
-          style={[styles.iconBtn, { backgroundColor: '#f3e8ff' }]}
+          style={[styles.iconBtn, { backgroundColor: theme.dark ? '#353338' : '#f3e8ff' }]}
         >
           <MaterialCommunityIcons name="draw" size={20} color={DOC_COLOR} />
         </Pressable>

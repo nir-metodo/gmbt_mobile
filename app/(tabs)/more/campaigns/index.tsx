@@ -38,7 +38,7 @@ export default function CampaignsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <Appbar.Header style={{ backgroundColor: BRAND_COLOR }} mode="center-aligned">
+      <Appbar.Header style={{ backgroundColor: theme.custom.headerBackground }} mode="center-aligned">
         <Appbar.BackAction color="#FFFFFF" onPress={() => router.back()} />
         <Appbar.Content title={he ? 'קמפיינים' : 'Campaigns'} titleStyle={styles.headerTitle} />
       </Appbar.Header>

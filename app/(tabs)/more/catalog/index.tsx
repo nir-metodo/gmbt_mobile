@@ -52,6 +52,9 @@ import { ENDPOINTS, WEB_APP_BASE_URL } from '../../../../constants/api';
 import PhoneNumberInput from '../../../../components/PhoneNumberInput';
 import { CatalogWhatsAppSheet, type CatalogShare } from '../../../../components/catalog/CatalogWhatsAppSheet';
 import { cleanPhoneNumber } from '../../../../utils/phoneNumber';
+import { toast } from '../../../../utils/toast';
+import { dyn } from '../../../../utils/dynColor';
+import { EmptyState } from '../../../../components/EmptyState';
 
 const BRAND_COLOR = '#059669';
 
@@ -290,14 +293,14 @@ export default function CatalogScreen() {
       if (source === 'camera') {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) {
-          Alert.alert(t('common.error'), isRTL ? 'נדרשת הרשאת מצלמה' : 'Camera permission required');
+          toast(t('common.error'), isRTL ? 'נדרשת הרשאת מצלמה' : 'Camera permission required');
           return;
         }
         result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 });
       } else {
         const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!perm.granted) {
-          Alert.alert(t('common.error'), isRTL ? 'נדרשת הרשאת גלריה' : 'Gallery permission required');
+          toast(t('common.error'), isRTL ? 'נדרשת הרשאת גלריה' : 'Gallery permission required');
           return;
         }
         // Allow selecting several images at once — they all get added to the item.
@@ -315,10 +318,10 @@ export default function CatalogScreen() {
       if (uploaded.length) {
         setFormImages((prev) => [...prev, ...uploaded]);
       } else {
-        Alert.alert(t('common.error'), isRTL ? 'שגיאה בהעלאה - לא התקבל קישור' : 'Upload failed - no URL received');
+        toast(t('common.error'), isRTL ? 'שגיאה בהעלאה - לא התקבל קישור' : 'Upload failed - no URL received');
       }
     } catch (err: any) {
-      Alert.alert(t('common.error'), err?.message || (isRTL ? 'שגיאה בהעלאת התמונה' : 'Image upload failed'));
+      toast(t('common.error'), err?.message || (isRTL ? 'שגיאה בהעלאת התמונה' : 'Image upload failed'));
     } finally {
       setUploading(false);
     }
@@ -362,7 +365,7 @@ export default function CatalogScreen() {
       appCache.set(CACHE_KEY, data.catalogItems);
     } catch {
       if (items.length === 0) {
-        Alert.alert(t('common.error'), t('errors.generic'));
+        toast(t('common.error'), t('errors.generic'));
       }
     }
   }, [user?.organization]);
@@ -395,7 +398,7 @@ export default function CatalogScreen() {
         liveText: '{name}הקטלוג שלנו מוכן עבורך 🛍️',
       });
     } catch {
-      Alert.alert(t('common.error'), isRTL ? 'שגיאה בשיתוף הקטלוג' : 'Failed to share catalog');
+      toast(t('common.error'), isRTL ? 'שגיאה בשיתוף הקטלוג' : 'Failed to share catalog');
     } finally {
       setSharing(false);
     }
@@ -438,7 +441,7 @@ export default function CatalogScreen() {
         liveText: lines.join('\n'),
       });
     } catch {
-      Alert.alert(t('common.error'), isRTL ? 'שגיאה בשיתוף הפריט' : 'Failed to share item');
+      toast(t('common.error'), isRTL ? 'שגיאה בשיתוף הפריט' : 'Failed to share item');
     }
   }, [user?.organization, isRTL, t, orderedCustomColumns]);
 
@@ -457,7 +460,7 @@ export default function CatalogScreen() {
       // Roll back on failure so the UI reflects the persisted state.
       setItems(items);
       appCache.set(CACHE_KEY, items);
-      Alert.alert(t('common.error'), t('errors.generic'));
+      toast(t('common.error'), t('errors.generic'));
     }
   }, [items, customColumns, user?.organization, CACHE_KEY, t]);
 
@@ -482,7 +485,7 @@ export default function CatalogScreen() {
     } catch {
       setItems(prev);
       appCache.set(CACHE_KEY, prev);
-      Alert.alert(t('common.error'), t('errors.generic'));
+      toast(t('common.error'), t('errors.generic'));
     }
   }, [items, customColumns, user?.organization, selectedIds, CACHE_KEY, isRTL, t, exitSelection]);
 
@@ -532,9 +535,9 @@ export default function CatalogScreen() {
       };
       await catalogApi.savePublicConfig(user.organization, cfg, items);
       setShareCfg(cfg);
-      Alert.alert(isRTL ? 'נשמר' : 'Saved', isRTL ? 'הגדרות השיתוף נשמרו' : 'Share settings saved');
+      toast(isRTL ? 'נשמר' : 'Saved', isRTL ? 'הגדרות השיתוף נשמרו' : 'Share settings saved');
     } catch {
-      Alert.alert(t('common.error'), t('errors.generic'));
+      toast(t('common.error'), t('errors.generic'));
     } finally {
       setShareSaving(false);
     }
@@ -564,7 +567,7 @@ export default function CatalogScreen() {
       const data = await catalogApi.getSelections(user.organization);
       setSelections(data);
     } catch {
-      Alert.alert(t('common.error'), isRTL ? 'שגיאה בטעינת הפניות' : 'Failed to load selections');
+      toast(t('common.error'), isRTL ? 'שגיאה בטעינת הפניות' : 'Failed to load selections');
     } finally {
       setSelectionsLoading(false);
     }
@@ -764,7 +767,7 @@ export default function CatalogScreen() {
       });
       setSlUrl(`${WEB_APP_BASE_URL}/catalog/${encodeURIComponent(user.organization)}?p=${token}`);
     } catch {
-      Alert.alert(t('common.error'), isRTL ? 'יצירת הקישור נכשלה' : 'Failed to create link');
+      toast(t('common.error'), isRTL ? 'יצירת הקישור נכשלה' : 'Failed to create link');
     } finally {
       setSlCreating(false);
     }
@@ -822,7 +825,7 @@ export default function CatalogScreen() {
       ? baseVals[reqField].trim() !== ''
       : true;
     if (!reqFilled) {
-      Alert.alert(t('common.error'), isRTL ? 'יש למלא את שדה החובה' : 'Please fill the required field');
+      toast(t('common.error'), isRTL ? 'יש למלא את שדה החובה' : 'Please fill the required field');
       return;
     }
     if (!user?.organization) return;
@@ -858,7 +861,7 @@ export default function CatalogScreen() {
       setModalVisible(false);
       resetForm();
     } catch {
-      Alert.alert(t('common.error'), t('errors.generic'));
+      toast(t('common.error'), t('errors.generic'));
     } finally {
       setSaving(false);
     }
@@ -880,7 +883,7 @@ export default function CatalogScreen() {
               setItems(updated);
               appCache.set(CACHE_KEY, updated);
             } catch {
-              Alert.alert(t('common.error'), t('errors.generic'));
+              toast(t('common.error'), t('errors.generic'));
             }
           },
         },
@@ -971,7 +974,7 @@ export default function CatalogScreen() {
                 } else if (tok === 'category') {
                   if (item.category) chips.push({ key: tok, node: (
                     <View style={[styles.categoryBadge, { backgroundColor: BRAND_COLOR + '18', marginEnd: 4, marginTop: 2 }]}>
-                      <Text variant="labelSmall" style={{ color: BRAND_COLOR, fontSize: 10 }}>{item.category}</Text>
+                      <Text variant="labelSmall" style={{ color: BRAND_COLOR, fontSize: 12 }}>{item.category}</Text>
                     </View>
                   ) });
                 } else if (tok === 'link') {
@@ -982,7 +985,7 @@ export default function CatalogScreen() {
                   const col = customColumns.find((c) => `custom:${c.id}` === tok);
                   if (col && col.key !== titleKey && hasVal(cf[col.key])) chips.push({ key: tok, node: (
                     <View style={[styles.customBadge, { backgroundColor: theme.colors.onSurfaceVariant + '14' }]}>
-                      <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, fontSize: 10 }}>{col.label}: {formatCustomValue(cf[col.key], isRTL)}</Text>
+                      <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>{col.label}: {formatCustomValue(cf[col.key], isRTL)}</Text>
                     </View>
                   ) });
                 }
@@ -1021,7 +1024,7 @@ export default function CatalogScreen() {
   if (loading && items.length === 0) {
     return (
       <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-        <Appbar.Header style={{ backgroundColor: BRAND_COLOR }} statusBarHeight={insets.top}>
+        <Appbar.Header style={{ backgroundColor: theme.custom.headerBackground }} statusBarHeight={insets.top}>
           <Appbar.BackAction onPress={() => router.back()} color="#fff" />
           <Appbar.Content title={t('more.catalog')} titleStyle={styles.headerTitle} color="#fff" />
         </Appbar.Header>
@@ -1270,17 +1273,7 @@ export default function CatalogScreen() {
         onEndReached={itemsHasMore ? itemsLoadMore : undefined}
         onEndReachedThreshold={0.4}
         ListEmptyComponent={
-          <View style={styles.emptyState}>
-            <MaterialCommunityIcons name="package-variant" size={64} color={BRAND_COLOR} style={{ opacity: 0.3 }} />
-            <Text variant="bodyLarge" style={{ color: theme.colors.onSurfaceVariant, marginTop: 16 }}>
-              {searchQuery ? 'לא נמצאו פריטים' : 'הקטלוג ריק'}
-            </Text>
-            {!searchQuery && (
-              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 4 }}>
-                לחצו על + להוספת פריט ראשון
-              </Text>
-            )}
-          </View>
+          <EmptyState icon="package-variant" title={searchQuery ? 'לא נמצאו פריטים' : 'הקטלוג ריק'} description={searchQuery ? undefined : 'לחצו על + להוספת פריט ראשון'} />
         }
       />
 
@@ -1363,9 +1356,9 @@ export default function CatalogScreen() {
                   {editingItem ? 'עריכת פריט' : 'פריט חדש'}
                 </Text>
                 {editingItem ? (
-                  <IconButton icon="share-variant-outline" size={20} iconColor={BRAND_COLOR} onPress={() => handleShareItem(editingItem)} />
+                  <IconButton accessibilityLabel="share variant" icon="share-variant-outline" size={20} iconColor={BRAND_COLOR} onPress={() => handleShareItem(editingItem)} />
                 ) : null}
-                <IconButton icon="close" size={22} iconColor={theme.colors.onSurfaceVariant} onPress={closeForm} />
+                <IconButton icon="close" size={22} iconColor={theme.colors.onSurfaceVariant} onPress={closeForm}  accessibilityLabel="close"/>
               </View>
               <ScrollView
                 style={{ flex: 1 }}
@@ -1503,7 +1496,7 @@ export default function CatalogScreen() {
                   outlineColor={theme.colors.outlineVariant}
                   activeOutlineColor={BRAND_COLOR}
                 />
-                <IconButton icon="plus-circle" size={26} iconColor={BRAND_COLOR} disabled={!imageUrlInput.trim()} onPress={addImageUrl} />
+                <IconButton icon="plus-circle" size={26} iconColor={BRAND_COLOR} disabled={!imageUrlInput.trim()} onPress={addImageUrl}  accessibilityLabel="plus circle"/>
               </View>
 
               {formImages.length > 0 && (
@@ -1518,7 +1511,7 @@ export default function CatalogScreen() {
                           <Text style={{ color: '#fff', fontSize: 9, fontWeight: '700' }}>{isRTL ? 'ראשית' : 'Main'}</Text>
                         </View>
                       )}
-                      <IconButton
+                      <IconButton accessibilityLabel="close circle"
                         icon="close-circle"
                         size={18}
                         iconColor="#ef4444"
@@ -1631,7 +1624,7 @@ export default function CatalogScreen() {
             <Text variant="titleMedium" style={{ color: theme.colors.onSurface }}>
               {isRTL ? 'שיתוף קטלוג פומבי' : 'Share public catalog'}
             </Text>
-            <IconButton icon="close" size={20} onPress={() => setShareModalVisible(false)} />
+            <IconButton accessibilityLabel="close" icon="close" size={20} onPress={() => setShareModalVisible(false)} />
           </View>
 
           {shareCfgLoading ? (
@@ -1724,7 +1717,7 @@ export default function CatalogScreen() {
             <Text variant="titleMedium" style={{ color: theme.colors.onSurface }}>
               {isRTL ? '🔗 קישור אישי ללקוח' : '🔗 Personal customer link'}
             </Text>
-            <IconButton icon="close" size={20} onPress={() => setShareLinkVisible(false)} />
+            <IconButton accessibilityLabel="close" icon="close" size={20} onPress={() => setShareLinkVisible(false)} />
           </View>
 
           {!slUrl ? (
@@ -1854,7 +1847,7 @@ export default function CatalogScreen() {
             <Text variant="titleMedium" style={{ color: theme.colors.onSurface }}>
               {isRTL ? 'פניות מהקטלוג' : 'Catalog inquiries'}
             </Text>
-            <IconButton icon="refresh" size={20} onPress={loadSelections} iconColor={theme.colors.onSurfaceVariant} />
+            <IconButton icon="refresh" size={20} onPress={loadSelections} iconColor={theme.colors.onSurfaceVariant}  accessibilityLabel="refresh"/>
           </View>
 
           {/* Search by name/phone + sort (default: date, or by total) */}
@@ -1961,7 +1954,7 @@ export default function CatalogScreen() {
         <RNModal visible animationType="fade" transparent onRequestClose={() => setViewerVisible(false)}>
           <View style={styles.viewerOverlay}>
             <View style={styles.viewerHeader}>
-              <IconButton icon="close" size={28} iconColor="#fff" onPress={() => setViewerVisible(false)} />
+              <IconButton accessibilityLabel="close" icon="close" size={28} iconColor="#fff" onPress={() => setViewerVisible(false)} />
               {viewerImages.length > 1 && (
                 <Text style={styles.viewerCounter}>{viewerIndex + 1} / {viewerImages.length}</Text>
               )}
@@ -1986,7 +1979,7 @@ export default function CatalogScreen() {
                   <Pressable key={`${img}_${idx}`} onPress={() => setViewerIndex(idx)}>
                     <Image
                       source={{ uri: img }}
-                      style={[styles.viewerThumb, idx === viewerIndex && { borderColor: '#fff', borderWidth: 2 }]}
+                      style={[styles.viewerThumb, idx === viewerIndex && { borderColor: dyn('line', '#fff'), borderWidth: 2 }]}
                       contentFit="cover"
                     />
                   </Pressable>

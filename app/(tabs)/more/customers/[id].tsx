@@ -49,6 +49,7 @@ import { CustomerLayerNav } from '../../../../components/customers/CustomerLayer
 import { CustomerLinkedLayers } from '../../../../components/customers/CustomerLinkedLayers';
 import { useCustomerCalls, useCustomerLinkedItems } from '../../../../hooks/useCustomerLayers';
 import { EXTRA_LAYERS, isLinkedLayer, linkedLayerCount, type LayerKey } from '../../../../utils/customerLayers';
+import { toast } from '../../../../utils/toast';
 
 type SectionKey = 'contacts' | 'leads' | 'quotes' | 'cases' | 'invoices' | 'orders' | 'tasks';
 
@@ -247,7 +248,7 @@ export default function CustomerDetailScreen() {
             await customersApi.remove(organization, customer.id, customerActor(user));
             router.back();
           } catch (err: any) {
-            Alert.alert(t('common.error'), err?.message || t('errors.generic'));
+            toast(t('common.error'), err?.message || t('errors.generic'));
           }
         },
       },
@@ -263,7 +264,7 @@ export default function CustomerDetailScreen() {
       setNoteText('');
       setOverview((o) => (o ? { ...o, customer: { ...o.customer, activity: [...(o.customer.activity || []), entry] } } : o));
     } catch (err: any) {
-      Alert.alert(t('common.error'), err?.message || t('errors.generic'));
+      toast(t('common.error'), err?.message || t('errors.generic'));
     } finally {
       setAddingNote(false);
     }
@@ -808,7 +809,7 @@ const styles = StyleSheet.create({
   },
   badgesRow: { alignItems: 'center', gap: 8, marginTop: 6, flexWrap: 'wrap' },
   badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
-  badgeText: { fontSize: 11, fontWeight: '700' },
+  badgeText: { fontSize: 12, fontWeight: '700' },
   infoRow: { alignItems: 'center', gap: 8, paddingVertical: 5 },
   quickRow: { gap: 8, marginTop: 10 },
   quickAction: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 42, borderRadius: 12 },

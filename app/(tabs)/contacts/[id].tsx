@@ -1,4 +1,6 @@
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useNetworkStatus } from '../../../utils/network';
 import {
   View,
   StyleSheet,
@@ -42,11 +44,12 @@ import axiosInstance from '../../../services/api/axiosInstance';
 import { ENDPOINTS } from '../../../constants/api';
 import { placeSmartCall } from '../../../utils/phoneCall';
 import CallDetailPanel from '../../../components/phone-calls/CallDetailPanel';
+import { ActionBar, ActionButton } from '../../../components/ActionBar';
 import { cleanPhoneNumber } from '../../../utils/phoneNumber';
 import PhoneNumberInput from '../../../components/PhoneNumberInput';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useRTL } from '../../../hooks/useRTL';
-import { rtlRow } from '../../../hooks/useRowDirection';
+import { rtlRow, rtlStart } from '../../../hooks/useRowDirection';
 import {
   formatPhoneNumber,
   getInitials,
@@ -65,7 +68,9 @@ import ContactInternalMessages from '../../../components/ContactInternalMessages
 import AddTaskSheet from '../../../components/AddTaskSheet';
 import { CustomerLinkCard } from '../../../components/customers/CustomerLinkCard';
 import SendPaymentLinkSheet from '../../../components/SendPaymentLinkSheet';
+import { describeSaveError } from '../../../utils/errorMessages';
 import type { Contact, TimelineEvent } from '../../../types';
+import { toast } from '../../../utils/toast';
 
 type DetailTab = 'timeline' | 'internal' | 'related';
 
@@ -224,6 +229,19 @@ export default function ContactDetailScreen() {
       setFormTags(extractTags(contact.keys));
       // What's currently saved on the server — autosave only fires when the form differs from this.
       baselineRef.current = JSON.stringify({ f: { ...contact }, tags: extractTags(contact.keys) });
+      // Edits that could not be saved last time (weak network, app closed): bring them back, marked "not saved - tap to retry".
+      const draftKey = `contactDraft:${contact.organization || ''}:${contact.id || ''}`;
+      AsyncStorage.getItem(draftKey).then((raw) => {
+        if (!raw) return;
+        try {
+          const d = JSON.parse(raw);
+          if (d && d.f && JSON.stringify({ f: d.f, tags: d.tags }) !== baselineRef.current) {
+            setForm({ ...contact, ...d.f });
+            setFormTags(Array.isArray(d.tags) ? d.tags : extractTags(contact.keys));
+            setAutoSaveState('error');
+          }
+        } catch { /* a corrupt draft is ignored */ }
+      }).catch(() => {});
     }
     return () => setSelectedContact(null);
   }, [contact, setSelectedContact]);
@@ -353,7 +371,7 @@ export default function ContactDetailScreen() {
       setNoteModalVisible(false);
       fetchTimeline();
     } catch {
-      Alert.alert(t('common.error'));
+      toast(t('common.error'));
     } finally {
       setAddingNote(false);
     }
@@ -387,7 +405,7 @@ export default function ContactDetailScreen() {
       await tasksApi.complete(organization, taskId, user?.uID || user?.userId || '', user?.fullname || user?.name || 'Gambot');
       await fetchTimeline();
     } catch {
-      Alert.alert(t('common.error'));
+      toast(t('common.error'));
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [organization, user]);
@@ -518,7 +536,7 @@ export default function ContactDetailScreen() {
             if (router.canGoBack()) router.back();
             else router.replace('/(tabs)/contacts');
           } catch {
-            Alert.alert(t('common.error'), t('contacts.deleteError', 'מחיקת איש הקשר נכשלה'));
+            toast(t('common.error'), t('contacts.deleteError', 'מחיקת איש הקשר נכשלה'));
           }
         },
       },
@@ -576,8 +594,8 @@ export default function ContactDetailScreen() {
         // Pull the authoritative record back so the view reflects exactly what was saved.
         await refetchContact();
       }
-    } catch {
-      Alert.alert(t('common.error'));
+    } catch (err) {
+      toast(t('common.error'), describeSaveError(err));
     } finally {
       setSaving(false);
     }
@@ -593,16 +611,24 @@ export default function ContactDetailScreen() {
   const phoneDirty =
     !isNew && !!contact && cleanPhoneNumber(form.phoneNumber || '') !== cleanPhoneNumber(contact.phoneNumber || '');
 
+  const isBadEmail = (v?: string) => !!v && v.trim() !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+  const retryCountRef = useRef(0);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const draftKeyOf = (org: string, cid?: string) => `contactDraft:${org}:${cid || ''}`;
+  const net = useNetworkStatus();
+
   const flushAutoSave = useCallback(async (force = false) => {
     if (isNew || !organization || !contact || savingRef.current) return;
     const { form: f, formTags: tg } = latestRef.current;
     const snap = snapshotOf(f, tg);
     if (snap === baselineRef.current) return;
+    // A half-typed / malformed e-mail is never saved; the field shows the error.
+    if (isBadEmail(f.email)) return;
     const normalizedPhone = cleanPhoneNumber(f.phoneNumber || '');
     const phoneChanged = normalizedPhone !== cleanPhoneNumber(contact.phoneNumber || '');
     if (phoneChanged && !force) return;
     if (!normalizedPhone) {
-      if (force) Alert.alert(t('common.error'));
+      if (force) toast(t('common.error'));
       return;
     }
     savingRef.current = true;
@@ -613,6 +639,8 @@ export default function ContactDetailScreen() {
       const userName = user?.fullname || user?.name || 'Gambot';
       await updateContact(organization, { ...formData, id: contact.id ?? '' }, userId, userName);
       lastErrorSnapRef.current = '';
+      retryCountRef.current = 0;
+      AsyncStorage.removeItem(draftKeyOf(organization, contact.id)).catch(() => {});
       const cur = latestRef.current;
       if (snapshotOf(cur.form, cur.formTags) === snap) {
         // Nothing typed while saving: adopt the saved record (this also resets the baseline).
@@ -624,6 +652,13 @@ export default function ContactDetailScreen() {
     } catch {
       lastErrorSnapRef.current = snap;
       setAutoSaveState('error');
+      // Keep what the user typed on the device, and try again by itself (4s, 12s, 30s) - a weak network is the usual cause.
+      AsyncStorage.setItem(draftKeyOf(organization, contact.id), JSON.stringify({ f: f, tags: tg })).catch(() => {});
+      if (retryCountRef.current < 3) {
+        const delay = [4000, 12000, 30000][retryCountRef.current++];
+        if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = setTimeout(() => { lastErrorSnapRef.current = ''; flushRef.current(false); }, delay);
+      }
     } finally {
       savingRef.current = false;
     }
@@ -640,8 +675,14 @@ export default function ContactDetailScreen() {
     return () => clearTimeout(timer);
   }, [form, formTags, contact, organization, isNew, flushAutoSave, autoSaveState]);
 
-  // Leaving the screen with unsaved edits: save them.
-  useEffect(() => () => { flushRef.current(false); }, []);
+  // The connection came back while an edit is waiting: retry now.
+  useEffect(() => {
+    if (net.online && autoSaveState === 'error') { retryCountRef.current = 0; lastErrorSnapRef.current = ''; flushRef.current(false); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [net.online]);
+
+  // Leaving the screen with unsaved edits: save them (a failure keeps a draft on the device, see flushAutoSave).
+  useEffect(() => () => { if (retryTimerRef.current) clearTimeout(retryTimerRef.current); flushRef.current(false); }, []);
 
   const updateField = useCallback(
     (field: keyof Contact, value: string) => {
@@ -676,7 +717,7 @@ export default function ContactDetailScreen() {
         if (res && res.Success === false) throw new Error(res?.Message || 'update failed');
       } catch {
         setCoOwners(prev);
-        Alert.alert(t('common.error'));
+        toast(t('common.error'));
       } finally {
         setCoOwnersSaving(false);
       }
@@ -745,7 +786,7 @@ export default function ContactDetailScreen() {
         });
         setConsentModalVisible(false);
       } catch {
-        Alert.alert(t('common.error'));
+        toast(t('common.error'));
       } finally {
         setFlagSaving(false);
       }
@@ -775,7 +816,7 @@ export default function ContactDetailScreen() {
       try {
         await persistContactFlags({ consent: false, consentSource: null, consentDate: null, consentText: null, consentType: null });
       } catch {
-        Alert.alert(t('common.error'));
+        toast(t('common.error'));
       } finally {
         setFlagSaving(false);
       }
@@ -806,7 +847,7 @@ export default function ContactDetailScreen() {
             };
         await persistContactFlags(patch);
       } catch {
-        Alert.alert(t('common.error'));
+        toast(t('common.error'));
       } finally {
         setFlagSaving(false);
       }
@@ -883,7 +924,7 @@ export default function ContactDetailScreen() {
                     flexDirection,
                     alignItems: 'center',
                     gap: 8,
-                    backgroundColor: '#FEF3C7',
+                    backgroundColor: theme.dark ? '#38352c' : '#FEF3C7',
                     borderColor: '#F59E0B',
                     borderWidth: 1,
                     borderRadius: 10,
@@ -908,6 +949,7 @@ export default function ContactDetailScreen() {
                 writingDirection={writingDirection}
                 keyboardType="email-address"
                 autoCapitalize="none"
+                errorText={isBadEmail(form.email) ? t('common.invalidEmail', { defaultValue: isRTL ? 'כתובת אימייל לא תקינה - לא נשמר' : 'Invalid email - not saved' }) : undefined}
               />
               {/* Owner — transfer ownership via user picker (mirrors web) */}
               <View style={styles.formField}>
@@ -1135,7 +1177,7 @@ export default function ContactDetailScreen() {
             visible={menuVisible}
             onDismiss={() => setMenuVisible(false)}
             anchor={
-              <IconButton
+              <IconButton accessibilityLabel="dots vertical"
                 icon="dots-vertical"
                 iconColor={theme.custom.headerText}
                 size={24}
@@ -1219,7 +1261,7 @@ export default function ContactDetailScreen() {
             const chips: React.ReactNode[] = [];
             if (c?.isSpam) {
               chips.push(
-                <Chip key="spam" compact icon="shield-alert" style={{ backgroundColor: '#FEE2E2' }} textStyle={{ color: '#DC2626', fontWeight: '700', fontSize: 12 }}>
+                <Chip key="spam" compact icon="shield-alert" style={{ backgroundColor: theme.dark ? '#383232' : '#FEE2E2' }} textStyle={{ color: '#DC2626', fontWeight: '700', fontSize: 12 }}>
                   {t('contacts.possibleSpam', 'ספאם')}
                 </Chip>,
               );
@@ -1227,13 +1269,13 @@ export default function ContactDetailScreen() {
             if (c?.consent === true) {
               const srcLabel = c?.consentSource ? ` · ${c.consentSource}` : '';
               chips.push(
-                <Chip key="consent-yes" compact icon="check-decagram" style={{ backgroundColor: '#DCFCE7' }} textStyle={{ color: '#16A34A', fontWeight: '700', fontSize: 12 }}>
+                <Chip key="consent-yes" compact icon="check-decagram" style={{ backgroundColor: theme.dark ? '#303733' : '#DCFCE7' }} textStyle={{ color: '#16A34A', fontWeight: '700', fontSize: 12 }}>
                   {t('contacts.consentAgreed', 'הסכים')}{srcLabel}
                 </Chip>,
               );
             } else if (c?.consent === false) {
               chips.push(
-                <Chip key="consent-no" compact icon="cancel" style={{ backgroundColor: '#FEF3C7' }} textStyle={{ color: '#D97706', fontWeight: '700', fontSize: 12 }}>
+                <Chip key="consent-no" compact icon="cancel" style={{ backgroundColor: theme.dark ? '#38352c' : '#FEF3C7' }} textStyle={{ color: '#D97706', fontWeight: '700', fontSize: 12 }}>
                   {t('contacts.consentNotAgreed', 'לא הסכים')}
                 </Chip>,
               );
@@ -1247,7 +1289,7 @@ export default function ContactDetailScreen() {
         </View>
 
         {!isNew ? (
-          <View style={[styles.actionsRow, { flexDirection }]}>
+          <ActionBar>
             <ActionButton
               icon="phone"
               label={t('contacts.makeCall')}
@@ -1278,12 +1320,12 @@ export default function ContactDetailScreen() {
             />
             <ActionButton
               icon="lightning-bolt"
-              label={t('chats.quickActions', 'פעולות מהירות')}
+              label={t('chats.quickActionsShort', 'פעולות')}
               color="#2563eb"
               bg="#DBEAFE"
               onPress={() => setQuickActionsVisible(true)}
             />
-          </View>
+          </ActionBar>
         ) : null}
 
         {/* Customers module: "convert to customer", or the customer this contact already belongs to */}
@@ -1731,7 +1773,7 @@ export default function ContactDetailScreen() {
               <Text variant="titleMedium" style={{ fontWeight: '700', color: theme.colors.onSurface, flex: 1, textAlign }}>
                 {t('chats.quickActions', 'פעולות מהירות')}
               </Text>
-              <IconButton icon="close" size={20} onPress={() => setQuickActionsVisible(false)} />
+              <IconButton accessibilityLabel="close" icon="close" size={20} onPress={() => setQuickActionsVisible(false)} />
             </View>
             <View style={styles.quickGrid}>
               {(() => {
@@ -1794,31 +1836,6 @@ export default function ContactDetailScreen() {
   );
 }
 
-function ActionButton({
-  icon,
-  label,
-  color,
-  bg,
-  onPress,
-}: {
-  icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
-  label: string;
-  color: string;
-  bg: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable style={styles.actionBtn} onPress={onPress}>
-      <View style={[styles.actionBtnCircle, { backgroundColor: bg }]}>
-        <MaterialCommunityIcons name={icon} size={22} color={color} />
-      </View>
-      <Text variant="labelSmall" style={{ color, marginTop: 4, fontWeight: '500', textAlign: 'center' }} numberOfLines={2}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 function InfoRow({
   icon,
   label,
@@ -1864,6 +1881,7 @@ function FormField({
   multiline,
   keyboardType,
   autoCapitalize,
+  errorText,
 }: {
   label: string;
   value: string;
@@ -1874,23 +1892,28 @@ function FormField({
   multiline?: boolean;
   keyboardType?: TextInput['props']['keyboardType'];
   autoCapitalize?: TextInput['props']['autoCapitalize'];
+  errorText?: string;
 }) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.formField}>
-      <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 6 }}>
+      <Text variant="labelMedium" style={{ color: focused ? theme.colors.primary : theme.colors.onSurfaceVariant, marginBottom: 6, fontWeight: '600', fontSize: 13 }}>
         {label}
       </Text>
       <TextInput
         value={value}
         onChangeText={onChangeText}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         style={[
           styles.formInput,
           {
-            backgroundColor: theme.custom.inputBackground,
+            backgroundColor: theme.colors.surface,
             color: theme.colors.onSurface,
             textAlign,
             writingDirection,
-            borderColor: theme.colors.outline,
+            borderColor: errorText ? theme.colors.error : focused ? theme.colors.primary : theme.colors.outline,
+            borderWidth: focused ? 1.5 : 1,
           },
           multiline && { height: 100, textAlignVertical: 'top' },
         ]}
@@ -1898,7 +1921,14 @@ function FormField({
         multiline={multiline}
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
+        returnKeyType={multiline ? 'default' : 'next'}
+        blurOnSubmit={!multiline}
       />
+      {errorText ? (
+        <Text variant="labelSmall" style={{ color: theme.colors.error, marginTop: 4, textAlign }}>
+          {errorText}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -2085,13 +2115,13 @@ function TimelineSection({
             <View style={[styles.timelineDot, { backgroundColor: config.color }]}>
               <MaterialCommunityIcons name={config.icon as any} size={12} color="#FFF" />
             </View>
-            <View style={[styles.timelineBody, { alignItems: isRTL ? 'flex-end' : 'flex-start' }]}>
+            <View style={[styles.timelineBody, { alignItems: rtlStart(isRTL) }]}>
               <View style={{ flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 6, width: '100%' }}>
                 <Text variant="labelSmall" style={{ color: config.color, fontWeight: '600', textTransform: 'capitalize', textAlign: isRTL ? 'right' : 'left' }}>
                   {type.replace(/_/g, ' ')}
                 </Text>
                 {crossLabel ? (
-                  <Text variant="labelSmall" style={{ color: '#9C27B0', fontWeight: '500', fontSize: 10 }}>
+                  <Text variant="labelSmall" style={{ color: '#9C27B0', fontWeight: '500', fontSize: 12 }}>
                     {crossLabel}
                   </Text>
                 ) : null}
@@ -2694,7 +2724,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   timelineFilterLabel: { fontSize: 12, fontWeight: '600' as const },
-  timelineFilterCount: { fontSize: 10, fontWeight: '500' as const, marginStart: 2 },
+  timelineFilterCount: { fontSize: 12, fontWeight: '500' as const, marginStart: 2 },
   noteOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',

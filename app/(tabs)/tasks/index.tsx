@@ -40,6 +40,8 @@ import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useRTL } from '../../../hooks/useRTL';
 import { useWindowedList } from '../../../hooks/useWindowedList';
 import { ListPaginationFooter } from '../../../components/ListPaginationFooter';
+import OfflineBanner from '../../../components/OfflineBanner';
+import ListSkeleton from '../../../components/ListSkeleton';
 import { tasksApi } from '../../../services/api/tasks';
 import { usersApi } from '../../../services/api/users';
 import { leadsApi } from '../../../services/api/leads';
@@ -853,15 +855,16 @@ export default function TasksMoreScreen() {
 
   if (loading && tasks.length === 0) {
     return (
-      <View style={[styles.centered, { backgroundColor: theme.colors.background }]}>
-        <ActivityIndicator size="large" color={BRAND_COLOR} />
+      <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+        <OfflineBanner />
+        <ListSkeleton />
       </View>
     );
   }
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <Appbar.Header style={{ backgroundColor: BRAND_COLOR }} mode="center-aligned">
+      <Appbar.Header style={{ backgroundColor: theme.custom.headerBackground }} mode="center-aligned">
         <Appbar.Content title={t('tasks.title')} titleStyle={{ color: '#FFF', fontWeight: '700', fontSize: 18 }} />
         <Appbar.Action
           icon={selectionMode ? 'close' : 'checkbox-multiple-marked-outline'}
@@ -874,6 +877,7 @@ export default function TasksMoreScreen() {
           onPress={() => { setSearchVisible(!searchVisible); if (searchVisible) setSearchQuery(''); }}
         />
       </Appbar.Header>
+      <OfflineBanner />
 
       {searchVisible && (
         <View style={{ paddingHorizontal: 14, paddingVertical: 8, backgroundColor: theme.colors.surface }}>
@@ -1358,7 +1362,7 @@ export default function TasksMoreScreen() {
             <Text variant="titleMedium" style={{ color: theme.colors.onSurface, fontWeight: '700', flex: 1, textAlign }}>
               {t('tasks.selectLead', 'בחר ליד')}
             </Text>
-            <IconButton icon="close" size={20} onPress={() => { setLeadPickerVisible(false); setLeadSearch(''); }} />
+            <IconButton accessibilityLabel="close" icon="close" size={20} onPress={() => { setLeadPickerVisible(false); setLeadSearch(''); }} />
           </View>
           <Searchbar
             placeholder={t('common.search')}
@@ -1491,7 +1495,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   statusChipText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     lineHeight: 16,
   },

@@ -20,3 +20,11 @@ export function useRowDirection(): 'row' | 'row-reverse' {
 export function rtlRow(isRTL: boolean): 'row' | 'row-reverse' {
   return I18nManager.isRTL ? 'row' : isRTL ? 'row-reverse' : 'row';
 }
+
+/**
+ * Cross-axis alignment for "the start side" (right in Hebrew, left in English) - for alignSelf / alignItems.
+ * With native RTL 'flex-start' already IS the right edge, so only use 'flex-end' when the layout is not natively RTL.
+ */
+export function rtlStart(isRTL: boolean): 'flex-start' | 'flex-end' {
+  return I18nManager.isRTL ? 'flex-start' : isRTL ? 'flex-end' : 'flex-start';
+}

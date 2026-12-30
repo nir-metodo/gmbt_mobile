@@ -6,6 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { mediaApi } from '../../services/api/media';
 import type { MediaFile, QuickMessageMedia } from '../../types';
+import { rtlRow } from '../../hooks/useRowDirection';
 
 // ── WhatsApp Cloud API media limits (what Meta accepts when the message is sent) ──
 const MB = 1024 * 1024;
@@ -175,7 +176,7 @@ export const QuickMessageMediaField: React.FC<Props> = ({ organization, userId, 
       </Text>
 
       {has ? (
-        <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, padding: 10, borderWidth: 1, borderColor: theme.colors.outline, borderRadius: 8 }}>
+        <View style={{ flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 8, padding: 10, borderWidth: 1, borderColor: theme.colors.outline, borderRadius: 8 }}>
           <MaterialCommunityIcons name={ICONS[kind] as any} size={22} color={theme.colors.primary} />
           <View style={{ flex: 1 }}>
             <Text variant="bodyMedium" numberOfLines={1} style={{ color: theme.colors.onSurface, textAlign: align }}>
@@ -191,7 +192,7 @@ export const QuickMessageMediaField: React.FC<Props> = ({ organization, userId, 
         </View>
       ) : null}
 
-      <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 6 }}>
+      <View style={{ flexDirection: rtlRow(isRTL), flexWrap: 'wrap', gap: 6 }}>
         <Button compact mode="outlined" icon="folder-image" disabled={busy} onPress={() => setLibOpen(true)}>
           {has ? (isRTL ? 'החלף מהמדיה' : 'Change (library)') : (isRTL ? 'בחר מהמדיה' : 'From media library')}
         </Button>
@@ -217,7 +218,7 @@ export const QuickMessageMediaField: React.FC<Props> = ({ organization, userId, 
       <Modal visible={libOpen} transparent animationType="slide" onRequestClose={() => setLibOpen(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
           <View style={{ backgroundColor: theme.colors.surface, borderTopLeftRadius: 16, borderTopRightRadius: 16, maxHeight: '80%', minHeight: '50%', paddingBottom: 12 }}>
-            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14 }}>
+            <View style={{ flexDirection: rtlRow(isRTL), alignItems: 'center', justifyContent: 'space-between', padding: 14 }}>
               <Text variant="titleMedium" style={{ color: theme.colors.onSurface, fontWeight: '700' }}>
                 {isRTL ? 'בחירה מספריית המדיה' : 'Choose from media library'}
               </Text>
@@ -248,7 +249,7 @@ export const QuickMessageMediaField: React.FC<Props> = ({ organization, userId, 
                   return (
                     <Pressable
                       onPress={() => chooseFromLibrary(item)}
-                      style={({ pressed }) => [{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10 }, pressed && { backgroundColor: theme.colors.surfaceVariant }]}
+                      style={({ pressed }) => [{ flexDirection: rtlRow(isRTL), alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10 }, pressed && { backgroundColor: theme.colors.surfaceVariant }]}
                     >
                       <MaterialCommunityIcons name={ICONS[k] as any} size={22} color={theme.colors.primary} />
                       <View style={{ flex: 1 }}>

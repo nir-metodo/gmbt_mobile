@@ -249,7 +249,7 @@ export default function DashboardDetailScreen() {
               )
             ) : null}
             {caseTab === 'users' && isAdmin && (d.byOwner || []).length > 0 ? (
-              <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant, marginTop: 6 }}>
+              <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, marginTop: 6 }}>
                 {t('dashboard.userColsHint', 'פתוחות · נוצרו · נסגרו · חריגות')}
               </Text>
             ) : null}

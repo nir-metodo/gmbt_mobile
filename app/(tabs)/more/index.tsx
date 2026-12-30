@@ -166,7 +166,7 @@ export default function MoreScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <Appbar.Header style={{ backgroundColor: BRAND_COLOR }} mode="center-aligned">
+      <Appbar.Header style={{ backgroundColor: theme.custom.headerBackground }} mode="center-aligned">
         <Appbar.Content title={t('more.title')} titleStyle={styles.headerTitle} />
         {/* Quick create: the two things you create from anywhere without opening a list first. */}
         <Menu
@@ -373,7 +373,7 @@ const styles = StyleSheet.create({
   },
   missedBadgeText: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   iconCircle: {

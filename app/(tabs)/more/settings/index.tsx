@@ -35,6 +35,7 @@ import { RINGTONES, getRingtone } from '../../../../utils/ringtones';
 import { CallUi } from '../../../../modules/call-ui';
 import { CallEvents } from '../../../../modules/call-events';
 import { getCallReadiness, enableIncomingCalls, type CallReadiness } from '../../../../services/callReadiness';
+import { toast } from '../../../../utils/toast';
 
 const BRAND_COLOR = '#2e6155';
 
@@ -193,7 +194,7 @@ export default function SettingsScreen() {
       setIosCalls(r);
       const title = t('phoneCalls.incomingWhenClosed', 'שיחות נכנסות כשהאפליקציה סגורה');
       if (r.ready) {
-        Alert.alert(title, isRTL ? 'הכול פעיל. שיחה נכנסת תצלצל גם כשהאפליקציה סגורה והמסך נעול.' : 'Everything is on. Incoming calls ring even when the app is closed and the screen is locked.');
+        toast(title, isRTL ? 'הכול פעיל. שיחה נכנסת תצלצל גם כשהאפליקציה סגורה והמסך נעול.' : 'Everything is on. Incoming calls ring even when the app is closed and the screen is locked.');
         return;
       }
       const missing: string[] = [];
@@ -295,7 +296,7 @@ export default function SettingsScreen() {
   const handlePhoneDialogSave = useCallback(async () => {
     const digits = phoneInput.replace(/[^\d+]/g, '');
     if (digits.length < 7) {
-      Alert.alert(t('common.error', 'Error'), isRTL ? 'מספר טלפון לא תקין' : 'Invalid phone number');
+      toast(t('common.error', 'Error'), isRTL ? 'מספר טלפון לא תקין' : 'Invalid phone number');
       return;
     }
     const org = user?.organization || '';
@@ -306,7 +307,7 @@ export default function SettingsScreen() {
         ? await settings.setMyOutboundCallerId(org, 'mobile', digits)
         : await settings.setMyMobileRinging(org, phoneDialogAction === 'ring' ? true : !!settings.myExtension?.ringMobile, digits);
       if (!res.ok) {
-        Alert.alert(t('common.error', 'Error'), t('settings.ringMobileFailed', isRTL ? 'לא ניתן לעדכן. ודאו שיש לכם שלוחה פעילה בארגון.' : 'Could not update. Make sure you have an active extension in the organization.'));
+        toast(t('common.error', 'Error'), t('settings.ringMobileFailed', isRTL ? 'לא ניתן לעדכן. ודאו שיש לכם שלוחה פעילה בארגון.' : 'Could not update. Make sure you have an active extension in the organization.'));
         return;
       }
       setPhoneDialogVisible(false);
@@ -321,7 +322,7 @@ export default function SettingsScreen() {
       return;
     }
     const res = await settings.setMyMobileRinging(user?.organization || '', value, myPhone);
-    if (!res.ok) Alert.alert(t('common.error', 'Error'), t('settings.ringMobileFailed', isRTL ? 'לא ניתן לעדכן. ודאו שיש לכם שלוחה פעילה בארגון.' : 'Could not update. Make sure you have an active extension in the organization.'));
+    if (!res.ok) toast(t('common.error', 'Error'), t('settings.ringMobileFailed', isRTL ? 'לא ניתן לעדכן. ודאו שיש לכם שלוחה פעילה בארגון.' : 'Could not update. Make sure you have an active extension in the organization.'));
   }, [settings, user, t, isRTL, myPhone, openPhoneDialog]);
 
   // Which number the CUSTOMER sees on outgoing calls: the user's own mobile or the organization's number (own extension only).
@@ -331,7 +332,7 @@ export default function SettingsScreen() {
       return;
     }
     const res = await settings.setMyOutboundCallerId(user?.organization || '', useMobile ? 'mobile' : 'did', myPhone);
-    if (!res.ok) Alert.alert(t('common.error', 'Error'), t('settings.ringMobileFailed', isRTL ? 'לא ניתן לעדכן. ודאו שיש לכם שלוחה פעילה בארגון.' : 'Could not update. Make sure you have an active extension in the organization.'));
+    if (!res.ok) toast(t('common.error', 'Error'), t('settings.ringMobileFailed', isRTL ? 'לא ניתן לעדכן. ודאו שיש לכם שלוחה פעילה בארגון.' : 'Could not update. Make sure you have an active extension in the organization.'));
   }, [settings, user, t, isRTL, myPhone, openPhoneDialog]);
 
   const handleCallAlertVibrate = useCallback((value: boolean) => {
@@ -373,7 +374,7 @@ export default function SettingsScreen() {
   return (
     <View style={[s.container, { backgroundColor: theme.colors.background }]}>
       {/* Header */}
-      <Appbar.Header style={{ backgroundColor: BRAND_COLOR }} mode="center-aligned">
+      <Appbar.Header style={{ backgroundColor: theme.custom.headerBackground }} mode="center-aligned">
         <Appbar.BackAction onPress={() => router.back()} color="#FFF" />
         <Appbar.Content title={t('settings.title')} titleStyle={s.headerTitle} />
       </Appbar.Header>

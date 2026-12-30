@@ -5,6 +5,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useRTL } from '../../../hooks/useRTL';
 import type { TemplateInfo } from './campaignUtils';
+import { dyn } from '../../../utils/dynColor';
 
 interface Props {
   info: TemplateInfo;
@@ -89,12 +90,12 @@ const styles = StyleSheet.create({
   media: { width: '100%', height: 150, borderRadius: 8 },
   mediaPlaceholder: { alignItems: 'center', justifyContent: 'center', gap: 4 },
   mediaHint: { fontSize: 12, color: 'rgba(0,0,0,0.5)' },
-  headerText: { fontSize: 15, fontWeight: '700', color: '#111' },
-  body: { fontSize: 14, lineHeight: 20, color: '#111' },
+  headerText: { fontSize: 15, fontWeight: '700', get color() { return dyn('text', '#111'); } },
+  body: { fontSize: 14, lineHeight: 20, get color() { return dyn('text', '#111'); } },
   footer: { fontSize: 12, color: 'rgba(0,0,0,0.5)' },
   buttons: { marginTop: 6, gap: 4 },
   button: { borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', gap: 2 },
   buttonRow: { alignItems: 'center', justifyContent: 'center', gap: 6 },
-  buttonUrl: { fontSize: 11, writingDirection: 'ltr', textAlign: 'center' },
+  buttonUrl: { fontSize: 12, writingDirection: 'ltr', textAlign: 'center' },
   buttonText: { color: '#0a7cff', fontSize: 14, fontWeight: '600' },
 });

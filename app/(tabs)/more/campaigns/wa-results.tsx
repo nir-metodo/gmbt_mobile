@@ -231,7 +231,7 @@ export default function WaResultsScreen() {
                   <Tile label={he ? 'נקראו' : 'Read'} value={totals.read} color="#2563eb" icon="eye-outline" />
                   <Tile label={he ? 'נכשלו' : 'Failed'} value={totals.failed} color="#dc2626" icon="alert-circle-outline" />
                 </View>
-                <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11, textAlign }}>
+                <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12, textAlign }}>
                   {he
                     ? `${runs.length} ריצות · ${totals.contacts} נמענים`
                     : `${runs.length} run${runs.length === 1 ? '' : 's'} · ${totals.contacts} recipients`}
@@ -241,7 +241,7 @@ export default function WaResultsScreen() {
                 </Text>
                 {/* Same non-overlapping breakdown the web shows: sent = not-yet-delivered + delivered-not-read + read */}
                 {totals.sent > 0 && (
-                  <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11, textAlign }}>
+                  <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12, textAlign }}>
                     {he
                       ? `"נמסרו" כולל את מי שגם נקרא, ו"נשלחו" כולל את שניהם. בחלוקה ללא חפיפה: ${totals.sent} נשלחו = ${Math.max(0, totals.sent - totals.delivered)} עדיין לא נמסרו + ${Math.max(0, totals.delivered - totals.read)} נמסרו ולא נקראו + ${totals.read} נקראו.`
                       : `"Delivered" includes those who also read, and "Sent" includes both. Without overlap: ${totals.sent} sent = ${Math.max(0, totals.sent - totals.delivered)} not yet delivered + ${Math.max(0, totals.delivered - totals.read)} delivered, unread + ${totals.read} read.`}
@@ -270,7 +270,7 @@ export default function WaResultsScreen() {
                     </View>
                   ))
                 : null}
-              <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 10, textAlign }}>
+              <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12, textAlign }}>
                 {he ? 'כל הלחיצות על התבנית (כל הקמפיינים שמשתמשים בה).' : 'All clicks on this template (across every campaign using it).'}
               </Text>
             </View>
@@ -308,7 +308,7 @@ export default function WaResultsScreen() {
                     <Text style={{ color: theme.colors.onSurface, fontWeight: '700', textAlign }}>
                       {formatWhen(r.RunsAt, he) || (he ? 'ריצה' : 'Run')}
                     </Text>
-                    <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11, textAlign }}>
+                    <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12, textAlign }}>
                       {[
                         r.RunsByName,
                         r.BulkStart != null && r.BulkEnd != null ? `${r.BulkStart}–${r.BulkEnd}` : '',
@@ -324,7 +324,7 @@ export default function WaResultsScreen() {
                       { backgroundColor: withAlpha(inProc ? '#2563eb' : r.Error ? '#dc2626' : '#16a34a', 0.12) },
                     ]}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: inProc ? '#2563eb' : r.Error ? '#dc2626' : '#16a34a' }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: inProc ? '#2563eb' : r.Error ? '#dc2626' : '#16a34a' }}>
                       {inProc ? (he ? 'בתהליך' : 'In progress') : r.Error ? (he ? 'שגיאה' : 'Error') : he ? 'הסתיים' : 'Finished'}
                     </Text>
                   </View>
@@ -368,14 +368,14 @@ export default function WaResultsScreen() {
                           <View key={`${rd.PhoneNumber}-${i}`} style={{ gap: 1 }}>
                             <Text style={{ color: theme.colors.onSurface, fontSize: 12, textAlign }}>{rd.PhoneNumber}</Text>
                             {rd.errorMessage ? (
-                              <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11, textAlign }} numberOfLines={2}>
+                              <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12, textAlign }} numberOfLines={2}>
                                 {String(rd.errorMessage)}
                               </Text>
                             ) : null}
                           </View>
                         ))}
                         {failedRows.length > FAILED_ROWS_LIMIT && (
-                          <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11, textAlign }}>
+                          <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12, textAlign }}>
                             {he
                               ? `ועוד ${failedRows.length - FAILED_ROWS_LIMIT}… (הרשימה המלאה באתר)`
                               : `and ${failedRows.length - FAILED_ROWS_LIMIT} more… (full list on the web app)`}
@@ -423,9 +423,9 @@ const styles = StyleSheet.create({
   tiles: { gap: 8 },
   tile: { flex: 1, borderRadius: 10, paddingVertical: 10, alignItems: 'center', gap: 2 },
   tileValue: { fontSize: 18, fontWeight: '800' },
-  tileLabel: { fontSize: 10 },
+  tileLabel: { fontSize: 12 },
   barHead: { justifyContent: 'space-between' },
-  barLabel: { fontSize: 11 },
+  barLabel: { fontSize: 12 },
   barTrack: { height: 6, borderRadius: 3, overflow: 'hidden' },
   barFill: { height: 6, borderRadius: 3 },
   empty: { alignItems: 'center', paddingTop: 50, gap: 10, paddingHorizontal: 24 },

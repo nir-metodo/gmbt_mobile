@@ -172,7 +172,7 @@ export default function TemplatesPanel({ org, from, to, refreshKey }: Props) {
         body()
       )}
       {!loading && from === null ? (
-        <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant, textAlign: 'center', marginTop: 4 }}>{t('reports.allTimeNote', 'מוצגים נתוני כל הזמן')}</Text>
+        <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, textAlign: 'center', marginTop: 4 }}>{t('reports.allTimeNote', 'מוצגים נתוני כל הזמן')}</Text>
       ) : null}
     </View>
   );

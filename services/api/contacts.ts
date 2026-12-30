@@ -1,5 +1,6 @@
 import axiosInstance from './axiosInstance';
 import { ENDPOINTS } from '../../constants/api';
+import { assertSuccess } from './responseGuard';
 import type { Contact } from '../../types';
 
 // Saved contact views are stored server-side (Firestore `Organization/{org}/ContactViews`) and are
@@ -215,7 +216,7 @@ export const contactsApi = {
         userName: userName || 'Gambot',
       },
     });
-    return response.data;
+    return assertSuccess(response.data);
   },
 
   async update(
@@ -235,7 +236,7 @@ export const contactsApi = {
         userName: userName || 'Gambot',
       },
     });
-    return response.data;
+    return assertSuccess(response.data);
   },
 
   async delete(organization: string, contactId: string): Promise<any> {

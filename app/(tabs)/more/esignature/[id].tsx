@@ -36,6 +36,8 @@ import type { ESignatureDocument, ESignatureSigner } from '../../../../types';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
 import { HeaderMenu } from '../../../../components/HeaderMenu';
 import { PrimaryActionBar } from '../../../../components/PrimaryActionBar';
+import { dyn } from '../../../../utils/dynColor';
+import { toast } from '../../../../utils/toast';
 
 const STATUS_COLORS: Record<string, string> = {
   pending: '#FF9800',
@@ -118,7 +120,7 @@ export default function ESignatureDetailScreen() {
   const handleCopyLink = useCallback(async (url: string) => {
     try {
       await Clipboard.setStringAsync(url);
-      Alert.alert(t('common.success'), t('esignature.linkCopied'));
+      toast(t('common.success'), t('esignature.linkCopied'));
     } catch {
       await Share.share({ message: url });
     }
@@ -160,7 +162,7 @@ export default function ESignatureDetailScreen() {
     try {
       await viewPdf(url, document?.documentName || document?.title);
     } catch {
-      Alert.alert(t('common.error'), t('errors.generic'));
+      toast(t('common.error'), t('errors.generic'));
     }
   }, [document, t]);
 
@@ -170,7 +172,7 @@ export default function ESignatureDetailScreen() {
     try {
       await viewPdf(url, document?.documentName || document?.title);
     } catch {
-      Alert.alert(t('common.error'), t('errors.generic'));
+      toast(t('common.error'), t('errors.generic'));
     }
   }, [document, t]);
 
@@ -184,7 +186,7 @@ export default function ESignatureDetailScreen() {
     ).filter((s) => s.status !== 'signed');
     const targets = pending.filter((s) => s.signerPhone && getSigningUrl(s));
     if (targets.length === 0) {
-      Alert.alert(t('common.error'), 'אין חותם שממתין לחתימה עם מספר טלפון');
+      toast(t('common.error'), 'אין חותם שממתין לחתימה עם מספר טלפון');
       return;
     }
     const docName = document.documentName || document.title || '';
@@ -219,7 +221,7 @@ export default function ESignatureDetailScreen() {
               }
             }
             setActionLoading(null);
-            if (sent === targets.length) Alert.alert(t('common.success'), t('esignature.reminderSent'));
+            if (sent === targets.length) toast(t('common.success'), t('esignature.reminderSent'));
             else Alert.alert(t('common.error'), `${sent > 0 ? `נשלחה תזכורת ל-${sent} מתוך ${targets.length}. ` : ''}${lastError}`);
           },
         },
@@ -244,7 +246,7 @@ export default function ESignatureDetailScreen() {
               if (router.canGoBack()) router.back();
               else router.replace('/(tabs)/more/esignature');
             } catch (err: any) {
-              Alert.alert(t('common.error'), err.message || t('errors.generic'));
+              toast(t('common.error'), err.message || t('errors.generic'));
             } finally {
               setActionLoading(null);
             }
@@ -271,7 +273,7 @@ export default function ESignatureDetailScreen() {
               if (router.canGoBack()) router.back();
               else router.replace('/(tabs)/more/esignature');
             } catch (err: any) {
-              Alert.alert(t('common.error'), err.message || t('errors.generic'));
+              toast(t('common.error'), err.message || t('errors.generic'));
             } finally {
               setActionLoading(null);
             }
@@ -468,7 +470,7 @@ export default function ESignatureDetailScreen() {
                         </Text>
                         <Chip
                           compact
-                          textStyle={{ fontSize: 10, fontWeight: '600', color: signerStatusColor }}
+                          textStyle={{ fontSize: 12, fontWeight: '600', color: signerStatusColor }}
                           style={{ height: 22, backgroundColor: `${signerStatusColor}18` }}
                         >
                           {t(`esignature.signer_${signer.status}`)}
@@ -704,7 +706,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: borderRadius.md,
     overflow: 'hidden',
-    backgroundColor: '#FFFFFF',
+    get backgroundColor() { return dyn('bg', '#FFFFFF'); },
     marginStart: 52,
   },
   signatureImage: {

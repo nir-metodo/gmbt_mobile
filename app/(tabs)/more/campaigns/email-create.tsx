@@ -42,6 +42,7 @@ import {
   formatDateTime,
   parseRunAt,
 } from '../../../../components/campaigns/email/emailCampaignHelpers';
+import { toast } from '../../../../utils/toast';
 
 const connLabel = (c: Connection) => `${c.provider === 'google' ? 'Google' : 'Microsoft'} — ${c.email || c.name || c.id}`;
 
@@ -286,7 +287,7 @@ export default function EmailCampaignFormScreen() {
       setCampaignId(savedId);
       return savedId;
     } catch (e: any) {
-      Alert.alert(he ? 'שגיאה בשמירה' : 'Save failed', errorMessage(e));
+      toast(he ? 'שגיאה בשמירה' : 'Save failed', errorMessage(e));
       return null;
     } finally {
       setSaving(false);

@@ -17,6 +17,7 @@ import {
   type CustomerStatus,
   type CustomerType,
 } from '../../services/api/customers';
+import { toast } from '../../utils/toast';
 
 export const CUSTOMER_COLOR = '#0D9488';
 
@@ -136,13 +137,17 @@ export function CustomerFormModal({ visible, onDismiss, organization, user, cust
 
   const save = async (allowDuplicate = false) => {
     if (!name.trim()) {
-      Alert.alert(t('common.error'), t('customers.nameRequired'));
+      toast(t('common.error'), t('customers.nameRequired'));
+      return;
+    }
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      toast(t('common.error'), t('common.invalidEmail', { defaultValue: 'כתובת אימייל לא תקינה' }));
       return;
     }
     for (const s of sections) {
       for (const [key, f] of getOrderedFields(s)) {
         if (f.required && f.showOnForm !== false && f.type !== 'boolean' && isBlank(customFields[key])) {
-          Alert.alert(t('common.error'), t('customers.fieldRequired', { field: getFieldLabel(f, lang) || key }));
+          toast(t('common.error'), t('customers.fieldRequired', { field: getFieldLabel(f, lang) || key }));
           return;
         }
       }
@@ -209,7 +214,7 @@ export function CustomerFormModal({ visible, onDismiss, organization, user, cust
           ],
         );
       } else {
-        Alert.alert(t('common.error'), err?.message || t('customers.saveFailed'));
+        toast(t('common.error'), err?.message || t('customers.saveFailed'));
       }
     } finally {
       setSaving(false);

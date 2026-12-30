@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { wrapEmailHtml } from './emailCampaignHelpers';
+import { dyn } from '../../../utils/dynColor';
 
 interface Props {
   html: string;
@@ -36,6 +37,6 @@ export default function EmailHtmlPreview({ html, rtl = false, height = 380, styl
 }
 
 const styles = StyleSheet.create({
-  wrap: { backgroundColor: '#ffffff', borderRadius: 10, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: '#cbd5e1' },
-  web: { flex: 1, backgroundColor: '#ffffff' },
+  wrap: { get backgroundColor() { return dyn('bg', '#ffffff'); }, borderRadius: 10, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, get borderColor() { return dyn('line', '#cbd5e1'); } },
+  web: { flex: 1, get backgroundColor() { return dyn('bg', '#ffffff'); } },
 });

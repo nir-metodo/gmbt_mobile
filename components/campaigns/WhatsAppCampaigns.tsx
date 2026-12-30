@@ -374,7 +374,7 @@ const styles = StyleSheet.create({
   search: { borderRadius: 12, height: 44 },
   chips: { paddingHorizontal: 12, paddingVertical: 10, gap: 8 },
   chip: { borderRadius: 18 },
-  checking: { fontSize: 11, paddingHorizontal: 14, paddingBottom: 4 },
+  checking: { fontSize: 12, paddingHorizontal: 14, paddingBottom: 4 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   empty: { alignItems: 'center', justifyContent: 'center', paddingTop: 70, paddingHorizontal: 32, gap: 12 },
   emptyTitle: { fontSize: 16, fontWeight: '700', textAlign: 'center' },

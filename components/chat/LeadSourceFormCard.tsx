@@ -3,7 +3,7 @@ import { TouchableOpacity, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAppTheme } from '../../hooks/useAppTheme';
-import { rtlRow } from '../../hooks/useRowDirection';
+import { rtlRow, rtlStart } from '../../hooks/useRowDirection';
 
 // Lead-form submission (Facebook / Instagram / website) shown in the chat like an incoming message.
 // Mirrors the web LeadSourceFormBubble. Read-only timeline entry (TimelineType "lead_source_form") —
@@ -27,7 +27,7 @@ function AnswerValue({ value, textStyle, linkColor, isRTL }: { value: string; te
     <>
       <Text style={textStyle} numberOfLines={long && !expanded ? COLLAPSED_LINES : undefined}>{value}</Text>
       {long ? (
-        <TouchableOpacity onPress={() => setExpanded((v) => !v)} hitSlop={8} style={{ marginTop: 3, alignSelf: isRTL ? 'flex-end' : 'flex-start' }}>
+        <TouchableOpacity onPress={() => setExpanded((v) => !v)} hitSlop={8} style={{ marginTop: 3, alignSelf: rtlStart(isRTL) }}>
           <Text style={{ fontSize: 12, fontWeight: '600', color: linkColor }}>
             {expanded ? (isRTL ? 'צפה פחות' : 'View less') : (isRTL ? 'צפה עוד' : 'View more')}
           </Text>
@@ -113,12 +113,12 @@ export default function LeadSourceFormCard({ entry, isRTL }: Props) {
           borderBottomColor: divider,
         }}
       >
-        <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: theme.colors.surface, alignItems: 'center', justifyContent: 'center' }}>
           <MaterialCommunityIcons name={ps.icon as any} size={18} color={ps.color} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 13.5, fontWeight: '700', color: textMain, textAlign }}>{title}</Text>
-          {subtitle ? <Text style={{ fontSize: 11.5, color: textSub, textAlign }}>{subtitle}</Text> : null}
+          {subtitle ? <Text style={{ fontSize: 12, color: textSub, textAlign }}>{subtitle}</Text> : null}
         </View>
       </View>
 
@@ -192,7 +192,7 @@ export default function LeadSourceFormCard({ entry, isRTL }: Props) {
         {/* Source info (website forms: landing page, referrer, UTM...) */}
         {sourceInfo.length > 0 ? (
           <View style={{ marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: border, borderStyle: 'dashed' }}>
-            <Text style={{ fontSize: 11, color: textSub, fontWeight: '700', marginBottom: 3, textAlign }}>
+            <Text style={{ fontSize: 12, color: textSub, fontWeight: '700', marginBottom: 3, textAlign }}>
               {isRTL ? '📍 מידע על המקור' : '📍 Source info'}
             </Text>
             {sourceInfo.map((s, i) => (

@@ -70,7 +70,7 @@ function AnswerBar({ label, count, base, top, selected, onPress }: { label: stri
         </Text>
         <Text style={{ fontSize: 13, fontWeight: '700', color: theme.colors.onSurface, marginStart: 8 }}>
           {fmtNum(count)}
-          <Text style={{ fontSize: 11, fontWeight: '400', color: theme.colors.onSurfaceVariant }}>{base ? `  ${pct(count, base)}` : ''}</Text>
+          <Text style={{ fontSize: 12, fontWeight: '400', color: theme.colors.onSurfaceVariant }}>{base ? `  ${pct(count, base)}` : ''}</Text>
         </Text>
       </View>
       <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.colors.surfaceVariant, overflow: 'hidden', flexDirection: dir }}>

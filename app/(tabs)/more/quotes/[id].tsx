@@ -72,6 +72,8 @@ import {
   newExtraRow,
   quoteItemTotals,
 } from '../../../../utils/quoteCatalogLines';
+import { dyn } from '../../../../utils/dynColor';
+import { toast } from '../../../../utils/toast';
 
 // Last 9 digits - matches 0501234567 / 972501234567 / +972-50-1234567 alike.
 const phoneKey = (p?: string) => {
@@ -944,7 +946,7 @@ export default function QuoteDetailScreen() {
         fetchQuoteTimeline();
       }
     } catch (err: any) {
-      Alert.alert(t('common.error'), err.message || t('errors.generic'));
+      toast(t('common.error'), err.message || t('errors.generic'));
     } finally {
       setSaving(false);
     }
@@ -970,7 +972,7 @@ export default function QuoteDetailScreen() {
       if (invoiceParams) router.push({ pathname: '/(tabs)/more/invoices/[id]', params: invoiceParams as any });
     } catch (err: any) {
       setQuote((q) => (q ? { ...q, status: prevStatus } : q));
-      Alert.alert(t('common.error'), err.message || t('errors.generic'));
+      toast(t('common.error'), err.message || t('errors.generic'));
     } finally {
       setStatusSaving(false);
     }
@@ -990,14 +992,14 @@ export default function QuoteDetailScreen() {
             setDeleting(true);
             try {
               await quotesApi.delete(user.organization, quote.id);
-              Alert.alert(t('common.success', 'הצלחה'), t('quotes.deleteSuccess', 'נמחק בהצלחה'));
+              toast(t('common.success', 'הצלחה'), t('quotes.deleteSuccess', 'נמחק בהצלחה'));
               if (router.canGoBack()) {
                 router.back();
               } else {
                 router.replace('/(tabs)/more/quotes');
               }
             } catch (err: any) {
-              Alert.alert(t('common.error'), err.message || t('errors.generic'));
+              toast(t('common.error'), err.message || t('errors.generic'));
               setDeleting(false);
             }
           },
@@ -1009,7 +1011,7 @@ export default function QuoteDetailScreen() {
   const handleSendWhatsApp = useCallback(async () => {
     const phone = quote?.phoneNumber || quote?.contactPhone;
     if (!phone) {
-      Alert.alert(t('common.error'), t('quotes.noPhoneNumber'));
+      toast(t('common.error'), t('quotes.noPhoneNumber'));
       return;
     }
     if (!user?.organization) return;
@@ -1050,7 +1052,7 @@ export default function QuoteDetailScreen() {
           : (tplAssignment?.templateId || '');
 
         if (!templateId) {
-          Alert.alert(t('common.error'), 'לא הוגדרה תבנית לשליחת הצעת מחיר. יש להגדיר תבנית ברירת מחדל בהגדרות.');
+          toast(t('common.error'), 'לא הוגדרה תבנית לשליחת הצעת מחיר. יש להגדיר תבנית ברירת מחדל בהגדרות.');
           return;
         }
 
@@ -1061,10 +1063,10 @@ export default function QuoteDetailScreen() {
       // Only AFTER the send went out (it used to be marked first, so a failed send left the quote "sent"). The server moves a draft only.
       await quotesApi.markSent(user.organization, quote!.id!, user?.fullname).catch(() => {});
 
-      Alert.alert('נשלח בהצלחה', isLive ? 'הצעת המחיר נשלחה בוואטסאפ' : 'תבנית הצעת מחיר נשלחה בוואטסאפ');
+      toast('נשלח בהצלחה', isLive ? 'הצעת המחיר נשלחה בוואטסאפ' : 'תבנית הצעת מחיר נשלחה בוואטסאפ');
       await fetchQuote();
     } catch (err: any) {
-      Alert.alert(t('common.error'), err.message || t('errors.generic'));
+      toast(t('common.error'), err.message || t('errors.generic'));
     } finally {
       setSending(false);
     }
@@ -1087,7 +1089,7 @@ export default function QuoteDetailScreen() {
     if (!quote) return;
     const publicUrl = `https://www.gambot.co.il/quote?org=${encodeURIComponent(user?.organization || '')}&id=${encodeURIComponent(quote.id || '')}`;
     await Clipboard.setStringAsync(publicUrl);
-    Alert.alert('הקישור הועתק', 'קישור לצפייה בהצעת המחיר הועתק ללוח');
+    toast('הקישור הועתק', 'קישור לצפייה בהצעת המחיר הועתק ללוח');
   }, [quote, user?.organization]);
 
   // PDF of the quote (built on the server from the same content as the preview) — opens in the viewer to save / share.
@@ -1099,7 +1101,7 @@ export default function QuoteDetailScreen() {
       const branding = await getQuotePdfBranding(user.organization);
       await openPdf(user.organization, buildQuoteHtml(quote, branding), `quote_${quote.quoteNumber || quote.id || 'doc'}`);
     } catch (err: any) {
-      Alert.alert('שגיאה', err?.message || 'יצירת ה-PDF נכשלה');
+      toast('שגיאה', err?.message || 'יצירת ה-PDF נכשלה');
     } finally {
       setPdfBusy(false);
     }
@@ -1122,7 +1124,7 @@ export default function QuoteDetailScreen() {
   const handleCall = useCallback(async () => {
     const phone = quote?.contactPhone || quote?.phoneNumber;
     if (!phone) {
-      Alert.alert(t('common.error'), t('quotes.noPhoneNumber'));
+      toast(t('common.error'), t('quotes.noPhoneNumber'));
       return;
     }
     const relatedTo = (quote as any)?.leadId
@@ -1144,7 +1146,7 @@ export default function QuoteDetailScreen() {
   const handleWhatsAppChat = useCallback(() => {
     const phone = quote?.contactPhone || quote?.phoneNumber;
     if (!phone) {
-      Alert.alert(t('common.error'), t('quotes.noPhoneNumber'));
+      toast(t('common.error'), t('quotes.noPhoneNumber'));
       return;
     }
     const cleanPhone = phone.replace(/\D/g, '');
@@ -1229,7 +1231,7 @@ export default function QuoteDetailScreen() {
         actions={
           !isNewQuote ? (
             <>
-              <IconButton icon="eye-outline" iconColor={theme.custom.headerText} size={22} onPress={() => setPreviewVisible(true)} />
+              <IconButton accessibilityLabel="eye" icon="eye-outline" iconColor={theme.custom.headerText} size={22} onPress={() => setPreviewVisible(true)} />
               <HeaderMenu
                 items={[
                   { key: 'send', title: t('quotes.sendViaWhatsApp'), icon: 'whatsapp', onPress: handleSendWhatsApp, hidden: quote.status === 'draft' },
@@ -1343,7 +1345,7 @@ export default function QuoteDetailScreen() {
                     </View>
                     <MaterialCommunityIcons name={isRTL ? 'chevron-left' : 'chevron-right'} size={20} color={theme.colors.primary} />
                   </Pressable>
-                  <IconButton icon="account-search" size={20} iconColor={theme.colors.primary} onPress={openContactPicker} style={{ margin: 0 }} />
+                  <IconButton icon="account-search" size={20} iconColor={theme.colors.primary} onPress={openContactPicker} style={{ margin: 0 }}  accessibilityLabel="account search"/>
                   <TouchableOpacity onPress={clearContact} hitSlop={8}>
                     <MaterialCommunityIcons name="close-circle" size={20} color={theme.colors.primary} />
                   </TouchableOpacity>
@@ -1409,7 +1411,7 @@ export default function QuoteDetailScreen() {
                   iconColor={theme.colors.primary}
                   size={24}
                   onPress={addItem}
-                />
+                 accessibilityLabel="plus circle"/>
               </View>
             </View>
 
@@ -1435,7 +1437,7 @@ export default function QuoteDetailScreen() {
                             : `${t('quotes.items')} #${index + 1}`}
                   </Text>
                   {formItems.length > 1 && (
-                    <IconButton
+                    <IconButton accessibilityLabel="delete"
                       icon="delete-outline"
                       iconColor={theme.colors.error}
                       size={20}
@@ -1444,8 +1446,8 @@ export default function QuoteDetailScreen() {
                   )}
                 </View>
                 {item.lineKind === 'extra' ? (
-                  <View style={{ backgroundColor: '#faf5ff', borderColor: '#e9d5ff', borderWidth: 1, borderRadius: 10, padding: 8, marginBottom: 6 }}>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: item.selectedByCustomer ? '#15803d' : '#7c3aed', textAlign, marginBottom: 6 }}>
+                  <View style={{ backgroundColor: theme.colors.surfaceVariant, borderColor: dyn('line', '#e9d5ff'), borderWidth: 1, borderRadius: 10, padding: 8, marginBottom: 6 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: item.selectedByCustomer ? '#15803d' : '#7c3aed', textAlign, marginBottom: 6 }}>
                       {item.selectedByCustomer
                         ? `✅ ${isRTL ? 'הלקוח בחר תוספת זו בקישור ההצעה' : 'The customer chose this add-on on the quote link'}`
                         : isRTL ? 'בחר תוספת לפי שם / תמונה' : 'Pick an add-on by name / image'}
@@ -1473,8 +1475,8 @@ export default function QuoteDetailScreen() {
                               }}
                             >
                               {!!o.image && <Image source={{ uri: o.image }} style={{ width: '100%', height: 64, borderRadius: 6 }} contentFit="cover" />}
-                              <Text numberOfLines={2} style={{ fontSize: 11, textAlign: 'center', marginTop: 3, color: theme.colors.onSurface }}>{o.name}</Text>
-                              <Text style={{ fontSize: 11, fontWeight: '700', color: '#6d28d9' }}>{formatCurrency(o.price || 0, editCurrSymbol)}</Text>
+                              <Text numberOfLines={2} style={{ fontSize: 12, textAlign: 'center', marginTop: 3, color: theme.colors.onSurface }}>{o.name}</Text>
+                              <Text style={{ fontSize: 12, fontWeight: '700', color: '#6d28d9' }}>{formatCurrency(o.price || 0, editCurrSymbol)}</Text>
                             </Pressable>
                           );
                         })}
@@ -1496,7 +1498,7 @@ export default function QuoteDetailScreen() {
                 )}
                 {!!item.link && (!item.type || item.type === 'item') && (
                   <Pressable onPress={() => Linking.openURL(item.link as string).catch(() => {})}>
-                    <Text style={{ fontSize: 11, color: '#2563eb', textAlign, marginBottom: 4 }} numberOfLines={1}>
+                    <Text style={{ fontSize: 12, color: '#2563eb', textAlign, marginBottom: 4 }} numberOfLines={1}>
                       🔗 {item.lineKind === 'delivery'
                         ? (isRTL ? 'תנאי הובלה והתקנה באתר' : 'Delivery & installation terms')
                         : item.lineKind === 'linked'
@@ -1792,25 +1794,25 @@ export default function QuoteDetailScreen() {
             />
 
             {quote.showShipping && quote.shipping && (quote.shipping.address || quote.shipping.city || quote.shipping.notes) ? (
-              <View style={[styles.infoBox, { backgroundColor: '#f0f9ff', borderColor: '#bae6fd' }]}>
+              <View style={[styles.infoBox, { backgroundColor: theme.dark ? '#353738' : '#f0f9ff', borderColor: dyn('line', '#bae6fd') }]}>
                 <Text variant="titleSmall" style={{ color: '#0284c7', fontWeight: '700', textAlign }}>
                   🚚 {t('quotes.shippingDetails', 'פרטי משלוח')}
                 </Text>
                 {(quote.shipping.address || quote.shipping.city) ? (
-                  <Text variant="bodyMedium" style={{ color: '#1f2937', textAlign }}>
+                  <Text variant="bodyMedium" style={{ color: theme.colors.onSurface, textAlign }}>
                     {[quote.shipping.address, quote.shipping.city].filter(Boolean).join(', ')}
                     {quote.shipping.floor ? `\nקומה: ${quote.shipping.floor}` : ''}
                     {quote.shipping.elevator ? ' (מעלית זמינה)' : ''}
                   </Text>
                 ) : null}
                 {quote.shipping.notes ? (
-                  <Text variant="bodySmall" style={{ color: '#64748b', textAlign }}>{quote.shipping.notes}</Text>
+                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, textAlign }}>{quote.shipping.notes}</Text>
                 ) : null}
               </View>
             ) : null}
 
             {quote.showBankDetails && quote.bankDetails && (quote.bankDetails.bankName || quote.bankDetails.accountNumber) ? (
-              <View style={[styles.infoBox, { backgroundColor: '#f0fdf4', borderColor: '#bbf7d0' }]}>
+              <View style={[styles.infoBox, { backgroundColor: theme.colors.surfaceVariant, borderColor: dyn('line', '#bbf7d0') }]}>
                 <Text variant="titleSmall" style={{ color: '#16a34a', fontWeight: '700', textAlign }}>
                   🏦 {t('quotes.bankDetails', 'פרטי בנק לתשלום')}
                 </Text>
@@ -1821,8 +1823,8 @@ export default function QuoteDetailScreen() {
                   ['על שם', quote.bankDetails.accountName],
                 ].filter(([, v]) => !!v).map(([label, value]) => (
                   <View key={label as string} style={{ flexDirection, justifyContent: 'space-between' }}>
-                    <Text variant="bodyMedium" style={{ fontWeight: '600', color: '#374151' }}>{label}:</Text>
-                    <Text variant="bodyMedium" style={{ color: '#1f2937' }}>{value as string}</Text>
+                    <Text variant="bodyMedium" style={{ fontWeight: '600', color: theme.colors.onSurface }}>{label}:</Text>
+                    <Text variant="bodyMedium" style={{ color: theme.colors.onSurface }}>{value as string}</Text>
                   </View>
                 ))}
               </View>
@@ -1956,7 +1958,7 @@ export default function QuoteDetailScreen() {
             <Text variant="titleMedium" style={{ color: theme.colors.onSurface, fontWeight: '700', flex: 1, textAlign }}>
               {t('quotes.contact')}
             </Text>
-            <IconButton icon="close" size={20} onPress={() => { setContactPickerVisible(false); setContactSearch(''); setContactResults([]); }} />
+            <IconButton accessibilityLabel="close" icon="close" size={20} onPress={() => { setContactPickerVisible(false); setContactSearch(''); setContactResults([]); }} />
           </View>
           <Searchbar
             placeholder={t('quotes.searchContact')}
@@ -2029,7 +2031,7 @@ export default function QuoteDetailScreen() {
             <Text variant="titleMedium" style={{ color: theme.colors.onSurface, fontWeight: '700', flex: 1, textAlign }}>
               {t('quotes.salesperson')}
             </Text>
-            <IconButton icon="close" size={20} onPress={() => { setUserPickerVisible(false); setUserSearch(''); }} />
+            <IconButton accessibilityLabel="close" icon="close" size={20} onPress={() => { setUserPickerVisible(false); setUserSearch(''); }} />
           </View>
           <Searchbar
             placeholder={t('common.search')}
@@ -2108,7 +2110,7 @@ export default function QuoteDetailScreen() {
             <Text variant="titleMedium" style={{ color: theme.colors.onSurface, fontWeight: '700', flex: 1, textAlign }}>
               {t('quotes.fromCatalog') || 'בחר מהקטלוג'}
             </Text>
-            <IconButton icon="close" size={20} onPress={() => { setInventoryVisible(false); setInventorySearch(''); }} />
+            <IconButton accessibilityLabel="close" icon="close" size={20} onPress={() => { setInventoryVisible(false); setInventorySearch(''); }} />
           </View>
           <Searchbar
             placeholder={t('common.search')}
@@ -2174,7 +2176,7 @@ export default function QuoteDetailScreen() {
                         <View style={[styles.inventoryChips, { flexDirection, flexWrap: 'wrap' }]}>
                           {chips.slice(0, 6).map((c) => (
                             <View key={c.key} style={[styles.inventoryChip, { backgroundColor: theme.colors.onSurfaceVariant + '14' }]}>
-                              <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 10 }} numberOfLines={1}>{c.label}</Text>
+                              <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }} numberOfLines={1}>{c.label}</Text>
                             </View>
                           ))}
                         </View>
@@ -2200,11 +2202,11 @@ export default function QuoteDetailScreen() {
         <Modal
           visible={previewVisible}
           onDismiss={() => setPreviewVisible(false)}
-          contentContainerStyle={[styles.previewModal, { backgroundColor: '#fff' }]}
+          contentContainerStyle={[styles.previewModal, { backgroundColor: theme.colors.surface }]}
         >
           <View style={styles.previewHeader}>
             <Text style={styles.previewHeaderTitle}>{t('quotes.preview') || 'תצוגה מקדימה'}</Text>
-            <IconButton icon="close" size={22} onPress={() => setPreviewVisible(false)} style={{ margin: 0 }} />
+            <IconButton accessibilityLabel="close" icon="close" size={22} onPress={() => setPreviewVisible(false)} style={{ margin: 0 }} />
           </View>
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.previewContent}>
             {/* Company banner */}
@@ -2257,11 +2259,11 @@ export default function QuoteDetailScreen() {
                 <Text style={[styles.previewTableCell, { flex: 1.5, textAlign: 'right', fontWeight: '700' }]}>{t('quotes.total') || 'סה"כ'}</Text>
               </View>
               {(quote.items || []).filter(item => item.name?.trim()).map((item, idx) => (
-                <View key={item.id || idx} style={[styles.previewTableRow, idx % 2 === 0 ? { backgroundColor: '#f9fafb' } : {}]}>
+                <View key={item.id || idx} style={[styles.previewTableRow, idx % 2 === 0 ? { backgroundColor: theme.colors.surfaceVariant } : {}]}>
                   <View style={{ flex: 3 }}>
                     <Text style={styles.previewTableCell} numberOfLines={2}>{item.name}</Text>
                     {item.description ? (
-                      <Text style={[styles.previewTableCell, { fontSize: 11, color: '#6b7280' }]} numberOfLines={1}>{item.description}</Text>
+                      <Text style={[styles.previewTableCell, { fontSize: 12, color: theme.colors.onSurfaceVariant }]} numberOfLines={1}>{item.description}</Text>
                     ) : null}
                   </View>
                   <Text style={[styles.previewTableCell, { flex: 1, textAlign: 'center' }]}>{item.quantity}</Text>
@@ -2328,7 +2330,7 @@ export default function QuoteDetailScreen() {
                   </Text>
                 ) : null}
                 {quote.shipping.notes ? (
-                  <Text style={[styles.previewNoteText, { color: '#64748b', marginTop: 4 }]}>{quote.shipping.notes}</Text>
+                  <Text style={[styles.previewNoteText, { color: theme.colors.onSurfaceVariant, marginTop: 4 }]}>{quote.shipping.notes}</Text>
                 ) : null}
               </>
             ) : null}
@@ -2340,26 +2342,26 @@ export default function QuoteDetailScreen() {
                 <Text style={[styles.previewSectionLabel, { color: '#16a34a' }]}>🏦 {t('quotes.bankDetails', 'פרטי בנק לתשלום')}</Text>
                 {quote.bankDetails.bankName ? (
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 }}>
-                    <Text style={{ fontWeight: '600', fontSize: 13, color: '#374151' }}>שם הבנק:</Text>
-                    <Text style={{ fontSize: 13, color: '#1f2937' }}>{quote.bankDetails.bankName}</Text>
+                    <Text style={{ fontWeight: '600', fontSize: 13, color: theme.colors.onSurface }}>שם הבנק:</Text>
+                    <Text style={{ fontSize: 13, color: theme.colors.onSurface }}>{quote.bankDetails.bankName}</Text>
                   </View>
                 ) : null}
                 {quote.bankDetails.branchNumber ? (
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 }}>
-                    <Text style={{ fontWeight: '600', fontSize: 13, color: '#374151' }}>מספר סניף:</Text>
-                    <Text style={{ fontSize: 13, color: '#1f2937' }}>{quote.bankDetails.branchNumber}</Text>
+                    <Text style={{ fontWeight: '600', fontSize: 13, color: theme.colors.onSurface }}>מספר סניף:</Text>
+                    <Text style={{ fontSize: 13, color: theme.colors.onSurface }}>{quote.bankDetails.branchNumber}</Text>
                   </View>
                 ) : null}
                 {quote.bankDetails.accountNumber ? (
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 }}>
-                    <Text style={{ fontWeight: '600', fontSize: 13, color: '#374151' }}>מספר חשבון:</Text>
-                    <Text style={{ fontWeight: '700', fontSize: 13, color: '#1f2937' }}>{quote.bankDetails.accountNumber}</Text>
+                    <Text style={{ fontWeight: '600', fontSize: 13, color: theme.colors.onSurface }}>מספר חשבון:</Text>
+                    <Text style={{ fontWeight: '700', fontSize: 13, color: theme.colors.onSurface }}>{quote.bankDetails.accountNumber}</Text>
                   </View>
                 ) : null}
                 {quote.bankDetails.accountName ? (
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 }}>
-                    <Text style={{ fontWeight: '600', fontSize: 13, color: '#374151' }}>על שם:</Text>
-                    <Text style={{ fontSize: 13, color: '#1f2937' }}>{quote.bankDetails.accountName}</Text>
+                    <Text style={{ fontWeight: '600', fontSize: 13, color: theme.colors.onSurface }}>על שם:</Text>
+                    <Text style={{ fontSize: 13, color: theme.colors.onSurface }}>{quote.bankDetails.accountName}</Text>
                   </View>
                 ) : null}
               </>
@@ -2369,7 +2371,7 @@ export default function QuoteDetailScreen() {
           </ScrollView>
 
           {/* Action buttons */}
-          <View style={[styles.previewFooter, { borderTopColor: '#e5e7eb' }]}>
+          <View style={[styles.previewFooter, { borderTopColor: theme.colors.outline }]}>
             <Button
               mode="outlined"
               icon="whatsapp"
@@ -2480,7 +2482,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   tableHeaderCell: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     textTransform: 'uppercase',
   },
@@ -2601,13 +2603,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
-    backgroundColor: '#fff',
+    get borderBottomColor() { return dyn('line', '#e5e7eb'); },
+    backgroundColor: dyn('bg', '#fff'),
   },
   previewHeaderTitle: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#111827',
+    get color() { return dyn('text', '#111827'); },
   },
   previewContent: { padding: 16 },
   previewDocHeader: {
@@ -2635,10 +2637,10 @@ const styles = StyleSheet.create({
   },
   previewInfoCol: { flex: 1, gap: 6 },
   previewInfoRow: { gap: 1 },
-  previewInfoLabel: { fontSize: 11, color: '#6b7280', fontWeight: '500' },
-  previewInfoValue: { fontSize: 13, color: '#111827', fontWeight: '600' },
+  previewInfoLabel: { fontSize: 12, get color() { return dyn('text', '#6b7280'); }, fontWeight: '500' },
+  previewInfoValue: { fontSize: 13, get color() { return dyn('text', '#111827'); }, fontWeight: '600' },
   previewTable: { gap: 2 },
-  previewTableHead: { backgroundColor: '#f3f4f6', borderRadius: 6 },
+  previewTableHead: { get backgroundColor() { return dyn('bg', '#f3f4f6'); }, borderRadius: 6 },
   previewTableRow: {
     flexDirection: 'row',
     paddingVertical: 8,
@@ -2646,28 +2648,28 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     alignItems: 'center',
   },
-  previewTableCell: { fontSize: 12, color: '#374151' },
+  previewTableCell: { fontSize: 12, get color() { return dyn('text', '#374151'); } },
   previewTotals: { gap: 6 },
   previewTotalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  previewTotalLabel: { fontSize: 13, color: '#6b7280' },
-  previewTotalValue: { fontSize: 13, color: '#374151', fontWeight: '500' },
+  previewTotalLabel: { fontSize: 13, get color() { return dyn('text', '#6b7280'); } },
+  previewTotalValue: { fontSize: 13, get color() { return dyn('text', '#374151'); }, fontWeight: '500' },
   previewGrandTotal: {
-    backgroundColor: '#f9fafb',
+    get backgroundColor() { return dyn('bg', '#f9fafb'); },
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 8,
     marginTop: 4,
   },
-  previewGrandTotalLabel: { fontSize: 15, fontWeight: '700', color: '#111827' },
+  previewGrandTotalLabel: { fontSize: 15, fontWeight: '700', get color() { return dyn('text', '#111827'); } },
   previewGrandTotalValue: { fontSize: 18, fontWeight: '800' },
-  previewSectionLabel: { fontSize: 13, fontWeight: '700', color: '#374151', marginBottom: 6 },
-  previewNoteText: { fontSize: 13, color: '#6b7280', lineHeight: 20 },
+  previewSectionLabel: { fontSize: 13, fontWeight: '700', get color() { return dyn('text', '#374151'); }, marginBottom: 6 },
+  previewNoteText: { fontSize: 13, get color() { return dyn('text', '#6b7280'); }, lineHeight: 20 },
   previewFooter: {
     flexDirection: 'row',
     gap: 10,
     padding: 16,
     borderTopWidth: 1,
-    backgroundColor: '#fff',
+    get backgroundColor() { return dyn('bg', '#fff'); },
   },
   statusDot: {
     width: 10,

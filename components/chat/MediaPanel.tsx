@@ -25,6 +25,7 @@ import { chatsApi } from '../../services/api/chats';
 import { mediaApi } from '../../services/api/media';
 import { MediaTitleSheet, type MediaTitleSaved } from './MediaTitleSheet';
 import type { Message, WabaNumberInfo, MediaFolder } from '../../types';
+import { dyn } from '../../utils/dynColor';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const GRID_COLUMNS = 3;
@@ -466,7 +467,7 @@ export function MediaPanel({ visible, onClose, contactPhone, organization, messa
               onPress={() => playAudio(item)}
             />
           ) : (
-            <IconButton
+            <IconButton accessibilityLabel="download"
               icon="download"
               size={24}
               iconColor={theme.colors.onSurfaceVariant}
@@ -502,7 +503,7 @@ export function MediaPanel({ visible, onClose, contactPhone, organization, messa
             iconColor="#fff"
             onPress={onClose}
             style={styles.closeBtn}
-          />
+           accessibilityLabel="close"/>
           <View style={styles.headerTextContainer}>
             <Text style={styles.headerTitle}>מדיה וקבצים</Text>
             <Text style={styles.headerSubtitle}>{allMedia.length} קבצים</Text>
@@ -552,7 +553,7 @@ export function MediaPanel({ visible, onClose, contactPhone, organization, messa
                 return (
                   <Pressable
                     onPress={() => setActiveFolder(selected && f.id ? '' : f.id)}
-                    style={[styles.tab, selected && { backgroundColor: '#d1fae5', borderWidth: 1, borderColor: PRIMARY }]}
+                    style={[styles.tab, selected && { backgroundColor: theme.dark ? '#2e3732' : '#d1fae5', borderWidth: 1, borderColor: PRIMARY }]}
                   >
                     <Text style={[styles.tabText, selected && { color: PRIMARY, fontWeight: '700' }]}>
                       {f.id ? `📁 ${f.name} (${f.count})` : f.name}
@@ -646,7 +647,7 @@ export function MediaPanel({ visible, onClose, contactPhone, organization, messa
                 <Pressable
                   key={mode}
                   onPress={() => { setSortMode(mode); setShowSortMenu(false); }}
-                  style={[styles.sortMenuItem, sortMode === mode && { backgroundColor: '#d1fae5' }]}
+                  style={[styles.sortMenuItem, sortMode === mode && { backgroundColor: theme.dark ? '#2e3732' : '#d1fae5' }]}
                 >
                   <Text style={{ fontSize: 13, color: sortMode === mode ? PRIMARY : theme.colors.onSurface }}>{label}</Text>
                 </Pressable>
@@ -664,7 +665,7 @@ export function MediaPanel({ visible, onClose, contactPhone, organization, messa
                     onPress={() => setNumberFilter(id)}
                     style={[styles.numberChip, { backgroundColor: theme.colors.surfaceVariant }]}
                   >
-                    <Text style={{ fontSize: 11, color: theme.colors.onSurface }}>{display}</Text>
+                    <Text style={{ fontSize: 12, color: theme.colors.onSurface }}>{display}</Text>
                   </Pressable>
                 );
               })}
@@ -822,7 +823,7 @@ export function MediaPanel({ visible, onClose, contactPhone, organization, messa
           <Modal visible animationType="fade" transparent onRequestClose={() => setPreviewItem(null)}>
             <View style={styles.previewOverlay}>
               <View style={styles.previewHeader}>
-                <IconButton
+                <IconButton accessibilityLabel="close"
                   icon="close"
                   size={28}
                   iconColor="#fff"
@@ -835,14 +836,14 @@ export function MediaPanel({ visible, onClose, contactPhone, organization, messa
                 )}
                 <View style={{ flexDirection: 'row' }}>
                   {previewItem.source === 'chat' && previewItem.messageId ? (
-                    <IconButton
+                    <IconButton accessibilityLabel="tag"
                       icon="tag-outline"
                       size={28}
                       iconColor="#fff"
                       onPress={() => { const it = previewItem; setPreviewItem(null); setEditItem(it); }}
                     />
                   ) : null}
-                  <IconButton
+                  <IconButton accessibilityLabel="download"
                     icon="download"
                     size={28}
                     iconColor="#fff"
@@ -955,14 +956,14 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 20,
     gap: 5,
-    backgroundColor: '#f1f5f9',
+    get backgroundColor() { return dyn('bg', '#f1f5f9'); },
   },
   tabActive: {
     backgroundColor: PRIMARY,
   },
   tabText: {
     fontSize: 12,
-    color: '#64748b',
+    get color() { return dyn('text', '#64748b'); },
     fontWeight: '500',
   },
   tabTextActive: {
@@ -1007,7 +1008,7 @@ const styles = StyleSheet.create({
   clearDateBtn: {
     padding: 8,
     borderRadius: 8,
-    backgroundColor: '#fee2e2',
+    get backgroundColor() { return dyn('bg', '#fee2e2'); },
   },
   content: {
     flex: 1,
@@ -1066,7 +1067,7 @@ const styles = StyleSheet.create({
   },
   gridDateText: {
     color: '#fff',
-    fontSize: 10,
+    fontSize: 12,
     textAlign: 'center',
   },
   fileItem: {
@@ -1095,7 +1096,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   fileMeta: {
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 2,
   },
   audioPlaying: {
@@ -1113,7 +1114,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   audioPlayingText: {
-    fontSize: 11,
+    fontSize: 12,
     color: PRIMARY,
     marginLeft: 8,
   },
@@ -1122,7 +1123,7 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 8,
     borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
+    get borderTopColor() { return dyn('line', '#e2e8f0'); },
     marginTop: 8,
   },
   sectionTitle: {

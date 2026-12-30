@@ -23,7 +23,7 @@ import {
   type PushNotificationSettings,
   type PushPermissionState,
 } from '../../../../services/pushNotifications';
-import { rtlRow } from '../../../../hooks/useRowDirection';
+import { rtlRow, rtlStart } from '../../../../hooks/useRowDirection';
 
 const BRAND_COLOR = '#2e6155';
 
@@ -55,7 +55,7 @@ function SettingRow({
       <View style={[styles.iconWrap, { backgroundColor: iconColor + '15' }]}>
         <MaterialCommunityIcons name={icon as any} size={20} color={iconColor} />
       </View>
-      <View style={[styles.textWrap, { alignItems: isRTL ? 'flex-end' : 'flex-start' }]}>
+      <View style={[styles.textWrap, { alignItems: rtlStart(isRTL) }]}>
         <Text variant="bodyLarge" style={{ color: themeColors.onSurface }}>
           {label}
         </Text>
@@ -173,7 +173,7 @@ export default function NotificationsSettingsScreen() {
   if (loading) {
     return (
       <View style={[styles.container, styles.center, { backgroundColor: theme.colors.background }]}>
-        <Appbar.Header style={{ backgroundColor: BRAND_COLOR }} mode="center-aligned">
+        <Appbar.Header style={{ backgroundColor: theme.custom.headerBackground }} mode="center-aligned">
           <Appbar.BackAction onPress={() => router.back()} color="#FFF" />
           <Appbar.Content title={t('pushSettings.title')} titleStyle={styles.headerTitle} />
         </Appbar.Header>
@@ -201,7 +201,7 @@ export default function NotificationsSettingsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <Appbar.Header style={{ backgroundColor: BRAND_COLOR }} mode="center-aligned">
+      <Appbar.Header style={{ backgroundColor: theme.custom.headerBackground }} mode="center-aligned">
         <Appbar.BackAction onPress={() => router.back()} color="#FFF" />
         <Appbar.Content title={t('pushSettings.title')} titleStyle={styles.headerTitle} />
       </Appbar.Header>
@@ -228,7 +228,7 @@ export default function NotificationsSettingsScreen() {
                 <View style={[styles.iconWrap, { backgroundColor: accent + '15' }]}>
                   <MaterialCommunityIcons name={granted ? 'bell-check-outline' : 'bell-off-outline'} size={22} color={accent} />
                 </View>
-                <View style={[styles.textWrap, { alignItems: isRTL ? 'flex-end' : 'flex-start' }]}>
+                <View style={[styles.textWrap, { alignItems: rtlStart(isRTL) }]}>
                   <Text variant="bodyLarge" style={{ color: theme.colors.onSurface, fontWeight: '700' }}>
                     {title}
                   </Text>

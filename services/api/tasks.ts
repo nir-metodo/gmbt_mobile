@@ -1,5 +1,6 @@
 import axiosInstance from './axiosInstance';
 import { ENDPOINTS } from '../../constants/api';
+import { assertSuccess } from './responseGuard';
 import type { Task } from '../../types';
 
 /**
@@ -120,7 +121,7 @@ export const tasksApi = {
         userName: userName || 'Gambot',
       },
     });
-    return response.data;
+    return assertSuccess(response.data);
   },
 
   async update(
@@ -140,7 +141,7 @@ export const tasksApi = {
         userName: userName || 'Gambot',
       },
     });
-    return response.data;
+    return assertSuccess(response.data);
   },
 
   async complete(organization: string, taskId: string, userId?: string, userName?: string): Promise<any> {

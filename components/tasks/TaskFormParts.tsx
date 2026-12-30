@@ -577,7 +577,7 @@ export function FormRow({
         )}
       </View>
       <View style={styles.rowTextWrap}>
-        <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11, fontWeight: '600', textAlign }}>{label}</Text>
+        <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12, fontWeight: '600', textAlign }}>{label}</Text>
         <Text
           numberOfLines={1}
           style={{
@@ -642,7 +642,7 @@ export function UserPickerList({ users, selectedId, onSelect, loading, noneLabel
               style={[styles.userRow, { flexDirection }, active ? { backgroundColor: withAlpha(color, 0.1) } : null]}
             >
               <View style={[styles.userAvatar, { backgroundColor: withAlpha(color, active ? 0.2 : 0.1) }]}>
-                <Text style={{ color, fontSize: 11, fontWeight: '800' }}>{getInitials(u.name)}</Text>
+                <Text style={{ color, fontSize: 12, fontWeight: '800' }}>{getInitials(u.name)}</Text>
               </View>
               <Text
                 numberOfLines={1}

@@ -1,16 +1,5 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import {
-  View,
-  StyleSheet,
-  ScrollView,
-  Pressable,
-  Alert,
-  Linking,
-  Share,
-  KeyboardAvoidingView,
-  Platform,
-  Switch,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, Pressable, Linking, Share, KeyboardAvoidingView, Platform, Switch } from 'react-native';
 import {
   Text,
   TextInput,
@@ -36,6 +25,7 @@ import { rtlRow } from '../../../../hooks/useRowDirection';
 import { esignatureApi, DocumentTemplate } from '../../../../services/api/esignature';
 import { borderRadius } from '../../../../constants/theme';
 import { withAlpha } from '../../../../utils/formatters';
+import { toast } from '../../../../utils/toast';
 
 interface Signer {
   signerRole: string;
@@ -126,7 +116,7 @@ export default function CreateESignatureScreen() {
         }
       }
     } catch (err: any) {
-      Alert.alert(t('common.error'), err.message || t('errors.generic'));
+      toast(t('common.error'), err.message || t('errors.generic'));
     }
   }, [documentName, t]);
 
@@ -145,7 +135,7 @@ export default function CreateESignatureScreen() {
   const handleRemoveSigner = useCallback((index: number) => {
     setSigners((prev) => {
       if (prev.length <= 1) {
-        Alert.alert(t('esignature.needAtLeastOneSigner'));
+        toast(t('esignature.needAtLeastOneSigner'));
         return prev;
       }
       return prev.filter((_, i) => i !== index);
@@ -171,7 +161,7 @@ export default function CreateESignatureScreen() {
 
   const handleGoToStep2 = useCallback(() => {
     if (!canProceedStep1) {
-      Alert.alert(t('common.error'), t('esignature.fillRequiredFields'));
+      toast(t('common.error'), t('esignature.fillRequiredFields'));
       return;
     }
     setStep(2);
@@ -182,7 +172,7 @@ export default function CreateESignatureScreen() {
     if (documentSource === 'upload' && !uploadedFile) return;
     if (documentSource === 'template' && !selectedTemplateId) return;
     if (!canProceedStep2) {
-      Alert.alert(t('common.error'), t('esignature.fillSignerName'));
+      toast(t('common.error'), t('esignature.fillSignerName'));
       return;
     }
 
@@ -206,7 +196,7 @@ export default function CreateESignatureScreen() {
         // (e.g. an empty template that would produce a blank signing document). Surface that
         // instead of advancing to the success step with an empty document.
         if (result && result.success === false) {
-          Alert.alert(t('common.error'), result.error || t('errors.generic'));
+          toast(t('common.error'), result.error || t('errors.generic'));
           return;
         }
         setCreatedDocument(result?.data || result);
@@ -238,7 +228,7 @@ export default function CreateESignatureScreen() {
       setCreatedDocument(result);
       setStep(3);
     } catch (err: any) {
-      Alert.alert(t('common.error'), err.message || t('errors.generic'));
+      toast(t('common.error'), err.message || t('errors.generic'));
     } finally {
       setLoading(false);
     }
@@ -263,7 +253,7 @@ export default function CreateESignatureScreen() {
   const handleCopyLink = useCallback(async (url: string) => {
     try {
       await Clipboard.setStringAsync(url);
-      Alert.alert(t('common.success'), t('esignature.linkCopied'));
+      toast(t('common.success'), t('esignature.linkCopied'));
     } catch {
       await Share.share({ message: url });
     }
@@ -400,7 +390,7 @@ export default function CreateESignatureScreen() {
                   </Text>
                 ) : null}
               </View>
-              <IconButton icon="close" size={18} onPress={() => setUploadedFile(null)} />
+              <IconButton accessibilityLabel="close" icon="close" size={18} onPress={() => setUploadedFile(null)} />
             </View>
           ) : (
             <View style={styles.uploadPlaceholder}>
@@ -526,7 +516,7 @@ export default function CreateESignatureScreen() {
               {t('esignature.signer')} {index + 1}
             </Text>
             {signers.length > 1 && (
-              <IconButton
+              <IconButton accessibilityLabel="close"
                 icon="close"
                 size={18}
                 iconColor={theme.colors.error}

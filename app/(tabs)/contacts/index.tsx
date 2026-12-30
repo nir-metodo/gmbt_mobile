@@ -32,6 +32,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import OfflineBanner from '../../../components/OfflineBanner';
+import ListSkeleton from '../../../components/ListSkeleton';
 import { useContactStore } from '../../../stores/contactStore';
 import { useAuthStore } from '../../../stores/authStore';
 import { useAppTheme } from '../../../hooks/useAppTheme';
@@ -65,6 +66,7 @@ import {
 } from '../../../services/contactFilters';
 import type { ContactView, MailingList } from '../../../services/api/contacts';
 import type { Contact } from '../../../types';
+import { toast } from '../../../utils/toast';
 
 function extractContactTags(keys: string[] | string | undefined): string[] {
   if (!keys) return [];
@@ -149,7 +151,7 @@ function QuickChip({
       </Text>
       {count != null && count > 0 ? (
         <View style={{ backgroundColor: color, borderRadius: 8, minWidth: 16, paddingHorizontal: 4, alignItems: 'center' }}>
-          <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{count > 999 ? '999+' : count}</Text>
+          <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{count > 999 ? '999+' : count}</Text>
         </View>
       ) : null}
       {caret ? <MaterialCommunityIcons name="chevron-down" size={14} color={fg} /> : null}
@@ -385,7 +387,7 @@ export default function ContactsListScreen() {
         const phones = await contactsApi.getMailingListMembers(organization, list);
         setMailingList({ id: list.id, name: list.name, phones });
       } catch {
-        Alert.alert(L('לא ניתן לטעון את הרשימה', 'Could not load the list'), L('בדוק חיבור לאינטרנט ונסה שוב.', 'Check your connection and try again.'));
+        toast(L('לא ניתן לטעון את הרשימה', 'Could not load the list'), L('בדוק חיבור לאינטרנט ונסה שוב.', 'Check your connection and try again.'));
       } finally {
         setPendingListId(null);
       }
@@ -410,7 +412,7 @@ export default function ContactsListScreen() {
       setLastViewId(created.id);
       setSaveDialogVisible(false);
     } catch {
-      Alert.alert(L('השמירה נכשלה', 'Could not save view'), L('נסה שוב בעוד רגע.', 'Please try again.'));
+      toast(L('השמירה נכשלה', 'Could not save view'), L('נסה שוב בעוד רגע.', 'Please try again.'));
     } finally {
       setSavingView(false);
     }
@@ -422,7 +424,7 @@ export default function ContactsListScreen() {
     try {
       await updateView(lastView.id, useContactStore.getState().filters);
     } catch {
-      Alert.alert(L('העדכון נכשל', 'Could not update view'));
+      toast(L('העדכון נכשל', 'Could not update view'));
     }
   }, [lastView, updateView, L]);
 
@@ -613,7 +615,7 @@ export default function ContactsListScreen() {
       st.refreshViewCounts();
       st.refreshFacets();
       if (failed > 0) {
-        Alert.alert(doneText(ok), L(`${failed} אנשי קשר נכשלו`, `${failed} contacts failed`));
+        toast(doneText(ok), L(`${failed} אנשי קשר נכשלו`, `${failed} contacts failed`));
       } else {
         setSnack(doneText(ok));
       }
@@ -873,7 +875,7 @@ export default function ContactsListScreen() {
                 style={{ color: theme.colors.onSurface, textAlign, fontWeight: '700', flex: 1 }}
               />
               {activity ? (
-                <Text style={{ fontSize: 11, color: unread ? theme.colors.primary : theme.colors.onSurfaceVariant, fontWeight: unread ? '700' : '400' }} numberOfLines={1}>
+                <Text style={{ fontSize: 12, color: unread ? theme.colors.primary : theme.colors.onSurfaceVariant, fontWeight: unread ? '700' : '400' }} numberOfLines={1}>
                   {activity}
                 </Text>
               ) : null}
@@ -931,20 +933,20 @@ export default function ContactsListScreen() {
             <View style={[styles.rowBottom, { flexDirection }]}>
               {statusMeta ? (
                 <View style={[styles.pill, { backgroundColor: withAlpha(statusMeta.color, 0.16) }]}>
-                  <Text style={{ fontSize: 11, fontWeight: '600', color: statusMeta.color }} numberOfLines={1}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: statusMeta.color }} numberOfLines={1}>
                     {L(statusMeta.he, statusMeta.en)}
                   </Text>
                 </View>
               ) : null}
               {isSpam ? (
                 <View style={[styles.pill, { backgroundColor: '#DC2626' }]}>
-                  <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '700' }}>{t('contacts.possibleSpam', 'ספאם')}</Text>
+                  <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '700' }}>{t('contacts.possibleSpam', 'ספאם')}</Text>
                 </View>
               ) : null}
               {!isSpam && notAgreed ? (
-                <View style={[styles.pill, { backgroundColor: '#FEF3C7', flexDirection: 'row', alignItems: 'center', gap: 2 }]}>
+                <View style={[styles.pill, { backgroundColor: theme.dark ? '#38352c' : '#FEF3C7', flexDirection: 'row', alignItems: 'center', gap: 2 }]}>
                   <MaterialCommunityIcons name="cancel" size={11} color="#D97706" />
-                  <Text style={{ color: '#D97706', fontSize: 10, fontWeight: '700' }}>{t('contacts.consentNotAgreed', 'לא הסכים')}</Text>
+                  <Text style={{ color: '#D97706', fontSize: 12, fontWeight: '700' }}>{t('contacts.consentNotAgreed', 'לא הסכים')}</Text>
                 </View>
               ) : null}
               {tags.slice(0, 2).map((tag) => (
@@ -959,7 +961,7 @@ export default function ContactsListScreen() {
                 </Pressable>
               ))}
               {tags.length > 2 ? (
-                <Text style={{ fontSize: 11, fontWeight: '600', color: theme.colors.onSurfaceVariant }}>+{tags.length - 2}</Text>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: theme.colors.onSurfaceVariant }}>+{tags.length - 2}</Text>
               ) : null}
               <View style={{ flex: 1 }} />
               <OwnerBubble name={ownerName} />
@@ -1338,7 +1340,7 @@ export default function ContactsListScreen() {
                       </Text>
                       {count > 0 ? (
                         <View style={{ backgroundColor: theme.colors.primary, borderRadius: 9, minWidth: 18, paddingHorizontal: 4, paddingVertical: 1, alignItems: 'center' }}>
-                          <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{count > 999 ? '999+' : count}</Text>
+                          <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{count > 999 ? '999+' : count}</Text>
                         </View>
                       ) : null}
                     </View>
@@ -1366,7 +1368,7 @@ export default function ContactsListScreen() {
                       </Text>
                       {n != null ? (
                         <View style={{ backgroundColor: withAlpha(theme.colors.primary, active ? 0.2 : 0.12), borderRadius: 9, minWidth: 18, paddingHorizontal: 5, paddingVertical: 1, alignItems: 'center' }}>
-                          <Text style={{ color: theme.colors.primary, fontSize: 10, fontWeight: '700' }}>{n > 9999 ? '9999+' : n.toLocaleString()}</Text>
+                          <Text style={{ color: theme.colors.primary, fontSize: 12, fontWeight: '700' }}>{n > 9999 ? '9999+' : n.toLocaleString()}</Text>
                         </View>
                       ) : null}
                     </View>
@@ -1581,9 +1583,7 @@ export default function ContactsListScreen() {
       )}
 
       {isLoading && contacts.length === 0 ? (
-        <View style={[styles.centered, { flex: 1 }]}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-        </View>
+        <ListSkeleton />
       ) : (
         <FlashList
           ref={listRef}
@@ -1801,7 +1801,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { color: '#FFF', fontSize: 10, fontWeight: '700' },
+  badgeText: { color: '#FFF', fontSize: 12, fontWeight: '700' },
   searchWrap: {
     paddingHorizontal: 14,
     justifyContent: 'center',
@@ -1879,7 +1879,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   tagBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#2e6155',
   },
@@ -1901,7 +1901,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  swipeBtnLabel: { color: '#FFF', fontSize: 11, fontWeight: '600' },
+  swipeBtnLabel: { color: '#FFF', fontSize: 12, fontWeight: '600' },
   emptyWrap: {
     alignItems: 'center',
     justifyContent: 'center',

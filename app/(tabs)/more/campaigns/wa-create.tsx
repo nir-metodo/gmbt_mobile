@@ -793,7 +793,7 @@ export default function WaCreateScreen() {
           <Text style={{ color: theme.colors.onSurface, fontWeight: '700', fontSize: 13, textAlign }} numberOfLines={2}>
             {mediaOverride ? L('קובץ מותאם לקמפיין', 'Custom file for this campaign') : L('המדיה של התבנית', "The template's own media")}
           </Text>
-          <Text style={{ color: sub, fontSize: 11.5, textAlign }} numberOfLines={2}>
+          <Text style={{ color: sub, fontSize: 12, textAlign }} numberOfLines={2}>
             {mediaOverride ? mediaOverride.name || mediaOverride.url : L('אפשר להחליף רק לקמפיין הזה', 'You can replace it for this campaign only')}
           </Text>
         </View>
@@ -901,10 +901,10 @@ export default function WaCreateScreen() {
                 {done ? (
                   <MaterialCommunityIcons name="check" size={13} color="#fff" />
                 ) : (
-                  <Text style={{ color: active ? '#fff' : sub, fontSize: 11, fontWeight: '700' }}>{i + 1}</Text>
+                  <Text style={{ color: active ? '#fff' : sub, fontSize: 12, fontWeight: '700' }}>{i + 1}</Text>
                 )}
               </View>
-              <Text style={{ fontSize: 10.5, color: active ? BRAND : sub, fontWeight: active ? '700' : '400' }} numberOfLines={1}>
+              <Text style={{ fontSize: 12, color: active ? BRAND : sub, fontWeight: active ? '700' : '400' }} numberOfLines={1}>
                 {label}
               </Text>
             </Pressable>
@@ -992,14 +992,14 @@ export default function WaCreateScreen() {
                               {t.friendlyName || t.name}
                             </Text>
                             {pending ? (
-                              <Text style={{ color: '#d97706', fontSize: 11 }}>{L('ממתינה לאישור', 'Pending')}</Text>
+                              <Text style={{ color: '#d97706', fontSize: 12 }}>{L('ממתינה לאישור', 'Pending')}</Text>
                             ) : null}
                             {on ? <MaterialCommunityIcons name="check-circle" size={18} color={BRAND} /> : null}
                           </View>
                           <Text style={{ color: sub, fontSize: 12, textAlign }} numberOfLines={2}>
                             {bodyPreview}
                           </Text>
-                          <Text style={{ color: sub, fontSize: 11, textAlign }}>
+                          <Text style={{ color: sub, fontSize: 12, textAlign }}>
                             {[t.category, t.language].filter(Boolean).join(' · ')}
                           </Text>
                         </Pressable>
@@ -1010,7 +1010,7 @@ export default function WaCreateScreen() {
                     })}
                     {tplId && !filteredTemplates.some((t) => templateKey(t) === tplId) ? previewBlock : null}
                     {approvedTemplates.length > filteredTemplates.length ? (
-                      <Text style={{ color: sub, fontSize: 11.5, textAlign: 'center' }}>
+                      <Text style={{ color: sub, fontSize: 12, textAlign: 'center' }}>
                         {L(`מוצגות ${filteredTemplates.length} – השתמש בחיפוש`, `Showing ${filteredTemplates.length} — use search`)}
                       </Text>
                     ) : null}
@@ -1056,7 +1056,7 @@ export default function WaCreateScreen() {
                         <Text style={{ color: BRAND, fontWeight: '700', fontSize: 12.5 }}>
                           {r.kind === 'tag' ? L('תגית', 'Tag') : r.kind === 'owner' ? L('אחראי', 'Owner') : r.kind === 'field' ? L('שדה איש קשר', 'Contact field') : L('מתקדם', 'Advanced')}
                         </Text>
-                        <IconButton icon="close" size={18} onPress={() => removeRow(r.id)} />
+                        <IconButton accessibilityLabel="close" icon="close" size={18} onPress={() => removeRow(r.id)} />
                       </View>
 
                       {r.kind === 'tag' ? (
@@ -1127,7 +1127,7 @@ export default function WaCreateScreen() {
                       {L('שדה', 'Field')}
                     </Button>
                   </View>
-                  <Text style={{ color: sub, fontSize: 11.5, textAlign }}>
+                  <Text style={{ color: sub, fontSize: 12, textAlign }}>
                     {L(
                       'סינון לפי שלב ליד, רשומות קשורות ו-CTWA זמין באתר.',
                       'Filtering by lead stage, related records and CTWA is available on the web.',
@@ -1151,7 +1151,7 @@ export default function WaCreateScreen() {
                       {L('צפה באנשי קשר', 'View contacts')}
                     </Button>
                   ) : null}
-                  <Text style={{ color: sub, fontSize: 11.5, textAlign }}>
+                  <Text style={{ color: sub, fontSize: 12, textAlign }}>
                     {L(
                       'ספירה מקורבת – הרשימה הסופית נקבעת בעת ההרצה (ללא ספאם / מחוקים; מי שהסיר הסכמה מוחרג).',
                       'Approximate — the final list is resolved at run time (spam/deleted excluded; opted-out contacts are skipped).',
@@ -1244,7 +1244,7 @@ export default function WaCreateScreen() {
                 {info ? (
                   <Section title={L('תצוגה מקדימה', 'Preview')} icon="eye-outline">
                     <TemplateBubble info={info} bodyText={previewBody} mediaUrl={shownMedia} he={he} buttonUrls={buttonUrls} />
-                    <Text style={{ color: sub, fontSize: 11.5, textAlign }}>
+                    <Text style={{ color: sub, fontSize: 12, textAlign }}>
                       {L('‹שדה› יוחלף בערך של כל נמען בעת השליחה.', '‹field› is replaced with each recipient\'s value when sending.')}
                     </Text>
                   </Section>
@@ -1302,7 +1302,7 @@ export default function WaCreateScreen() {
                     <Text style={{ flex: 1, color: when ? theme.colors.onSurface : sub, textAlign }}>
                       {when ? formatWhen(when, he) : mode === 'weekly' ? L('בחר מועד התחלה', 'Pick the first run') : L('בחר תאריך ושעה', 'Pick date & time')}
                     </Text>
-                    <Text style={{ color: sub, fontSize: 11 }}>{deviceTimeZone()}</Text>
+                    <Text style={{ color: sub, fontSize: 12 }}>{deviceTimeZone()}</Text>
                   </Pressable>
                   {mode === 'weekly' ? (
                     <>
@@ -1520,7 +1520,7 @@ function ReviewLine({ label, value }: { label: string; value: string }) {
   const { textAlign } = useRTL();
   return (
     <View style={{ gap: 2 }}>
-      <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11.5, textAlign }}>{label}</Text>
+      <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12, textAlign }}>{label}</Text>
       <Text style={{ color: theme.colors.onSurface, fontSize: 13.5, lineHeight: 19, textAlign }}>{value || '—'}</Text>
     </View>
   );

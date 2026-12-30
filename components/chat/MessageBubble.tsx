@@ -17,6 +17,7 @@ import { chatsApi } from '../../services/api/chats';
 import type { MediaType } from '../../services/mediaCache';
 import { SharedContactItem } from './SharedContactItem';
 import { InteractiveHeader, InteractiveOptions } from './InteractiveOptions';
+import { dyn } from '../../utils/dynColor';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const MAX_BUBBLE_WIDTH = SCREEN_WIDTH * 0.78;
@@ -392,7 +393,7 @@ function MessageBubbleInner({
               style={{ flexDirection: 'row', alignItems: 'center', marginStart: 4 }}
             >
               <MaterialCommunityIcons name="alert-circle" size={size} color="#ef4444" />
-              <Text style={{ color: '#ef4444', fontSize: 11, fontWeight: '700', marginStart: 2 }}>
+              <Text style={{ color: '#ef4444', fontSize: 12, fontWeight: '700', marginStart: 2 }}>
                 {t('chats.retryShort', 'נסה שוב')}
               </Text>
             </Pressable>
@@ -765,7 +766,7 @@ function MessageBubbleInner({
                     hitSlop={8}
                     style={{ borderRadius: 9, paddingHorizontal: 6, paddingVertical: 1, backgroundColor: audioRate !== 1 ? waveActiveColor : 'rgba(128,128,128,0.25)' }}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: audioRate !== 1 ? '#fff' : timeColor }}>{`${audioRate}x`}</Text>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: audioRate !== 1 ? '#fff' : timeColor }}>{`${audioRate}x`}</Text>
                   </Pressable>
                 </View>
               </View>
@@ -1401,7 +1402,7 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   internalLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     marginStart: 3,
   },
@@ -1425,7 +1426,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   scheduledText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     flexShrink: 1,
   },
@@ -1436,7 +1437,7 @@ const styles = StyleSheet.create({
     marginStart: 'auto',
   },
   scheduledCancelText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   meta: {
@@ -1446,7 +1447,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   time: {
-    fontSize: 11,
+    fontSize: 12,
   },
   mediaImage: {
     width: MEDIA_WIDTH,
@@ -1513,7 +1514,7 @@ const styles = StyleSheet.create({
     height: 20,
   },
   audioDuration: {
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 1,
   },
   imageViewerOverlay: {
@@ -1555,7 +1556,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(0,0,0,0.06)',
   },
   templateBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   templateHeaderImage: {
@@ -1596,7 +1597,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   wabaBadge: {
-    fontSize: 10.5,
+    fontSize: 12,
     marginStart: 4,
     fontWeight: '500',
     fontStyle: 'italic',
@@ -1620,7 +1621,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   reactionCount: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     marginStart: 2,
   },
@@ -1631,7 +1632,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   forwardedText: {
-    fontSize: 11,
+    fontSize: 12,
     fontStyle: 'italic',
     fontWeight: '400',
   },
@@ -1696,7 +1697,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: '#fff',
+    get backgroundColor() { return dyn('bg', '#fff'); },
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 2,

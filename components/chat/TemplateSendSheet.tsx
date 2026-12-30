@@ -20,6 +20,7 @@ import { useAppTheme } from '../../hooks/useAppTheme';
 import { useRTL } from '../../hooks/useRTL';
 import { chatsApi } from '../../services/api/chats';
 import type { Template } from '../../types';
+import { dyn } from '../../utils/dynColor';
 
 type Tab = 'quick' | 'manual';
 
@@ -317,10 +318,10 @@ export default function TemplateSendSheet({
                             {item.friendlyName || item.name}
                           </Text>
                           {!!item.friendlyName && item.friendlyName !== item.name && (
-                            <Text style={{ fontSize: 11, color: subText, textAlign: isRTL ? 'right' : 'left' }} numberOfLines={1}>{item.name}</Text>
+                            <Text style={{ fontSize: 12, color: subText, textAlign: isRTL ? 'right' : 'left' }} numberOfLines={1}>{item.name}</Text>
                           )}
                           {!!item.usageType && (
-                            <Text style={{ fontSize: 11, color: ACCENT, textAlign: isRTL ? 'right' : 'left' }}>{item.usageType}</Text>
+                            <Text style={{ fontSize: 12, color: ACCENT, textAlign: isRTL ? 'right' : 'left' }}>{item.usageType}</Text>
                           )}
                           <Text numberOfLines={2} style={{ fontSize: 12.5, color: subText, marginTop: 2, textAlign: isRTL ? 'right' : 'left' }}>
                             {bodyOf(item) || `${item.language} · ${item.category}`}
@@ -344,7 +345,7 @@ export default function TemplateSendSheet({
                       {selected.friendlyName || selected.name}
                     </Text>
                     {!!selected.usageType && (
-                      <Text style={{ fontSize: 11, color: ACCENT, textAlign: isRTL ? 'right' : 'left' }}>{selected.usageType}</Text>
+                      <Text style={{ fontSize: 12, color: ACCENT, textAlign: isRTL ? 'right' : 'left' }}>{selected.usageType}</Text>
                     )}
                   </View>
                   <Text style={{ color: ACCENT, fontWeight: '700', fontSize: 13 }}>{isRTL ? 'החלף' : 'Change'}</Text>
@@ -418,7 +419,7 @@ export default function TemplateSendSheet({
                             ]}
                           />
                           {autoIdx.has(idx) && (
-                            <Text style={{ fontSize: 10, color: ACCENT, fontWeight: '700' }}>{isRTL ? 'אוטו' : 'AUTO'}</Text>
+                            <Text style={{ fontSize: 12, color: ACCENT, fontWeight: '700' }}>{isRTL ? 'אוטו' : 'AUTO'}</Text>
                           )}
                         </View>
                       ))}
@@ -467,7 +468,7 @@ const s = StyleSheet.create({
   chatArea: { borderRadius: 12, padding: 12, gap: 4 },
   bubble: { maxWidth: '92%', minWidth: '45%', borderRadius: 10, padding: 8 },
   media: { width: '100%', height: 150, borderRadius: 6, marginBottom: 6, overflow: 'hidden' },
-  mediaPlaceholder: { backgroundColor: '#b2dfdb', alignItems: 'center', justifyContent: 'center' },
+  mediaPlaceholder: { backgroundColor: dyn('bg', '#b2dfdb'), alignItems: 'center', justifyContent: 'center' },
   btnPreview: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 14, minWidth: '45%', maxWidth: '92%' },
   varRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
   varInput: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 14 },

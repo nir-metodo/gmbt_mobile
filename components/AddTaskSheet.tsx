@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, Modal, Alert } from 'react-native';
+import { View, StyleSheet, Modal } from 'react-native';
 import { Chip, TextInput } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../hooks/useAppTheme';
@@ -25,6 +25,7 @@ import {
   formatDateTimeSafe,
 } from './tasks/TaskFormParts';
 import { rtlRow } from '../hooks/useRowDirection';
+import { toast } from '../utils/toast';
 
 export interface TaskRelatedTo {
   type: 'contact' | 'lead' | 'order' | 'case' | 'quote' | 'invoice' | string;
@@ -200,9 +201,9 @@ export default function AddTaskSheet({
       );
       onDismiss();
       onCreated?.();
-      Alert.alert(t('tasks.taskCreated', 'המשימה נוצרה'));
+      toast(t('tasks.taskCreated', 'המשימה נוצרה'));
     } catch {
-      Alert.alert(t('common.error'));
+      toast(t('common.error'));
     } finally {
       setCreating(false);
     }

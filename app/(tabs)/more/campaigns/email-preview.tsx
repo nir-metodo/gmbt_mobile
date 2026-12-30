@@ -36,6 +36,8 @@ import {
   formatRunAt,
   statusMeta,
 } from '../../../../components/campaigns/email/emailCampaignHelpers';
+import { toast } from '../../../../utils/toast';
+import { dyn } from '../../../../utils/dynColor';
 
 type Phase = 'review' | 'sending' | 'sent' | 'scheduled';
 
@@ -44,7 +46,7 @@ function Stat({ value, label, color }: { value: number | string; label: string; 
   return (
     <View style={styles.stat}>
       <Text style={{ fontSize: 20, fontWeight: '800', color: color || theme.colors.onSurface }}>{value}</Text>
-      <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant, textAlign: 'center' }}>{label}</Text>
+      <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, textAlign: 'center' }}>{label}</Text>
     </View>
   );
 }
@@ -272,11 +274,11 @@ export default function EmailCampaignPreviewScreen() {
         );
       } else {
         setPhase('review');
-        Alert.alert(he ? 'השליחה נכשלה' : 'Send failed', res.error || (he ? 'אירעה שגיאה' : 'Something went wrong'));
+        toast(he ? 'השליחה נכשלה' : 'Send failed', res.error || (he ? 'אירעה שגיאה' : 'Something went wrong'));
       }
     } catch (e: any) {
       setPhase('review');
-      Alert.alert(he ? 'השליחה נכשלה' : 'Send failed', errorMessage(e));
+      toast(he ? 'השליחה נכשלה' : 'Send failed', errorMessage(e));
     } finally {
       sendInFlight.current = false;
     }
@@ -427,7 +429,7 @@ export default function EmailCampaignPreviewScreen() {
             ]}
           >
             <MaterialCommunityIcons name={isSchedule ? 'calendar-clock' : 'send'} size={22} color={isSchedule ? '#4f46e5' : '#c2410c'} />
-            <Text style={{ flex: 1, textAlign, color: '#1e293b', fontWeight: '600' }}>
+            <Text style={{ flex: 1, textAlign, color: theme.colors.onSurface, fontWeight: '600' }}>
               {isSchedule
                 ? he ? `תזמון לשליחה ב-${formatDateTime(scheduleDate, true)}` : `Scheduled for ${formatDateTime(scheduleDate, false)}`
                 : he ? 'הקמפיין יישלח מיד לאחר האישור הסופי' : 'The campaign will be sent right after the final confirmation'}
@@ -490,7 +492,7 @@ export default function EmailCampaignPreviewScreen() {
 
           {/* Warnings */}
           {preview.fromProvider === 'google' && (
-            <View style={[styles.warn, { flexDirection, backgroundColor: '#fffbeb', borderColor: '#fcd34d' }]}>
+            <View style={[styles.warn, { flexDirection, backgroundColor: theme.dark ? '#383734' : '#fffbeb', borderColor: dyn('line', '#fcd34d') }]}>
               <MaterialCommunityIcons name="alert-outline" size={20} color="#b45309" />
               <Text style={{ flex: 1, textAlign, color: '#92400e', fontSize: 12.5, lineHeight: 18 }}>
                 {he
@@ -500,7 +502,7 @@ export default function EmailCampaignPreviewScreen() {
             </View>
           )}
           {hasShortfall && (
-            <View style={[styles.warn, { flexDirection, backgroundColor: '#fef2f2', borderColor: '#fecaca' }]}>
+            <View style={[styles.warn, { flexDirection, backgroundColor: theme.colors.surfaceVariant, borderColor: dyn('line', '#fecaca') }]}>
               <MaterialCommunityIcons name="block-helper" size={20} color="#b91c1c" />
               <Text style={{ flex: 1, textAlign, color: '#991b1b', fontSize: 12.5, lineHeight: 18 }}>
                 {bank?.isTrial
@@ -566,7 +568,7 @@ export default function EmailCampaignPreviewScreen() {
                     </Text>
                   </View>
                   {r.consent === false && (
-                    <Text style={{ color: '#b91c1c', fontSize: 11, fontWeight: '700' }}>{he ? 'הסרה' : 'Opted out'}</Text>
+                    <Text style={{ color: '#b91c1c', fontSize: 12, fontWeight: '700' }}>{he ? 'הסרה' : 'Opted out'}</Text>
                   )}
                 </View>
               ))
@@ -632,7 +634,7 @@ export default function EmailCampaignPreviewScreen() {
         {/* Footer */}
         <View style={[styles.footer, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.outline, paddingBottom: insets.bottom + 10 }]}>
           {blocked && !sending && (
-            <Text style={{ textAlign, color: theme.colors.onSurfaceVariant, fontSize: 11.5, marginBottom: 6 }}>
+            <Text style={{ textAlign, color: theme.colors.onSurfaceVariant, fontSize: 12, marginBottom: 6 }}>
               {missing.length > 0
                 ? (he ? 'כדי להמשיך יש להשלים: ' : 'To continue: ') + missing.join(' · ')
                 : he ? 'אין מספיק קיבולת דיוור לשליחה הזו.' : 'Not enough email capacity for this send.'}

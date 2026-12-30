@@ -10,6 +10,7 @@ import { invoicesApi } from '../services/api/invoices';
 import { sendQuoteViaGambot } from '../services/quoteWhatsApp';
 import { buildQuoteHtml, getQuotePdfBranding, openPdf } from '../utils/documentPdf';
 import type { Quote } from '../types';
+import { toast } from '../utils/toast';
 
 // Only the content the quote form edits is copied (not runtime state like views / signatures / invoice link) — same list as the web.
 const DUPLICATE_FIELDS = [
@@ -39,7 +40,7 @@ export function QuoteRowActions({ quote, user, onChanged }: Props) {
 
   const send = useCallback(() => {
     if (!phone) {
-      Alert.alert('שליחה בוואטסאפ', 'ללקוח אין מספר טלפון.');
+      toast('שליחה בוואטסאפ', 'ללקוח אין מספר טלפון.');
       return;
     }
     Alert.alert(
@@ -56,7 +57,7 @@ export function QuoteRowActions({ quote, user, onChanged }: Props) {
               Alert.alert('נשלח', mode === 'template' ? 'ההצעה נשלחה בתבנית (השיחה הייתה סגורה).' : 'ההצעה נשלחה בוואטסאפ.');
               onChanged();
             } catch (e: any) {
-              Alert.alert('השליחה נכשלה', e?.message || 'שגיאה');
+              toast('השליחה נכשלה', e?.message || 'שגיאה');
             } finally {
               setBusy(null);
             }
@@ -68,7 +69,7 @@ export function QuoteRowActions({ quote, user, onChanged }: Props) {
 
   const copyLink = useCallback(async () => {
     await Clipboard.setStringAsync(quoteUrl);
-    Alert.alert('הקישור הועתק', 'קישור לצפייה בהצעת המחיר הועתק ללוח');
+    toast('הקישור הועתק', 'קישור לצפייה בהצעת המחיר הועתק ללוח');
   }, [quoteUrl]);
 
   const downloadPdf = useCallback(async () => {
@@ -80,7 +81,7 @@ export function QuoteRowActions({ quote, user, onChanged }: Props) {
       ]);
       await openPdf(org, buildQuoteHtml({ ...quote, ...(full || {}) } as Quote, branding), `quote_${quote.quoteNumber || quote.id || 'doc'}`);
     } catch (e: any) {
-      Alert.alert('שגיאה', e?.message || 'יצירת ה-PDF נכשלה');
+      toast('שגיאה', e?.message || 'יצירת ה-PDF נכשלה');
     } finally {
       setBusy(null);
     }
@@ -124,7 +125,7 @@ export function QuoteRowActions({ quote, user, onChanged }: Props) {
       onChanged();
       router.push({ pathname: '/(tabs)/more/quotes/[id]', params: { id: String(newId) } } as any);
     } catch (e: any) {
-      Alert.alert('שגיאה', e?.message || 'שכפול ההצעה נכשל');
+      toast('שגיאה', e?.message || 'שכפול ההצעה נכשל');
     } finally {
       setBusy(null);
     }
@@ -141,7 +142,7 @@ export function QuoteRowActions({ quote, user, onChanged }: Props) {
             await quotesApi.delete(org, quote.id);
             onChanged();
           } catch (e: any) {
-            Alert.alert('שגיאה', e?.message || 'המחיקה נכשלה');
+            toast('שגיאה', e?.message || 'המחיקה נכשלה');
           }
         },
       },

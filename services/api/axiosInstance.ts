@@ -3,6 +3,8 @@ import { Platform } from 'react-native';
 import { API_BASE_URL, ENDPOINTS } from '../../constants/api';
 import { secureStorage, appStorage } from '../storage';
 import { router } from 'expo-router';
+import { saveHttp, readHttp } from '../db/httpCache';
+import { resetLocalDb } from '../db/repository';
 
 // Every request of the app says it comes from the app (the web client sends nothing): the server uses it to know that this user opened the mobile app
 // (the admin Users tab's "נכנס מהאפליקציה"). Set on the global axios defaults - before axios.create below, so the instance inherits it, and so the raw
@@ -97,6 +99,7 @@ const isSessionExpired = (e: any): boolean => e?.sessionExpired === true;
 const DEAD_SESSION_RE = /INVALID_REFRESH_TOKEN|TOKEN_EXPIRED|USER_DISABLED|USER_NOT_FOUND|MISSING_REFRESH_TOKEN|INVALID_GRANT_TYPE|Missing refreshToken|^Account /i;
 
 const forceLogout = async () => {
+  resetLocalDb().catch(() => {});
   try { await appStorage.clearAll(); } catch { /* keychain unreadable - the in-memory session is still dropped below */ }
   delete axiosInstance.defaults.headers.common['Authorization'];
   try { getAuthStore().setState({ user: null, error: null }); } catch {}
@@ -287,8 +290,9 @@ axiosInstance.interceptors.request.use(
     // `skipCircuit` marks a user-initiated send (voice/media): background calls that failed must never make the app refuse to
     // even try sending - that rejection happens locally with no network request, so the message just showed "failed".
     if (!(config as any).skipCircuit && !checkCircuit()) {
+      // config is attached so the response handler can still answer a read from the saved copy.
       return Promise.reject(
-        new Error('Service temporarily unavailable. Please try again.')
+        Object.assign(new Error('Service temporarily unavailable. Please try again.'), { config })
       );
     }
 
@@ -346,9 +350,19 @@ axiosInstance.interceptors.response.use(
       return refreshAndRetry(response.config);
     }
 
+    if (response.status === 200 && !(response as any).fromCache) saveHttp(response.config, response.data);
+
     return response;
   },
   async (error: AxiosError) => {
+    // No signal / server down: a read is answered from the last saved copy (if there is one) instead of failing.
+    if ((!error.response || (error.response.status ?? 0) >= 500) && error.config) {
+      const saved = await readHttp(error.config);
+      if (saved !== undefined) {
+        return { data: saved, status: 200, statusText: 'OK (saved copy)', headers: {}, config: error.config, request: undefined, fromCache: true } as any;
+      }
+    }
+
     const isServerError = !error.response || (error.response?.status ?? 0) >= 500;
     const isTimeout = error.code === 'ECONNABORTED';
     const isNetworkError = error.message === 'Network Error';

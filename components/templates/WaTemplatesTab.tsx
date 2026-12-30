@@ -1,3 +1,4 @@
+import { EmptyState } from '../EmptyState';
 ﻿import React, { useCallback, useMemo, useState } from 'react';
 import { View, StyleSheet, FlatList, Pressable, Linking, Alert, RefreshControl, Modal, ScrollView } from 'react-native';
 import { Text, Card, Chip, ActivityIndicator, IconButton, Button, FAB } from 'react-native-paper';
@@ -14,7 +15,7 @@ import { campaignsApi, type WaTemplate } from '../../services/api/campaigns';
 import axiosInstance from '../../services/api/axiosInstance';
 import { WEB_APP_BASE_URL } from '../../constants/api';
 import { defaultTemplateInfo } from './DefaultTemplatesTab';
-import { rtlRow } from '../../hooks/useRowDirection';
+import { rtlRow, rtlStart } from '../../hooks/useRowDirection';
 
 type StatusFilter = 'all' | 'APPROVED' | 'PENDING' | 'REJECTED';
 
@@ -110,7 +111,7 @@ export default function WaTemplatesTab() {
     const s = STATUS_STYLE[statusKey(t)] || { bg: '#e5e7eb', fg: '#374151', he: t.status || '—', en: t.status || '—' };
     return (
       <View style={[styles.pill, { backgroundColor: s.bg }]}>
-        <Text style={{ fontSize: 11, fontWeight: '700', color: s.fg }}>{isRTL ? s.he : s.en}</Text>
+        <Text style={{ fontSize: 12, fontWeight: '700', color: s.fg }}>{isRTL ? s.he : s.en}</Text>
       </View>
     );
   };
@@ -128,7 +129,7 @@ export default function WaTemplatesTab() {
           </View>
           {def ? (
             <View style={{ marginTop: 4, gap: 2 }}>
-              <Text style={{ alignSelf: isRTL ? 'flex-end' : 'flex-start', fontSize: 11, fontWeight: '700', color: def.setup ? '#1d4ed8' : '#047857', backgroundColor: def.setup ? '#dbeafe' : '#d1fae5', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 1 }}>
+              <Text style={{ alignSelf: rtlStart(isRTL), fontSize: 12, fontWeight: '700', color: def.setup ? '#1d4ed8' : '#047857', backgroundColor: def.setup ? '#dbeafe' : '#d1fae5', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 1 }}>
                 {def.setup ? (isRTL ? 'תבנית הקמה' : 'Setup template') : (isRTL ? 'תבנית ברירת מחדל' : 'Default template')}
               </Text>
               {def.use ? <Text style={{ fontSize: 12, color: '#047857', textAlign, lineHeight: 17 }}>{isRTL ? 'משמשת ל: ' : 'Used for: '}{def.use}</Text> : null}
@@ -175,10 +176,7 @@ export default function WaTemplatesTab() {
           contentContainerStyle={{ padding: 12, paddingBottom: 110 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={syncStatus} />}
           ListEmptyComponent={
-            <View style={styles.center}>
-              <MaterialCommunityIcons name="message-text-outline" size={44} color={theme.colors.onSurfaceVariant} />
-              <Text style={{ color: theme.colors.onSurfaceVariant, marginTop: 8 }}>{isRTL ? 'אין תבניות להצגה' : 'No templates to show'}</Text>
-            </View>
+            <EmptyState icon="message-text-outline" title={isRTL ? 'אין תבניות להצגה' : 'No templates to show'} />
           }
         />
       )}
@@ -197,7 +195,7 @@ export default function WaTemplatesTab() {
             <View style={[styles.rowBetween, { flexDirection: rtlRow(isRTL), marginBottom: 8 }]}>
               <Text numberOfLines={1} style={[styles.name, { flex: 1, color: theme.colors.onSurface, textAlign }]}>{selected?.friendlyName || selected?.name}</Text>
               {selected ? statusChip(selected) : null}
-              <IconButton icon="close" size={20} onPress={() => setSelected(null)} />
+              <IconButton accessibilityLabel="close" icon="close" size={20} onPress={() => setSelected(null)} />
             </View>
             <ScrollView style={{ maxHeight: 420 }}>
               {selInfo ? <TemplateBubble info={selInfo} he={isRTL} /> : null}
@@ -236,7 +234,7 @@ const styles = StyleSheet.create({
   rowBetween: { alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   name: { fontSize: 15, fontWeight: '700' },
   snippet: { fontSize: 13, marginTop: 6 },
-  meta: { fontSize: 11, marginTop: 6 },
+  meta: { fontSize: 12, marginTop: 6 },
   pill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
   fab: { position: 'absolute', right: 16, backgroundColor: '#2e6155' },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },

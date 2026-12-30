@@ -1,5 +1,6 @@
 import axiosInstance from './axiosInstance';
 import { ENDPOINTS } from '../../constants/api';
+import { assertSuccess } from './responseGuard';
 
 export interface OrderItem {
   id?: string;
@@ -146,7 +147,7 @@ export const ordersApi = {
       userId: userId ?? '',
       userName: userName ?? '',
     });
-    return response.data;
+    return assertSuccess(response.data);
   },
 
   async update(organization: string, orderId: string, order: Partial<Order> & { customerName?: string; discount?: number; isPaid?: boolean; orderNumber?: string; dynamicData?: Record<string, any> }, userId?: string, userName?: string): Promise<any> {
@@ -179,7 +180,7 @@ export const ordersApi = {
       userId: userId ?? '',
       userName: userName ?? '',
     });
-    return response.data;
+    return assertSuccess(response.data);
   },
 
   async updateStatus(organization: string, orderId: string, status: string, userId?: string, userName?: string): Promise<any> {
@@ -190,7 +191,7 @@ export const ordersApi = {
       userId: userId ?? '',
       userName: userName ?? '',
     });
-    return response.data;
+    return assertSuccess(response.data);
   },
 
   async addNote(organization: string, orderId: string, note: string, userId?: string, userName?: string): Promise<any> {
@@ -211,7 +212,7 @@ export const ordersApi = {
       organization,
       orderId,
     });
-    return response.data;
+    return assertSuccess(response.data);
   },
 
   async getSettings(organization: string): Promise<{ statuses: OrderStatusConfig[]; defaultView?: 'list' | 'kanban' }> {

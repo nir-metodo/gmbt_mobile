@@ -118,7 +118,7 @@ export default function LeadStagesMenuBody({ leads, activeLeadId, stages, resolv
           </Text>
           {label ? (
             <View style={{ backgroundColor: `${color}22`, borderColor: `${color}66`, borderWidth: 1, borderRadius: 10, paddingHorizontal: 7, paddingVertical: 1, maxWidth: 120 }}>
-              <Text style={{ fontSize: 11, fontWeight: '700', color }} numberOfLines={1}>{label}</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color }} numberOfLines={1}>{label}</Text>
             </View>
           ) : null}
         </Pressable>
@@ -133,7 +133,7 @@ export default function LeadStagesMenuBody({ leads, activeLeadId, stages, resolv
     <ScrollView style={{ maxHeight: 340 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
       {renderLeadRow(active, true)}
       <Divider />
-      <Text style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 2, fontSize: 11, fontWeight: '700', color: theme.colors.onSurfaceVariant }}>
+      <Text style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 2, fontSize: 12, fontWeight: '700', color: theme.colors.onSurfaceVariant }}>
         {isRTL ? `לידים קודמים (${previous.length})` : `Previous leads (${previous.length})`}
       </Text>
       {previous.map((l) => renderLeadRow(l, false))}

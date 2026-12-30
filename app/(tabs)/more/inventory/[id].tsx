@@ -1,13 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import {
-  View,
-  StyleSheet,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  Alert,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
 import {
   Text,
   ActivityIndicator,
@@ -31,6 +23,7 @@ import { formatDate, withAlpha } from '../../../../utils/formatters';
 import { borderRadius } from '../../../../constants/theme';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
 import { PrimaryActionBar } from '../../../../components/PrimaryActionBar';
+import { toast } from '../../../../utils/toast';
 
 const BRAND_COLOR = '#2e6155';
 const LOW_STOCK_THRESHOLD = 5;
@@ -109,7 +102,7 @@ export default function InventoryDetailScreen() {
       await fetchItem();
       await fetchMovements();
     } catch (err: any) {
-      Alert.alert(t('common.error'), err.message || t('errors.generic'));
+      toast(t('common.error'), err.message || t('errors.generic'));
     } finally {
       setAdjusting(false);
     }
@@ -280,7 +273,7 @@ export default function InventoryDetailScreen() {
               <Text variant="titleMedium" style={{ color: theme.colors.onSurface, fontWeight: '700' }}>
                 {t('inventory.adjustStock')}
               </Text>
-              <IconButton icon="close" size={20} onPress={() => { setAdjustModalVisible(false); setAdjustQty(''); setAdjustNote(''); }} />
+              <IconButton accessibilityLabel="close" icon="close" size={20} onPress={() => { setAdjustModalVisible(false); setAdjustQty(''); setAdjustNote(''); }} />
             </View>
 
             <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 16 }}>

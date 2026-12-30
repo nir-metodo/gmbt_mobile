@@ -448,7 +448,7 @@ const styles = StyleSheet.create({
   },
   dropText: {
     color: '#fff',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   dragHint: {

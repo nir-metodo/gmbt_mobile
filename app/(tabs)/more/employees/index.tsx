@@ -1,14 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import {
-  View,
-  FlatList,
-  StyleSheet,
-  RefreshControl,
-  Pressable,
-  ScrollView,
-  Alert,
-  AppState,
-} from 'react-native';
+import { View, FlatList, StyleSheet, RefreshControl, Pressable, ScrollView, AppState } from 'react-native';
 import {
   Appbar,
   Surface,
@@ -37,6 +28,8 @@ import axiosInstance from '../../../../services/api/axiosInstance';
 import { ENDPOINTS } from '../../../../constants/api';
 import { getInitials } from '../../../../utils/formatters';
 import { getDataVisibility } from '../../../../constants/permissions';
+import { toast } from '../../../../utils/toast';
+import { EmptyState } from '../../../../components/EmptyState';
 
 const BRAND_COLOR = '#2e6155';
 const CLOCK_COLOR = '#2A9D8F';
@@ -744,10 +737,7 @@ function ManageTab({ org }: { org: string }) {
           </Surface>
         )}
         ListEmptyComponent={
-          <View style={s.center}>
-            <MaterialCommunityIcons name="account-group-outline" size={56} color={theme.colors.onSurfaceVariant + '50'} />
-            <Text style={{ color: theme.colors.onSurfaceVariant, marginTop: 12 }}>{t('common.noResults')}</Text>
-          </View>
+          <EmptyState icon="account-group-outline" title={t('common.noResults')} />
         }
       />
 
@@ -764,7 +754,7 @@ function ManageTab({ org }: { org: string }) {
                 <Text variant="titleLarge" style={{ flex: 1, color: theme.colors.onSurface, fontWeight: '700', textAlign: isRTL ? 'right' : 'left' }}>
                   {selected.name}
                 </Text>
-                <IconButton icon="close" onPress={() => { setSelected(null); setRecords([]); }} />
+                <IconButton accessibilityLabel="close" icon="close" onPress={() => { setSelected(null); setRecords([]); }} />
               </View>
 
               <View style={[s.empModalStats, { flexDirection: 'row' }]}>
@@ -916,7 +906,7 @@ function ReportTab({ org, userId, userName }: { org: string; userId: string; use
       setRecords(data);
       setGenerated(true);
     } catch {
-      Alert.alert(t('common.error'));
+      toast(t('common.error'));
     } finally {
       setLoading(false);
     }
@@ -1189,7 +1179,7 @@ function ReportTab({ org, userId, userName }: { org: string; userId: string; use
                   <View style={s.tierLabelWrap}>
                     <View style={[s.tierDot, { backgroundColor: row.color }]} />
                     <Text style={{ color: theme.colors.onSurface, fontWeight: '700', fontSize: 13, width: 42 }}>{row.label}</Text>
-                    <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11 }} numberOfLines={1}>{row.hint}</Text>
+                    <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }} numberOfLines={1}>{row.hint}</Text>
                   </View>
                   <View style={[s.tierTrack, { backgroundColor: theme.colors.surfaceVariant }]}>
                     <View style={[s.tierFill, { backgroundColor: row.color, width: `${Math.min(100, (row.hours / grand) * 100)}%` }]} />
@@ -1248,7 +1238,7 @@ function ReportTab({ org, userId, userName }: { org: string; userId: string; use
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
                   {chips.map((c, ci) => (
                     <View key={ci} style={{ backgroundColor: c.bg, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
-                      <Text style={{ color: c.color, fontSize: 11, fontWeight: '700' }}>{c.label}</Text>
+                      <Text style={{ color: c.color, fontSize: 12, fontWeight: '700' }}>{c.label}</Text>
                     </View>
                   ))}
                 </View>
@@ -1291,7 +1281,7 @@ export default function EmployeesScreen() {
 
   return (
     <View style={[s.container, { backgroundColor: theme.colors.background }]}>
-      <Appbar.Header style={{ backgroundColor: BRAND_COLOR }} mode="center-aligned">
+      <Appbar.Header style={{ backgroundColor: theme.custom.headerBackground }} mode="center-aligned">
         <Appbar.BackAction onPress={() => router.back()} color="#FFF" />
         <Appbar.Content title={t('employees.title')} titleStyle={s.headerTitle} />
       </Appbar.Header>

@@ -10,6 +10,7 @@ import { sendDocAndAlert } from '../utils/sendDocAlert';
 import { buildInvoiceHtml, openPdf } from '../utils/documentPdf';
 import { formatCurrency } from '../utils/formatters';
 import { currencySymbol } from '../utils/currency';
+import { toast } from '../utils/toast';
 
 /** Unpaid balance of an issued tax invoice / tax-invoice-receipt (mirrors the invoice screen + web getOpenBalance). */
 export function getOpenBalance(inv: Invoice): number {
@@ -66,11 +67,11 @@ export function InvoiceRowActions({ invoice, user, onChanged }: Props) {
 
   const send = useCallback(() => {
     if (!issued) {
-      Alert.alert('שליחה בוואטסאפ', 'המסמך עדיין לא הופק. יש להפיק אותו לפני השליחה.');
+      toast('שליחה בוואטסאפ', 'המסמך עדיין לא הופק. יש להפיק אותו לפני השליחה.');
       return;
     }
     if (!phone) {
-      Alert.alert('שליחה בוואטסאפ', 'ללקוח אין מספר טלפון.');
+      toast('שליחה בוואטסאפ', 'ללקוח אין מספר טלפון.');
       return;
     }
     Alert.alert(
@@ -105,7 +106,7 @@ export function InvoiceRowActions({ invoice, user, onChanged }: Props) {
 
   const copyLink = useCallback(async () => {
     await Clipboard.setStringAsync(url);
-    Alert.alert('הקישור הועתק', 'קישור לצפייה במסמך הועתק ללוח');
+    toast('הקישור הועתק', 'קישור לצפייה במסמך הועתק ללוח');
   }, [url]);
 
   const downloadPdf = useCallback(async () => {
@@ -117,7 +118,7 @@ export function InvoiceRowActions({ invoice, user, onChanged }: Props) {
       ]);
       await openPdf(org, buildInvoiceHtml({ ...invoice, ...(full || {}) } as Invoice, branding), `invoice_${invoice.documentNumber || invoice.id || 'doc'}`);
     } catch (e: any) {
-      Alert.alert('שגיאה', e?.message || 'יצירת ה-PDF נכשלה');
+      toast('שגיאה', e?.message || 'יצירת ה-PDF נכשלה');
     } finally {
       setBusy(null);
     }
@@ -139,7 +140,7 @@ export function InvoiceRowActions({ invoice, user, onChanged }: Props) {
               if (!(res?.Success ?? res?.success)) throw new Error(res?.Message || res?.message || 'ההפקה נכשלה');
               onChanged();
             } catch (e: any) {
-              Alert.alert('שגיאה', e?.message || 'ההפקה נכשלה');
+              toast('שגיאה', e?.message || 'ההפקה נכשלה');
             } finally {
               setBusy(null);
             }
@@ -154,7 +155,7 @@ export function InvoiceRowActions({ invoice, user, onChanged }: Props) {
     const bal = getOpenBalance(invoice);
     const total = Number(invoice.total) || 0;
     if (targetType === 'receipt' && bal <= 0) {
-      Alert.alert(label, 'אין יתרה פתוחה במסמך הזה.');
+      toast(label, 'אין יתרה פתוחה במסמך הזה.');
       return;
     }
     // partly paid → receipt for the remaining balance only (0 = the whole document)
@@ -174,7 +175,7 @@ export function InvoiceRowActions({ invoice, user, onChanged }: Props) {
             onChanged();
             router.push({ pathname: '/(tabs)/more/invoices/[id]', params: { id: String(newId) } } as any);
           } catch (e: any) {
-            Alert.alert('שגיאה', e?.message || 'יצירת המסמך נכשלה');
+            toast('שגיאה', e?.message || 'יצירת המסמך נכשלה');
           } finally {
             setBusy(null);
           }
@@ -198,7 +199,7 @@ export function InvoiceRowActions({ invoice, user, onChanged }: Props) {
       onChanged();
       router.push({ pathname: '/(tabs)/more/invoices/[id]', params: { id: String(newId) } } as any);
     } catch (e: any) {
-      Alert.alert('שגיאה', e?.message || 'שכפול המסמך נכשל');
+      toast('שגיאה', e?.message || 'שכפול המסמך נכשל');
     } finally {
       setBusy(null);
     }
@@ -215,7 +216,7 @@ export function InvoiceRowActions({ invoice, user, onChanged }: Props) {
             await invoicesApi.delete(org, invoice.id as string);
             onChanged();
           } catch (e: any) {
-            Alert.alert('שגיאה', e?.message || 'המחיקה נכשלה');
+            toast('שגיאה', e?.message || 'המחיקה נכשלה');
           }
         },
       },

@@ -3,6 +3,7 @@ import { View, Pressable, StyleSheet, Text } from 'react-native';
 import { Image } from 'expo-image';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { CustomerMediaItem, MediaSource } from '../../services/api/customerMedia';
+import { dyn } from '../../utils/dynColor';
 
 const BRAND = '#2e6155';
 
@@ -96,12 +97,12 @@ function CustomerMediaTileBase({ item, size, selected, selecting, folderColor, l
 export const CustomerMediaTile = memo(CustomerMediaTileBase);
 
 const styles = StyleSheet.create({
-  tile: { borderRadius: 10, overflow: 'hidden', backgroundColor: '#e8edf1' },
+  tile: { borderRadius: 10, overflow: 'hidden', get backgroundColor() { return dyn('bg', '#e8edf1'); } },
   tileSelected: { borderWidth: 3, borderColor: BRAND },
-  plain: { alignItems: 'center', justifyContent: 'center', padding: 6, gap: 2, backgroundColor: '#eef2f5' },
+  plain: { alignItems: 'center', justifyContent: 'center', padding: 6, gap: 2, get backgroundColor() { return dyn('bg', '#eef2f5'); } },
   video: { backgroundColor: '#1f2937' },
-  ext: { fontSize: 10, fontWeight: '800', color: '#94a3b8' },
-  name: { fontSize: 10, color: '#475569', textAlign: 'center' },
+  ext: { fontSize: 12, fontWeight: '800', color: '#94a3b8' },
+  name: { fontSize: 12, get color() { return dyn('text', '#475569'); }, textAlign: 'center' },
   dim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(46,97,85,0.28)' },
   sourceBadge: {
     position: 'absolute', bottom: 5, start: 5,
@@ -117,8 +118,8 @@ const styles = StyleSheet.create({
     position: 'absolute', top: 5, end: 5,
     width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
   },
-  checkOn: { backgroundColor: BRAND, borderWidth: 2, borderColor: '#fff' },
-  checkOff: { backgroundColor: 'rgba(0,0,0,0.25)', borderWidth: 2, borderColor: '#fff' },
+  checkOn: { backgroundColor: BRAND, borderWidth: 2, get borderColor() { return dyn('line', '#fff'); } },
+  checkOff: { backgroundColor: 'rgba(0,0,0,0.25)', borderWidth: 2, get borderColor() { return dyn('line', '#fff'); } },
 });
 
 export default CustomerMediaTile;

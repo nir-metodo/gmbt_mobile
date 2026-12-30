@@ -9,6 +9,7 @@ import { useAuthStore } from '../stores/authStore';
 import { chatsApi } from '../services/api/chats';
 import { usersApi } from '../services/api/users';
 import { rtlRow } from '../hooks/useRowDirection';
+import { dyn } from '../utils/dynColor';
 
 interface InternalMessage {
   messageId?: string;
@@ -325,7 +326,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#ede9fe',
+    get backgroundColor() { return dyn('bg', '#ede9fe'); },
     borderRadius: 14,
     paddingHorizontal: 10,
     paddingVertical: 3,
@@ -360,8 +361,8 @@ const styles = StyleSheet.create({
   card: { borderRadius: 12, borderWidth: 1, padding: 12, marginBottom: 10 },
   cardHeader: { alignItems: 'center', gap: 8 },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
-  badgeText: { fontSize: 11, fontWeight: '700' },
+  badgeText: { fontSize: 12, fontWeight: '700' },
   newBadge: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 1 },
-  newBadgeText: { color: '#FFF', fontSize: 11, fontWeight: '700' },
+  newBadgeText: { color: '#FFF', fontSize: 12, fontWeight: '700' },
   cardFooter: { alignItems: 'center', gap: 4, marginTop: 8 },
 });

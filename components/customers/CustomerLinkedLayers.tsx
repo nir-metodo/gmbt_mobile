@@ -19,6 +19,7 @@ import {
 import { formatCurrency, formatDate, formatPhoneNumber, withAlpha } from '../../utils/formatters';
 import type { CustomerLinkedItems } from '../../services/api/customers';
 import type { PhoneCall } from '../../types';
+import { toast } from '../../utils/toast';
 
 const TONE_COLORS: Record<Exclude<Tone, ''>, string> = { ok: '#16A34A', wait: '#D97706', bad: '#DC2626' };
 
@@ -67,7 +68,7 @@ export function CustomerLinkedLayers({ layer, color, org, linked, calls, canOpen
       Linking.openURL(o.url).catch(() => Alert.alert(t('common.error'), t('errors.generic')));
     } else {
       const lines = Object.entries(o.answers).map(([k, v]) => `${k}: ${v}`).join('\n');
-      Alert.alert(o.title, lines || t('customers.noAnswers'));
+      toast(o.title, lines || t('customers.noAnswers'));
     }
   }, [router, t]);
   const rowOpens = useCallback((r: LinkedRow) => !!r.open && (r.open.kind !== 'esign' || canOpenEsign), [canOpenEsign]);
@@ -331,7 +332,7 @@ const styles = StyleSheet.create({
   row: { alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
   icon: { width: 36, height: 36, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
   badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
-  badgeText: { fontSize: 11, fontWeight: '700' },
+  badgeText: { fontSize: 12, fontWeight: '700' },
   groupHeader: { alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
 });
 

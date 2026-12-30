@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, View, Alert } from 'react-native';
+import { Modal, View } from 'react-native';
 import { useRTL } from '../hooks/useRTL';
 import { paymentsApi } from '../services/api/payments';
 import { sendDocAndAlert } from '../utils/sendDocAlert';
@@ -13,6 +13,7 @@ import {
   ChoiceChips,
   MoreDetailsToggle,
 } from './tasks/TaskFormParts';
+import { toast } from '../utils/toast';
 
 interface Props {
   visible: boolean;
@@ -57,7 +58,7 @@ export default function SendPaymentLinkSheet({ visible, onDismiss, onDone, user,
   const submit = async () => {
     const value = parseFloat(amount.replace(',', '.'));
     if (!value || value <= 0) {
-      Alert.alert(tr('שגיאה', 'Error'), tr('נא להזין סכום תקין', 'Please enter a valid amount'));
+      toast(tr('שגיאה', 'Error'), tr('נא להזין סכום תקין', 'Please enter a valid amount'));
       return;
     }
     setBusy(true);
@@ -73,7 +74,7 @@ export default function SendPaymentLinkSheet({ visible, onDismiss, onDone, user,
       });
       const url = result?.gambotPaymentUrl || result?.paymentUrl;
       if (!result?.success || !url) {
-        Alert.alert(tr('שגיאה', 'Error'), result?.error || tr('יצירת קישור התשלום נכשלה', 'Could not create the payment link'));
+        toast(tr('שגיאה', 'Error'), result?.error || tr('יצירת קישור התשלום נכשלה', 'Could not create the payment link'));
         return;
       }
       onDismiss();
@@ -90,7 +91,7 @@ export default function SendPaymentLinkSheet({ visible, onDismiss, onDone, user,
       });
       onDone?.();
     } catch {
-      Alert.alert(tr('שגיאה', 'Error'), tr('יצירת קישור התשלום נכשלה', 'Could not create the payment link'));
+      toast(tr('שגיאה', 'Error'), tr('יצירת קישור התשלום נכשלה', 'Could not create the payment link'));
     } finally {
       setBusy(false);
     }

@@ -13,6 +13,6 @@ export function useRTL() {
     // Only reverse manually when the layout is NOT natively RTL.
     flexDirection: I18nManager.isRTL ? 'row' as const : isRTL ? 'row-reverse' as const : 'row' as const,
     writingDirection: isRTL ? 'rtl' as const : 'ltr' as const,
-    alignSelf: isRTL ? 'flex-end' as const : 'flex-start' as const,
+    alignSelf: I18nManager.isRTL ? 'flex-start' as const : isRTL ? 'flex-end' as const : 'flex-start' as const,
   };
 }

@@ -1,5 +1,6 @@
 import axiosInstance from './axiosInstance';
 import { ENDPOINTS } from '../../constants/api';
+import { assertSuccess } from './responseGuard';
 import type { Lead, LeadStage } from '../../types';
 import type { WonDeal } from '../../utils/wonDeal';
 
@@ -111,7 +112,7 @@ export const leadsApi = {
       // Without this the lead's timeline documented every change as "system" instead of the real user.
       user: { userName: userName || '' },
     });
-    return response.data;
+    return assertSuccess(response.data);
   },
 
   async update(organization: string, lead: Partial<Lead>, userId?: string, userName?: string): Promise<any> {
@@ -125,7 +126,7 @@ export const leadsApi = {
       // Without this the lead's timeline documented every change as "system" instead of the real user.
       user: { userName: userName || '' },
     });
-    return response.data;
+    return assertSuccess(response.data);
   },
 
   // deal = amount confirmed in the won-deal dialog (see utils/wonDeal.ts); omitted -> the lead amount is left as is.
@@ -152,7 +153,7 @@ export const leadsApi = {
       organization,
       leadId,
     });
-    return response.data;
+    return assertSuccess(response.data);
   },
 
   async getPipelineSettings(organization: string): Promise<{ stages: LeadStage[]; enableProductCatalog?: boolean; syncCatalogToValue?: boolean; enableQuoteFromLeadForm?: boolean; customSources?: LeadCustomSource[] }> {

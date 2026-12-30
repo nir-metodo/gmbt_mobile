@@ -11,6 +11,9 @@ import { chatsApi } from '../../services/api/chats';
 import { campaignsApi, type WaTemplate } from '../../services/api/campaigns';
 import axiosInstance from '../../services/api/axiosInstance';
 import { analyzeTemplate } from '../campaigns/whatsapp/campaignUtils';
+import { dyn } from '../../utils/dynColor';
+import { rtlStart } from '../../hooks/useRowDirection';
+import { toast } from '../../utils/toast';
 
 /**
  * Default WhatsApp templates per role: what the app (and the web) sends when the 24h conversation window is CLOSED
@@ -112,7 +115,7 @@ export default function DefaultTemplatesTab() {
       setAssignments(next);
       setPickRole(null);
     } catch (e: any) {
-      Alert.alert(tr('שגיאה', 'Error'), e?.message || tr('השמירה נכשלה', 'Save failed'));
+      toast(tr('שגיאה', 'Error'), e?.message || tr('השמירה נכשלה', 'Save failed'));
     } finally {
       setSaving(false);
     }
@@ -129,10 +132,10 @@ export default function DefaultTemplatesTab() {
         );
         await load();
       } else {
-        Alert.alert(tr('שגיאה', 'Error'), res.data?.Message || tr('יצירת התבניות נכשלה', 'Template creation failed'));
+        toast(tr('שגיאה', 'Error'), res.data?.Message || tr('יצירת התבניות נכשלה', 'Template creation failed'));
       }
     } catch (e: any) {
-      Alert.alert(tr('שגיאה', 'Error'), e?.message || tr('יצירת התבניות נכשלה', 'Template creation failed'));
+      toast(tr('שגיאה', 'Error'), e?.message || tr('יצירת התבניות נכשלה', 'Template creation failed'));
     } finally {
       setCreating(false);
     }
@@ -157,14 +160,14 @@ export default function DefaultTemplatesTab() {
         </Text>
 
         {missing.length > 0 && (
-          <View style={[styles.notice, { backgroundColor: '#fffbeb', borderColor: '#fcd34d' }]}>
+          <View style={[styles.notice, { backgroundColor: theme.dark ? '#383734' : '#fffbeb', borderColor: dyn('line', '#fcd34d') }]}>
             <Text style={{ color: '#92400e', fontSize: 13, textAlign, lineHeight: 20 }}>
               {tr(
                 `חסרה תבנית ל-${missing.length} פעולות. בלעדיה אי אפשר לשלוח אותן כשהשיחה סגורה.`,
                 `${missing.length} actions have no template, so they cannot be sent when the conversation is closed.`,
               )}
             </Text>
-            <Button mode="contained" compact loading={creating} disabled={creating} onPress={createDefaults} buttonColor="#2e6155" textColor="#fff" style={{ marginTop: 10, alignSelf: isRTL ? 'flex-end' : 'flex-start' }}>
+            <Button mode="contained" compact loading={creating} disabled={creating} onPress={createDefaults} buttonColor="#2e6155" textColor="#fff" style={{ marginTop: 10, alignSelf: rtlStart(isRTL) }}>
               {tr('צור תבניות ברירת מחדל', 'Create default templates')}
             </Button>
           </View>
@@ -192,7 +195,7 @@ export default function DefaultTemplatesTab() {
               </View>
               {st ? (
                 <View style={[styles.pill, { backgroundColor: st.bg }]}>
-                  <Text style={{ color: st.fg, fontSize: 11, fontWeight: '700' }}>{isRTL ? st.he : st.en}</Text>
+                  <Text style={{ color: st.fg, fontSize: 12, fontWeight: '700' }}>{isRTL ? st.he : st.en}</Text>
                 </View>
               ) : null}
               <MaterialCommunityIcons name={isRTL ? 'chevron-left' : 'chevron-right'} size={20} color={theme.colors.onSurfaceVariant} />
@@ -250,6 +253,6 @@ const styles = StyleSheet.create({
   pill: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
   sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16 },
-  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: '#cbd5e1', marginBottom: 12 },
+  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, get backgroundColor() { return dyn('bg', '#cbd5e1'); }, marginBottom: 12 },
   opt: { alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 8 },
 });

@@ -15,6 +15,8 @@ import AddTaskSheet from '../../../../components/AddTaskSheet';
 import type { OrgUser } from '../../../../types';
 import { useAppTheme } from '../../../../hooks/useAppTheme';
 import { rtlRow } from '../../../../hooks/useRowDirection';
+import { toast } from '../../../../utils/toast';
+import { dyn } from '../../../../utils/dynColor';
 
 const BRAND_COLOR = '#2e6155';
 
@@ -629,11 +631,11 @@ export default function CalendarScreen() {
     const email = formAttendeeInput.trim().toLowerCase();
     if (!email) return;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      Alert.alert(isRTL ? 'שגיאה' : 'Error', isRTL ? 'כתובת אימייל לא תקינה' : 'Invalid email address');
+      toast(isRTL ? 'שגיאה' : 'Error', isRTL ? 'כתובת אימייל לא תקינה' : 'Invalid email address');
       return;
     }
     if (formAttendees.includes(email)) {
-      Alert.alert(isRTL ? 'שגיאה' : 'Error', isRTL ? 'נמען כבר קיים' : 'Attendee already added');
+      toast(isRTL ? 'שגיאה' : 'Error', isRTL ? 'נמען כבר קיים' : 'Attendee already added');
       return;
     }
     setFormAttendees([...formAttendees, email]);
@@ -682,7 +684,7 @@ export default function CalendarScreen() {
 
   const handleSave = async () => {
     if (!formTitle.trim()) {
-      Alert.alert(isRTL ? 'שגיאה' : 'Error', isRTL ? 'שם האירוע חובה' : 'Event title is required');
+      toast(isRTL ? 'שגיאה' : 'Error', isRTL ? 'שם האירוע חובה' : 'Event title is required');
       return;
     }
     setSaving(true);
@@ -739,7 +741,7 @@ export default function CalendarScreen() {
       setModalVisible(false);
       loadData();
     } catch (e: any) {
-      Alert.alert(isRTL ? 'שגיאה' : 'Error', e?.message || 'Failed to save event');
+      toast(isRTL ? 'שגיאה' : 'Error', e?.message || 'Failed to save event');
     } finally {
       setSaving(false);
     }
@@ -759,7 +761,7 @@ export default function CalendarScreen() {
               await calendarApi.deleteEvent(org, event.id);
               loadData();
             } catch (e: any) {
-              Alert.alert(isRTL ? 'שגיאה' : 'Error', e?.message || 'Failed');
+              toast(isRTL ? 'שגיאה' : 'Error', e?.message || 'Failed');
             }
           },
         },
@@ -777,7 +779,7 @@ export default function CalendarScreen() {
       setTasks(prev => prev.map(tk => (tk.taskId || tk.id) === taskId ? { ...tk, status: done ? 'completed' : 'pending' } : tk));
       loadData();
     } catch (e: any) {
-      Alert.alert(isRTL ? 'שגיאה' : 'Error', e?.message || 'Failed');
+      toast(isRTL ? 'שגיאה' : 'Error', e?.message || 'Failed');
     }
   };
 
@@ -830,7 +832,7 @@ export default function CalendarScreen() {
       await calendarApi.setOutcome(org, event.id, outcome, '', meUserName());
     } catch (e: any) {
       setEvents(list => list.map(x => (x.id === event.id ? { ...x, outcome: prev } : x)));
-      Alert.alert(isRTL ? 'שגיאה' : 'Error', e?.message || (isRTL ? 'העדכון נכשל' : 'Update failed'));
+      toast(isRTL ? 'שגיאה' : 'Error', e?.message || (isRTL ? 'העדכון נכשל' : 'Update failed'));
     }
   };
 
@@ -879,10 +881,10 @@ export default function CalendarScreen() {
             </View>
             <Text style={[styles.eventDate, { color: theme.colors.onSurfaceVariant }]}>{whenText}</Text>
           </View>
-          <IconButton icon="delete-outline" size={20} iconColor="#ef4444" onPress={() => handleDelete(event)} />
+          <IconButton accessibilityLabel="delete" icon="delete-outline" size={20} iconColor="#ef4444" onPress={() => handleDelete(event)} />
         </View>
         {awaitingOutcome ? (
-          <View style={{ marginTop: 6, padding: 8, borderRadius: 10, backgroundColor: '#fffbeb', borderWidth: 1, borderColor: '#fde68a' }}>
+          <View style={{ marginTop: 6, padding: 8, borderRadius: 10, backgroundColor: theme.dark ? '#383734' : '#fffbeb', borderWidth: 1, borderColor: dyn('line', '#fde68a') }}>
             <Text style={{ fontWeight: '700', color: '#92400e', textAlign: isRTL ? 'right' : 'left' }}>
               ❔ {isRTL ? 'האם הפגישה התקיימה?' : 'Did it happen?'}
             </Text>
@@ -978,7 +980,7 @@ export default function CalendarScreen() {
         <IconButton icon={isRTL ? 'arrow-right' : 'arrow-left'} onPress={() => router.back()} iconColor={theme.colors.onSurface} />
         <Text style={[styles.headerTitle, { color: theme.colors.onSurface }]}>{t('more.calendar')}</Text>
         <IconButton icon="calendar-today" onPress={goToToday} iconColor={BRAND_COLOR} accessibilityLabel={t('more.calToday')} />
-        <IconButton icon="refresh" onPress={() => { setRefreshing(true); loadData(true); }} iconColor={theme.colors.onSurface} />
+        <IconButton accessibilityLabel="refresh" icon="refresh" onPress={() => { setRefreshing(true); loadData(true); }} iconColor={theme.colors.onSurface} />
       </View>
 
       {/* View switcher: month / week / agenda list */}
@@ -1575,7 +1577,7 @@ export default function CalendarScreen() {
                   left={<TextInput.Icon icon="email-outline" />}
                   onSubmitEditing={addAttendee}
                 />
-                <IconButton icon="plus-circle" iconColor={BRAND_COLOR} size={28} onPress={addAttendee} />
+                <IconButton icon="plus-circle" iconColor={BRAND_COLOR} size={28} onPress={addAttendee}  accessibilityLabel="plus circle"/>
               </View>
               {formAttendees.length > 0 && (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
@@ -1916,7 +1918,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   monthLabel: { fontSize: 17, fontWeight: '700', textAlign: 'center' },
-  todayHint: { fontSize: 10, textAlign: 'center', marginTop: -2 },
+  todayHint: { fontSize: 12, textAlign: 'center', marginTop: -2 },
   weekRow: { paddingHorizontal: 6, paddingBottom: 4 },
   weekdayCell: { flex: 1, alignItems: 'center' },
   weekdayText: { fontSize: 12, fontWeight: '600' },
@@ -1953,7 +1955,7 @@ const styles = StyleSheet.create({
   eventHeader: { flexDirection: 'row', alignItems: 'flex-start' },
   eventTitle: { fontSize: 16, fontWeight: '600' },
   tagChip: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10 },
-  tagChipText: { fontSize: 10, fontWeight: '700' },
+  tagChipText: { fontSize: 12, fontWeight: '700' },
   syncErrorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1961,7 +1963,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: '#fecaca',
+    borderColor: dyn('line', '#fecaca'),
   },
   syncErrorText: { fontSize: 12, fontWeight: '600', flex: 1 },
   eventDate: { fontSize: 13, marginTop: 2 },

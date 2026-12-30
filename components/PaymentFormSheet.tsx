@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, View, Alert, Pressable, ScrollView, Linking, ActivityIndicator, Switch, Share, TextInput as RNTextInput } from 'react-native';
+import { Modal, View, Pressable, ScrollView, Linking, ActivityIndicator, Switch, Share, TextInput as RNTextInput } from 'react-native';
 import { Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
@@ -23,6 +23,7 @@ import {
   ChoiceChips,
 } from './tasks/TaskFormParts';
 import { rtlRow } from '../hooks/useRowDirection';
+import { toast } from '../utils/toast';
 
 const BRAND = '#2e6155';
 const VAT_RATE = 18;
@@ -300,7 +301,7 @@ export default function PaymentFormSheet({
 
   const submit = async () => {
     if (!baseAmount || baseAmount <= 0) {
-      Alert.alert(tr('שגיאה', 'Error'), tr('נא להזין סכום תקין', 'Please enter a valid amount'));
+      toast(tr('שגיאה', 'Error'), tr('נא להזין סכום תקין', 'Please enter a valid amount'));
       return;
     }
     setBusy(true);
@@ -324,13 +325,13 @@ export default function PaymentFormSheet({
       });
       const url = res?.gambotPaymentUrl || res?.paymentUrl;
       if (!res?.success || !url) {
-        Alert.alert(tr('שגיאה', 'Error'), res?.error || tr('יצירת קישור התשלום נכשלה', 'Could not create the payment link'));
+        toast(tr('שגיאה', 'Error'), res?.error || tr('יצירת קישור התשלום נכשלה', 'Could not create the payment link'));
         return;
       }
       setResult({ url, amount: amountWithVat });
       onDone?.();
     } catch (e: any) {
-      Alert.alert(tr('שגיאה', 'Error'), e?.message || tr('יצירת קישור התשלום נכשלה', 'Could not create the payment link'));
+      toast(tr('שגיאה', 'Error'), e?.message || tr('יצירת קישור התשלום נכשלה', 'Could not create the payment link'));
     } finally {
       setBusy(false);
     }

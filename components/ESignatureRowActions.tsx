@@ -7,6 +7,7 @@ import { useAppTheme } from '../hooks/useAppTheme';
 import { sendDocAndAlert } from '../utils/sendDocAlert';
 import { withSharer } from '../utils/esignatureLink';
 import type { ESignatureDocument } from '../types';
+import { toast } from '../utils/toast';
 
 interface Props {
   doc: ESignatureDocument;
@@ -79,7 +80,7 @@ export function ESignatureRowActions({ doc, user }: Props) {
 
   const copy = useCallback(async (tg: Target) => {
     await Clipboard.setStringAsync(tg.url);
-    Alert.alert('הקישור הועתק', 'קישור החתימה הועתק ללוח');
+    toast('הקישור הועתק', 'קישור החתימה הועתק ללוח');
   }, []);
 
   if (!open || usable.length === 0 || !org) return null;

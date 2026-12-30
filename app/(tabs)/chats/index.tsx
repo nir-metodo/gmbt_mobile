@@ -79,6 +79,8 @@ import { cleanPhoneNumber, DEFAULT_COUNTRY } from '../../../utils/phoneNumber';
 import { effectiveChatNumberIds } from '../../../utils/wabaNumbers';
 import type { Chat, WabaNumberInfo } from '../../../types';
 import { rtlRow } from '../../../hooks/useRowDirection';
+import { dyn } from '../../../utils/dynColor';
+import { toast } from '../../../utils/toast';
 
 // A typed query is treated as a phone number (rather than a name search) when it
 // contains only digits and phone punctuation (spaces, dashes, parens, an optional
@@ -870,9 +872,9 @@ export default function ChatsListScreen() {
       setOrgViewOrder(order);
       // The admin just defined the org order — drop their personal override so they see it too.
       resetToOrgViewOrder();
-      Alert.alert('✅', isRTL ? 'סדר התצוגות נשמר לכל הארגון' : 'View order saved for the whole organization');
+      toast('✅', isRTL ? 'סדר התצוגות נשמר לכל הארגון' : 'View order saved for the whole organization');
     } catch {
-      Alert.alert(isRTL ? 'שגיאה' : 'Error', isRTL ? 'שמירת הסדר נכשלה' : 'Failed to save order');
+      toast(isRTL ? 'שגיאה' : 'Error', isRTL ? 'שמירת הסדר נכשלה' : 'Failed to save order');
     } finally {
       setSavingOrgOrder(false);
     }
@@ -1168,7 +1170,7 @@ export default function ChatsListScreen() {
   }, [org]);
 
   const showViewError = useCallback((msg: string) => {
-    Alert.alert(vt('שגיאה', 'Error'), msg);
+    toast(vt('שגיאה', 'Error'), msg);
   }, [vt]);
 
   // The active saved view (if any) and whether this user may edit it → the "+" modal then offers
@@ -2101,7 +2103,7 @@ export default function ChatsListScreen() {
           }
         });
         if (failed > 0) {
-          Alert.alert(isRTL ? 'שגיאה' : 'Error', isRTL ? 'שיוך הבעלות נכשל' : 'Failed to assign owner');
+          toast(isRTL ? 'שגיאה' : 'Error', isRTL ? 'שיוך הבעלות נכשל' : 'Failed to assign owner');
         }
       });
     },
@@ -2420,7 +2422,7 @@ export default function ChatsListScreen() {
       .updateOwner(user.organization, phone, ownerId, user.fullname || user.name || 'system')
       .catch(() => {
         addOrUpdateChat({ phoneNumber: phone, ownerId: prevOwnerId, ownerName: prevOwnerName } as any);
-        Alert.alert(isRTL ? 'שגיאה' : 'Error', failMsg);
+        toast(isRTL ? 'שגיאה' : 'Error', failMsg);
       });
   }, [user, rowActionChat, addOrUpdateChat, isRTL, closeRowActions]);
 
@@ -2867,7 +2869,7 @@ export default function ChatsListScreen() {
                   </View>
                 )}
                 {isUnassigned && (
-                  <View style={[styles.badge, { backgroundColor: '#fef3c7', borderWidth: 1, borderColor: '#f59e0b' }]}>
+                  <View style={[styles.badge, { backgroundColor: theme.dark ? '#38352c' : '#fef3c7', borderWidth: 1, borderColor: '#f59e0b' }]}>
                     <MaterialCommunityIcons name="account-outline" size={10} color="#b45309" style={{ marginEnd: 2 }} />
                     <Text style={[styles.badgeText, { color: '#b45309' }]} numberOfLines={1}>
                       {t('sidebar.unassigned', 'לא משויך')}
@@ -2911,7 +2913,7 @@ export default function ChatsListScreen() {
                   </View>
                 )}
                 {item.isCTWA && (
-                  <View style={[styles.badge, { backgroundColor: '#dbeafe' }]}>
+                  <View style={[styles.badge, { backgroundColor: theme.dark ? '#303338' : '#dbeafe' }]}>
                     <MaterialCommunityIcons name="cursor-default-click" size={10} color="#2563eb" style={{ marginEnd: 2 }} />
                     <Text style={[styles.badgeText, { color: '#2563eb' }]}>CTWA</Text>
                   </View>
@@ -3613,7 +3615,7 @@ export default function ChatsListScreen() {
       {/* Selection header (multi-select mode) */}
       {selectionMode && (
         <View style={[styles.selectionBar, { backgroundColor: theme.colors.primary, flexDirection }]}>
-          <IconButton icon="close" size={22} iconColor="#FFF" onPress={exitSelection} style={{ margin: 0 }} />
+          <IconButton icon="close" size={22} iconColor="#FFF" onPress={exitSelection} style={{ margin: 0 }}  accessibilityLabel="close"/>
           <Text style={styles.selectionCount}>
             {selectedPhones.length} {t('sidebar.selected', 'נבחרו')}
           </Text>
@@ -3833,14 +3835,14 @@ export default function ChatsListScreen() {
                   ]}
                 >
                   <View style={{ flexDirection: 'column' }}>
-                    <IconButton
+                    <IconButton accessibilityLabel="chevron up"
                       icon="chevron-up"
                       size={20}
                       disabled={idx === 0}
                       onPress={() => moveViewTab(tab.id, -1)}
                       style={{ margin: 0, height: 22 }}
                     />
-                    <IconButton
+                    <IconButton accessibilityLabel="chevron down"
                       icon="chevron-down"
                       size={20}
                       disabled={idx === orderedViewTabs.length - 1}
@@ -3871,7 +3873,7 @@ export default function ChatsListScreen() {
                     onPress={() => toggleHideView(tab.id)}
                     style={{ margin: 0 }}
                   />
-                  <IconButton
+                  <IconButton accessibilityLabel="dots vertical"
                     icon="dots-vertical"
                     size={20}
                     iconColor={theme.colors.onSurfaceVariant}
@@ -3879,7 +3881,7 @@ export default function ChatsListScreen() {
                     style={{ margin: 0 }}
                   />
                   {tab.deletable && (
-                    <IconButton
+                    <IconButton accessibilityLabel="trash can"
                       icon="trash-can-outline"
                       size={20}
                       iconColor={theme.colors.error}
@@ -4384,7 +4386,7 @@ export default function ChatsListScreen() {
                   {/* WhatsApp-style live preview (rendered for the first selected recipient). */}
                   {!!bulkPreviewBody && (
                     <View style={{ marginTop: 4 }}>
-                      <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11, marginBottom: 6, textAlign }}>
+                      <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12, marginBottom: 6, textAlign }}>
                         {isRTL
                           ? `תצוגה מקדימה${bulkPreviewChat?.contactName ? ` · ${bulkPreviewChat.contactName}` : ''}`
                           : `Preview${bulkPreviewChat?.contactName ? ` · ${bulkPreviewChat.contactName}` : ''}`}
@@ -4393,7 +4395,7 @@ export default function ChatsListScreen() {
                         style={{
                           alignSelf: isRTL ? 'flex-start' : 'flex-end',
                           maxWidth: '90%',
-                          backgroundColor: '#DCF8C6',
+                          backgroundColor: theme.dark ? '#30372c' : '#DCF8C6',
                           borderRadius: 12,
                           borderTopRightRadius: isRTL ? 12 : 2,
                           borderTopLeftRadius: isRTL ? 2 : 12,
@@ -4401,7 +4403,7 @@ export default function ChatsListScreen() {
                           paddingVertical: 8,
                         }}
                       >
-                        <Text style={{ color: '#111', fontSize: 14, textAlign, writingDirection: isRTL ? 'rtl' : 'ltr' }}>
+                        <Text style={{ color: theme.colors.onSurface, fontSize: 14, textAlign, writingDirection: isRTL ? 'rtl' : 'ltr' }}>
                           {bulkPreviewBody}
                         </Text>
                       </View>
@@ -4857,7 +4859,7 @@ const styles = StyleSheet.create({
   },
   quickChipBadgeText: {
     color: '#fff',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     lineHeight: 14,
   },
@@ -4883,7 +4885,7 @@ const styles = StyleSheet.create({
   },
   swipeUnreadLabel: {
     color: '#FFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   selectionBar: {
@@ -4970,15 +4972,15 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   badgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   // Company / category / tags on a row (colors mirror the web sidebar chips). maxWidth so a long name is cut with "…"
   // and never pushes the other chips out of the row.
   companyBadge: { backgroundColor: 'rgba(15, 118, 110, 0.09)', maxWidth: '70%', flexShrink: 1 },
-  categoryChip: { backgroundColor: '#eef2ff', maxWidth: '50%', flexShrink: 1 },
+  categoryChip: { get backgroundColor() { return dyn('bg', '#eef2ff'); }, maxWidth: '50%', flexShrink: 1 },
   tagChip: { borderWidth: StyleSheet.hairlineWidth * 2, maxWidth: '40%', flexShrink: 1 },
-  metaChipText: { fontSize: 10, fontWeight: '600', flexShrink: 1 },
+  metaChipText: { fontSize: 12, fontWeight: '600', flexShrink: 1 },
   numberBadge: {
     paddingHorizontal: 5,
     paddingVertical: 1,

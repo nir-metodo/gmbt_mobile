@@ -92,7 +92,7 @@ function CampaignCardBase({
           <Menu
             visible={menuOpen}
             onDismiss={() => setMenuOpen(false)}
-            anchor={<IconButton icon="dots-vertical" size={20} onPress={() => setMenuOpen(true)} style={styles.kebab} />}
+            anchor={<IconButton accessibilityLabel="dots vertical" icon="dots-vertical" size={20} onPress={() => setMenuOpen(true)} style={styles.kebab} />}
           >
             <Menu.Item
               leadingIcon="pencil-outline"
@@ -225,5 +225,5 @@ const styles = StyleSheet.create({
   lastRun: { gap: 6 },
   counters: { gap: 6, flexWrap: 'wrap' },
   footer: { alignItems: 'center', gap: 8, marginTop: 2 },
-  modified: { fontSize: 11 },
+  modified: { fontSize: 12 },
 });

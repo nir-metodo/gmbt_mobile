@@ -9,6 +9,7 @@ import { fmtNum, fmtPct, ProgressBar, SectionCard, Skeleton, StatTile } from '..
 import { ExpandableBars, RecordList } from '../dashboard/records';
 import { fetchDailyBotSummary } from '../../services/api/dashboard';
 import type { ReportPanelProps } from './DailyConversationsPanel';
+import { dyn } from '../../utils/dynColor';
 
 const pct = (n: number, total: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
 
@@ -70,7 +71,7 @@ export default function BotPanel({ org, from, to, refreshKey, onOpenChat }: Repo
               {expandable ? <MaterialCommunityIcons name={isOpen ? 'chevron-up' : 'chevron-down'} size={18} color={theme.colors.onSurfaceVariant} /> : null}
             </View>
             <ProgressBar pct={rate} color={color} />
-            <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant, marginTop: 4 }}>
+            <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, marginTop: 4 }}>
               {fmtNum(bot.total)} {t('reports.bot.opened', 'נפתחו')} · <Text style={{ color: '#16a34a' }}>{fmtNum(bot.completed)} {t('reports.bot.completed', 'הושלמו')}</Text> ·{' '}
               <Text style={{ color: '#d97706' }}>{fmtNum(bot.stopped)} {t('reports.bot.dropped', 'נשרו')}</Text>
               {bot.failed > 0 ? <Text style={{ color: '#dc2626' }}> · {fmtNum(bot.failed)} {t('reports.bot.errors', 'שגיאות')}</Text> : null} · {fmtNum(bot.uniqueContacts)}{' '}
@@ -184,5 +185,5 @@ export default function BotPanel({ org, from, to, refreshKey, onOpenChat }: Repo
 
 const styles = StyleSheet.create({
   tiles: { flexWrap: 'wrap', gap: 8, paddingHorizontal: 12, marginBottom: 12 },
-  sub: { fontSize: 12, fontWeight: '700', color: '#64748b', marginTop: 8, marginBottom: 6 },
+  sub: { fontSize: 12, fontWeight: '700', get color() { return dyn('text', '#64748b'); }, marginTop: 8, marginBottom: 6 },
 });

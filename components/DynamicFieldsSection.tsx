@@ -609,6 +609,11 @@ export function DynamicFieldsSectionForm({
                     }
                     autoCapitalize={field.type === 'email' || field.type === 'url' ? 'none' : undefined}
                   />
+                  {field.type === 'email' && String(value ?? '').trim() !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value).trim()) ? (
+                    <Text variant="labelSmall" style={{ color: theme.colors.error, marginTop: 4, textAlign }}>
+                      {lang === 'he' ? 'כתובת אימייל לא תקינה' : 'Invalid email address'}
+                    </Text>
+                  ) : null}
                 </View>
               );
             })}

@@ -1,3 +1,5 @@
+import { toast } from '../../utils/toast';
+import { EmptyState } from '../EmptyState';
 ﻿import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, FlatList, RefreshControl, Pressable, Alert } from 'react-native';
 import { Text, Searchbar, FAB, Menu, IconButton, ActivityIndicator, Button } from 'react-native-paper';
@@ -91,7 +93,7 @@ export default function EmailCampaigns() {
       await emailCampaignsApi.duplicate(org, userInfo, c.id, he ? '(עותק)' : '(copy)');
       await load('silent');
     } catch (e) {
-      Alert.alert(he ? 'שגיאה' : 'Error', errorMessage(e, he ? 'שכפול נכשל' : 'Duplicate failed'));
+      toast(he ? 'שגיאה' : 'Error', errorMessage(e, he ? 'שכפול נכשל' : 'Duplicate failed'));
     } finally {
       setBusyId(null);
     }
@@ -113,7 +115,7 @@ export default function EmailCampaigns() {
               await emailCampaignsApi.remove(org, c.id);
               setItems((prev) => prev.filter((x) => x.id !== c.id));
             } catch (e) {
-              Alert.alert(he ? 'שגיאה' : 'Error', errorMessage(e, he ? 'מחיקה נכשלה' : 'Delete failed'));
+              toast(he ? 'שגיאה' : 'Error', errorMessage(e, he ? 'מחיקה נכשלה' : 'Delete failed'));
             } finally {
               setBusyId(null);
             }
@@ -162,7 +164,7 @@ export default function EmailCampaigns() {
             <Menu
               visible={menuFor === item.id}
               onDismiss={() => setMenuFor(null)}
-              anchor={<IconButton icon="dots-vertical" size={20} onPress={() => setMenuFor(item.id)} />}
+              anchor={<IconButton accessibilityLabel="dots vertical" icon="dots-vertical" size={20} onPress={() => setMenuFor(item.id)} />}
             >
               <Menu.Item
                 leadingIcon="chart-box-outline"
@@ -194,7 +196,7 @@ export default function EmailCampaigns() {
           <View style={[styles.badge, { backgroundColor: m.color + '22' }]}>
             <Text style={{ color: m.color, fontWeight: '700', fontSize: 12 }}>{m.label}</Text>
           </View>
-          <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11 }}>
+          <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>
             {formatDateTime(item.modifiedOn || item.createdOn, he)}
             {item.modifiedBy ? ` · ${item.modifiedBy}` : ''}
           </Text>
@@ -236,18 +238,11 @@ export default function EmailCampaigns() {
             error ? <Text style={{ color: theme.colors.error, textAlign, marginBottom: 8 }}>{error}</Text> : null
           }
           ListEmptyComponent={
-            <View style={styles.empty}>
-              <MaterialCommunityIcons name="email-fast-outline" size={56} color={theme.colors.onSurfaceVariant} />
-              <Text style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center', marginTop: 12 }}>
-                {search
-                  ? he
-                    ? 'לא נמצאו קמפיינים'
-                    : 'No campaigns found'
-                  : he
-                    ? 'עדיין אין קמפייני מייל. לחצו על + כדי ליצור את הראשון.'
-                    : 'No email campaigns yet. Tap + to create your first one.'}
-              </Text>
-            </View>
+            <EmptyState
+              icon="email-fast-outline"
+              title={search ? (he ? 'לא נמצאו קמפיינים' : 'No campaigns found') : (he ? 'עדיין אין קמפייני מייל' : 'No email campaigns yet')}
+              description={search ? undefined : (he ? 'לחצו על + כדי ליצור את הראשון.' : 'Tap + to create your first one.')}
+            />
           }
           refreshControl={
             <RefreshControl

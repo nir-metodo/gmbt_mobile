@@ -1,10 +1,12 @@
 import React from 'react';
-import { View, Pressable, StyleSheet, Alert, Platform } from 'react-native';
+import { View, Pressable, StyleSheet, Platform } from 'react-native';
 import { Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { Image } from 'expo-image';
+import { dyn } from '../utils/dynColor';
+import { toast } from '../utils/toast';
 
 export type NoteAttachment = {
   uri: string;
@@ -23,7 +25,7 @@ export function NoteAttachmentRow({ attachment, onAttach, onRemove, primaryColor
   const handleCamera = async () => {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('הרשאה נדרשת', 'יש לאפשר גישה למצלמה');
+      toast('הרשאה נדרשת', 'יש לאפשר גישה למצלמה');
       return;
     }
     const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'] as any, quality: 0.8 });
@@ -36,7 +38,7 @@ export function NoteAttachmentRow({ attachment, onAttach, onRemove, primaryColor
   const handleGallery = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('הרשאה נדרשת', 'יש לאפשר גישה לגלריה');
+      toast('הרשאה נדרשת', 'יש לאפשר גישה לגלריה');
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'] as any, quality: 0.8 });
@@ -119,7 +121,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     padding: 8,
     borderRadius: 8,
-    backgroundColor: '#f5f5f5',
+    get backgroundColor() { return dyn('bg', '#f5f5f5'); },
   },
   previewThumb: {
     width: 40,
@@ -127,13 +129,13 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   fileThumb: {
-    backgroundColor: '#e0e0e0',
+    get backgroundColor() { return dyn('bg', '#e0e0e0'); },
     alignItems: 'center',
     justifyContent: 'center',
   },
   previewName: {
     flex: 1,
     fontSize: 13,
-    color: '#333',
+    get color() { return dyn('text', '#333'); },
   },
 });

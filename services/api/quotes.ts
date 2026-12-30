@@ -1,5 +1,6 @@
 import axiosInstance from './axiosInstance';
 import { ENDPOINTS } from '../../constants/api';
+import { assertSuccess } from './responseGuard';
 import type { Quote } from '../../types';
 
 // Keeps the chat "open quote" indicator fresh after any quote change.
@@ -65,7 +66,7 @@ export const quotesApi = {
       userName: userName || '',
     });
     invalidateOpenDocs(organization);
-    return response.data;
+    return assertSuccess(response.data);
   },
 
   async update(
@@ -91,7 +92,7 @@ export const quotesApi = {
       userName: userName || '',
     });
     invalidateOpenDocs(organization);
-    return response.data;
+    return assertSuccess(response.data);
   },
 
   /**

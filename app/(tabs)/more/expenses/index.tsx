@@ -16,6 +16,7 @@ import { EmptyState } from '../../../../components/EmptyState';
 import { expensesApi, Expense, categoryLabel, formatMoney } from '../../../../services/api/expenses';
 import { borderRadius } from '../../../../constants/theme';
 import { appCache } from '../../../../services/cache';
+import { dyn } from '../../../../utils/dynColor';
 const BRAND_COLOR = '#2e6155';
 type StatusFilter = 'all' | 'unpaid' | 'paid';
 
@@ -147,7 +148,7 @@ export default function ExpensesScreen() {
             <MaterialCommunityIcons name="paperclip-off" size={14} color="#c4c4c4" />
           )}
           <View style={[styles.statusBadge, { backgroundColor: paid ? '#dcfce7' : '#fef3c7' }]}>
-            <Text style={{ fontSize: 11, fontWeight: '700', color: paid ? '#166534' : '#92400e' }}>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: paid ? '#166534' : '#92400e' }}>
               {paid ? t('expenses.paid') : t('expenses.unpaid')}
             </Text>
           </View>
@@ -265,15 +266,15 @@ export default function ExpensesScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
-  summary: { paddingHorizontal: 12, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#e5e7eb' },
+  summary: { paddingHorizontal: 12, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth, get borderBottomColor() { return dyn('line', '#e5e7eb'); } },
   summaryRow: { justifyContent: 'space-around', paddingVertical: 8 },
   summaryCell: { alignItems: 'center', flex: 1 },
   summaryVal: { fontSize: 17, fontWeight: '800', color: BRAND_COLOR },
-  summaryLbl: { fontSize: 11, color: '#6b7280', marginTop: 2 },
+  summaryLbl: { fontSize: 12, get color() { return dyn('text', '#6b7280'); }, marginTop: 2 },
   chipsRow: { gap: 8, paddingTop: 4, paddingHorizontal: 4 },
-  chip: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: '#d1d5db' },
+  chip: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16, borderWidth: 1, get borderColor() { return dyn('line', '#d1d5db'); } },
   chipOn: { backgroundColor: BRAND_COLOR, borderColor: BRAND_COLOR },
-  chipText: { fontSize: 13, fontWeight: '600', color: '#374151' },
+  chipText: { fontSize: 13, fontWeight: '600', get color() { return dyn('text', '#374151'); } },
   chipTextOn: { color: '#fff' },
   card: { borderRadius: borderRadius.md, padding: 14, marginBottom: 10, elevation: 1 },
   cardTop: { alignItems: 'center', gap: 10 },

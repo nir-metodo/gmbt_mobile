@@ -38,6 +38,7 @@ import StorePanel from '../../../../components/reports/StorePanel';
 import AiPanel from '../../../../components/reports/AiPanel';
 import { getCachedOrgUsage, isModuleUsed, loadOrgUsage, OrgUsage } from '../../../../services/api/dashboard';
 import { PeriodKey, rangeBounds, rangeForPeriod } from '../../../../utils/datePresets';
+import { dyn } from '../../../../utils/dynColor';
 
 const BRAND = '#2e6155';
 
@@ -953,7 +954,7 @@ export default function ReportsScreen() {
         return (
           <>
             {s.overdue > 0 && (
-              <Surface style={[styles.alertCard, { backgroundColor: '#fef2f2' }]} elevation={1}>
+              <Surface style={[styles.alertCard, { backgroundColor: theme.colors.surfaceVariant }]} elevation={1}>
                 <MaterialCommunityIcons name="alert-circle" size={20} color="#ef4444" />
                 <Text variant="bodyMedium" style={{ color: '#ef4444', fontWeight: '700', marginLeft: spacing.sm }}>
                   {s.overdue} {t('reports.overdueItems')}
@@ -1047,7 +1048,7 @@ export default function ReportsScreen() {
         return (
           <>
             {filteredData.length > 0 && (
-              <Surface style={[styles.alertCard, { backgroundColor: '#fef2f2' }]} elevation={1}>
+              <Surface style={[styles.alertCard, { backgroundColor: theme.colors.surfaceVariant }]} elevation={1}>
                 <MaterialCommunityIcons name="shield-alert" size={20} color="#ef4444" />
                 <Text variant="bodyMedium" style={{ color: '#ef4444', fontWeight: '700', marginLeft: spacing.sm }}>
                   {filteredData.length} {t('reports.slaBreaches')}
@@ -1117,13 +1118,13 @@ export default function ReportsScreen() {
         <View style={{ alignItems: 'flex-end' }}>
           {status ? (
             <View style={[styles.statusBadge, { backgroundColor: getStatusColor(status) + '18' }]}>
-              <Text variant="labelSmall" style={{ color: getStatusColor(status), fontWeight: '600', fontSize: 10 }}>
+              <Text variant="labelSmall" style={{ color: getStatusColor(status), fontWeight: '600', fontSize: 12 }}>
                 {status}
               </Text>
             </View>
           ) : null}
           {dateStr ? (
-            <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 2, fontSize: 10 }}>
+            <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 2, fontSize: 12 }}>
               {dateStr}
             </Text>
           ) : null}
@@ -1177,8 +1178,8 @@ export default function ReportsScreen() {
         onBack={() => router.back()}
         actions={
           <View style={{ flexDirection: 'row' }}>
-            <IconButton icon="calendar-clock" iconColor="#fff" onPress={() => router.push('/(tabs)/more/reports/scheduled')} />
-            <IconButton icon="export-variant" iconColor="#fff" onPress={handleExport} disabled={isPanel || sortedData.length === 0} />
+            <IconButton accessibilityLabel="calendar clock" icon="calendar-clock" iconColor="#fff" onPress={() => router.push('/(tabs)/more/reports/scheduled')} />
+            <IconButton icon="export-variant" iconColor="#fff" onPress={handleExport} disabled={isPanel || sortedData.length === 0}  accessibilityLabel="export variant"/>
           </View>
         }
       />
@@ -1217,7 +1218,7 @@ export default function ReportsScreen() {
         {isPanel ? (
           <>
             {datePreset === 'all' && (category === 'daily_conversations' || category === 'botomations') ? (
-              <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant, textAlign: 'center', marginBottom: spacing.xs }}>
+              <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, textAlign: 'center', marginBottom: spacing.xs }}>
                 {t('reports.thisMonthShown', 'מוצג החודש הנוכחי - בחרו תקופה אחרת למעלה')}
               </Text>
             ) : null}
@@ -1311,7 +1312,7 @@ export default function ReportsScreen() {
                 visible={showSortMenu}
                 onDismiss={() => setShowSortMenu(false)}
                 anchor={
-                  <IconButton
+                  <IconButton accessibilityLabel="sort"
                     icon="sort"
                     size={20}
                     onPress={() => setShowSortMenu(true)}
@@ -1432,7 +1433,7 @@ const styles = StyleSheet.create({
   barTrack: {
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#e2e8f0',
+    get backgroundColor() { return dyn('bg', '#e2e8f0'); },
     overflow: 'hidden',
   },
   barFill: { height: '100%', borderRadius: 4 },

@@ -42,11 +42,11 @@ export function RecordRow({ r }: { r: RecordItem }) {
       </View>
       <View style={{ alignItems: 'flex-end', maxWidth: '38%' }}>
         {r.tag ? (
-          <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: tone }}>
+          <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', color: tone }}>
             {r.tag}
           </Text>
         ) : null}
-        {r.meta ? <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}>{r.meta}</Text> : null}
+        {r.meta ? <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>{r.meta}</Text> : null}
       </View>
       {r.onPress ? <ForwardChevron size={18} color={theme.colors.onSurfaceVariant} /> : null}
     </Wrap>

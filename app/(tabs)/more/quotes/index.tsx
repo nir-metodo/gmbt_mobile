@@ -31,6 +31,7 @@ import { invoicesApi } from '../../../../services/api/invoices';
 import { usersApi } from '../../../../services/api/users';
 import { sendQuoteViaGambot } from '../../../../services/quoteWhatsApp';
 import { buildQuoteHtml, getQuotePdfBranding, joinDocuments, openPdf } from '../../../../utils/documentPdf';
+import { toast } from '../../../../utils/toast';
 
 const MAX_PDF_DOCS = 30;
 const STATUSES = ['draft', 'sent', 'accepted', 'awaiting_payment', 'paid', 'rejected', 'expired'] as const;
@@ -235,7 +236,7 @@ export default function QuotesListScreen() {
       try {
         await quotesApi.update(user.organization, { id: quote.id, status: newStatus as any }, user.uID || user.userId, user.fullname);
       } catch (err: any) {
-        Alert.alert(t('common.error'), err.message || t('errors.generic'));
+        toast(t('common.error'), err.message || t('errors.generic'));
         setQuotes((prev) => prev.map((q) => (q.id === quote.id ? { ...q, status: quote.status } : q)));
         return;
       }
@@ -304,7 +305,7 @@ export default function QuotesListScreen() {
       await openPdf(org, joinDocuments(selectedQuotes.map((q) => buildQuoteHtml(q, branding))), `quotes_${selectedQuotes.length}`);
       clearSelection();
     } catch (e: any) {
-      Alert.alert('שגיאה', e?.message || 'יצירת ה-PDF נכשלה');
+      toast('שגיאה', e?.message || 'יצירת ה-PDF נכשלה');
     } finally {
       setBulkProgress('');
       setBulkBusy(false);
@@ -371,7 +372,7 @@ export default function QuotesListScreen() {
   const bulkWhatsApp = useCallback(() => {
     const withPhone = selectedQuotes.filter((q) => !!(q.phoneNumber || q.contactPhone));
     if (withPhone.length === 0) {
-      Alert.alert('שליחה בוואטסאפ', 'לאף אחד מהלקוחות שנבחרו אין מספר טלפון.');
+      toast('שליחה בוואטסאפ', 'לאף אחד מהלקוחות שנבחרו אין מספר טלפון.');
       return;
     }
     const skipped = selectedQuotes.length - withPhone.length;
@@ -555,7 +556,7 @@ export default function QuotesListScreen() {
             onDismiss={() => setDateMenuVisible(false)}
             anchor={
               <View>
-                <IconButton
+                <IconButton accessibilityLabel="calendar range"
                   icon="calendar-range"
                   size={22}
                   iconColor={dateRangeFilter !== 'all' ? theme.colors.primary : theme.colors.onSurfaceVariant}

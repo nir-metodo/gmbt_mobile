@@ -10,6 +10,7 @@ import { useRTL } from '../../hooks/useRTL';
 import { useCustomersEnabled } from '../../hooks/useCustomersEnabled';
 import { customersApi, customerActor } from '../../services/api/customers';
 import { withAlpha } from '../../utils/formatters';
+import { toast } from '../../utils/toast';
 
 const CUSTOMER_COLOR = '#0D9488';
 
@@ -68,7 +69,7 @@ export function CustomerLinkCard({ kind, recordKey, customerId, customerName, on
         ]);
       }
     } catch (err: any) {
-      Alert.alert(t('common.error'), err?.message || t('customers.convertFailed'));
+      toast(t('common.error'), err?.message || t('customers.convertFailed'));
     } finally {
       setConverting(false);
     }

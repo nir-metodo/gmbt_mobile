@@ -43,6 +43,7 @@ import { borderRadius } from '../../../constants/theme';
 import ContactLookup from '../../../components/ContactLookup';
 import GambotDateTimePicker from '../../../components/GambotDateTimePicker';
 import type { Task, OrgUser } from '../../../types';
+import { toast } from '../../../utils/toast';
 
 const BRAND_COLOR = '#2e6155';
 const PRIORITY_COLORS: Record<string, string> = {
@@ -289,7 +290,7 @@ export default function TaskDetailScreen() {
         savedTimerRef.current = setTimeout(() => setSaveState('idle'), 1500);
       } catch (err: any) {
         setSaveState('idle');
-        Alert.alert(t('common.error'), err.message || t('errors.generic'));
+        toast(t('common.error'), err.message || t('errors.generic'));
         await fetchTask();
       }
     },
@@ -355,7 +356,7 @@ export default function TaskDetailScreen() {
               if (router.canGoBack()) router.back();
               else router.replace('/(tabs)/tasks');
             } catch (err: any) {
-              Alert.alert(t('common.error'), err.message || t('errors.generic'));
+              toast(t('common.error'), err.message || t('errors.generic'));
               setDeleting(false);
             }
           },
@@ -385,7 +386,7 @@ export default function TaskDetailScreen() {
         await fetchTask();
       } catch (err: any) {
         setTask((prev) => (prev ? ({ ...prev, status: previous } as Task) : prev));
-        Alert.alert(t('common.error'), err.message || t('errors.generic'));
+        toast(t('common.error'), err.message || t('errors.generic'));
       }
     },
     [user?.organization, user?.userId, user?.uID, user?.fullname, task, fetchTask, t],
@@ -607,7 +608,7 @@ export default function TaskDetailScreen() {
               size={22}
               onPress={handleDelete}
               loading={deleting}
-            />
+             accessibilityLabel="delete"/>
           </View>
         </View>
 
@@ -943,7 +944,7 @@ export default function TaskDetailScreen() {
                 onPress={handleAddComment}
                 disabled={!newComment.trim() || addingComment}
                 loading={addingComment}
-              />
+               accessibilityLabel="send"/>
             </View>
 
             {activitiesLoading ? (
@@ -971,7 +972,7 @@ export default function TaskDetailScreen() {
                           </Text>
                         </View>
                         {actDate ? (
-                          <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, fontSize: 10 }}>
+                          <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>
                             {formatDate(actDate)}
                           </Text>
                         ) : null}
@@ -1072,7 +1073,7 @@ export default function TaskDetailScreen() {
               <Text variant="titleMedium" style={{ color: theme.colors.onSurface, fontWeight: '700', flex: 1, textAlign }}>
                 {t('tasks.selectLead', 'בחר ליד')}
               </Text>
-              <IconButton icon="close" size={20} onPress={() => { setLeadPickerVisible(false); setLeadSearch(''); }} />
+              <IconButton accessibilityLabel="close" icon="close" size={20} onPress={() => { setLeadPickerVisible(false); setLeadSearch(''); }} />
             </View>
             <Searchbar
               placeholder={t('common.search')}

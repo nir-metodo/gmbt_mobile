@@ -3,6 +3,7 @@ import { View, StyleSheet, ScrollView } from 'react-native';
 import { Text, Button } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import i18n from '../i18n';
+import { dyn } from '../utils/dynColor';
 
 interface Props {
   children: ReactNode;
@@ -70,7 +71,7 @@ export class ErrorBoundary extends Component<Props, State> {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    get backgroundColor() { return dyn('bg', '#fff'); },
   },
   content: {
     flex: 1,
@@ -84,20 +85,20 @@ const styles = StyleSheet.create({
   },
   title: {
     fontWeight: '700',
-    color: '#1a1a1a',
+    get color() { return dyn('text', '#1a1a1a'); },
     textAlign: 'center',
   },
   subtitle: {
-    color: '#666',
+    get color() { return dyn('text', '#666'); },
     textAlign: 'center',
   },
   errorBox: {
-    backgroundColor: '#fff5f5',
+    get backgroundColor() { return dyn('bg', '#fff5f5'); },
     borderRadius: 8,
     padding: 12,
     width: '100%',
     borderWidth: 1,
-    borderColor: '#fecaca',
+    borderColor: dyn('line', '#fecaca'),
   },
   errorText: {
     color: '#dc2626',

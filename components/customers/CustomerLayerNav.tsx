@@ -68,7 +68,7 @@ export function CustomerLayerNav({ layer, onChange, allowed, count, label, color
               </Text>
               {total !== undefined ? (
                 <View style={[styles.badge, { backgroundColor: withAlpha(on ? g.color : theme.colors.onSurfaceVariant, on ? 0.2 : 0.15) }]}>
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: on ? g.color : theme.colors.onSurfaceVariant }}>{total}</Text>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: on ? g.color : theme.colors.onSurfaceVariant }}>{total}</Text>
                 </View>
               ) : null}
             </Pressable>

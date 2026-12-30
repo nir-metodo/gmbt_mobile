@@ -44,7 +44,7 @@ export function ListToolbar({ query, onChangeQuery, placeholder, sortOptions, so
         <Menu
           visible={menuVisible}
           onDismiss={() => setMenuVisible(false)}
-          anchor={<IconButton icon="sort" size={22} iconColor={theme.colors.onSurfaceVariant} onPress={() => setMenuVisible(true)} />}
+          anchor={<IconButton accessibilityLabel="sort" icon="sort" size={22} iconColor={theme.colors.onSurfaceVariant} onPress={() => setMenuVisible(true)} />}
           contentStyle={{ backgroundColor: theme.colors.surface }}
         >
           {sortOptions.map((opt) => (

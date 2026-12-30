@@ -247,7 +247,7 @@ export default function LoginScreen() {
                   iconColor={theme.colors.error}
                   size={20}
                   style={styles.errorIcon}
-                />
+                 accessibilityLabel="alert circle"/>
                 <Text
                   style={[
                     styles.errorText,
@@ -261,7 +261,7 @@ export default function LoginScreen() {
                   iconColor={theme.colors.error}
                   size={16}
                   onPress={clearError}
-                />
+                 accessibilityLabel="close"/>
               </Animated.View>
             )}
 
@@ -391,7 +391,7 @@ export default function LoginScreen() {
                 iconColor={theme.colors.primary}
                 size={20}
                 style={styles.enterpriseIcon}
-              />
+               accessibilityLabel="office building"/>
               <Text style={[styles.enterpriseText, { color: theme.colors.onSurfaceVariant }]}>
                 {t('login.companionNotice')}
               </Text>
@@ -404,7 +404,7 @@ export default function LoginScreen() {
                 iconColor={theme.colors.onSurfaceVariant}
                 size={16}
                 style={styles.securityIcon}
-              />
+               accessibilityLabel="shield lock"/>
               <Text style={[styles.securityText, { color: theme.colors.onSurfaceVariant }]}>
                 {t('login.sslSecure')}
               </Text>
@@ -427,7 +427,7 @@ export default function LoginScreen() {
             <Text style={[styles.modalTitle, { color: theme.colors.onSurface, flex: 1, textAlign }]}>
               {t('login.passwordRecovery')}
             </Text>
-            <IconButton icon="close" onPress={closeForgotModal} size={20} />
+            <IconButton icon="close" onPress={closeForgotModal} size={20}  accessibilityLabel="close"/>
           </View>
 
           {recoverySuccess ? (
@@ -437,7 +437,7 @@ export default function LoginScreen() {
                 iconColor={theme.custom.success}
                 size={48}
                 style={styles.successIcon}
-              />
+               accessibilityLabel="check circle"/>
               <Text
                 style={[
                   styles.recoverySuccessText,

@@ -9,6 +9,8 @@ import { useAuthStore } from '../../stores/authStore';
 import { RecordingPlayer } from './RecordingPlayer';
 import AddTaskSheet from '../AddTaskSheet';
 import type { PhoneCall } from '../../types';
+import { dyn } from '../../utils/dynColor';
+import { rtlStart } from '../../hooks/useRowDirection';
 
 const BRAND_COLOR = '#2e6155';
 
@@ -326,7 +328,7 @@ export default function CallDetailPanel({ call, org, isRTL, t, themeColors, hide
                       compact
                       icon="whatsapp"
                       buttonColor="#25D366"
-                      style={{ alignSelf: isRTL ? 'flex-end' : 'flex-start', marginTop: 6, marginHorizontal: 14 }}
+                      style={{ alignSelf: rtlStart(isRTL), marginTop: 6, marginHorizontal: 14 }}
                       loading={sendingIdx === a._i}
                       disabled={sendingIdx !== null}
                       onPress={() => sendNow(a)}
@@ -388,7 +390,7 @@ export default function CallDetailPanel({ call, org, isRTL, t, themeColors, hide
 }
 
 const styles = StyleSheet.create({
-  section: { marginTop: 10, padding: 10, backgroundColor: '#F8F9FA', borderRadius: 10 },
+  section: { marginTop: 10, padding: 10, get backgroundColor() { return dyn('bg', '#F8F9FA'); }, borderRadius: 10 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center' },
   actionItem: { flexDirection: 'row', marginTop: 4, alignItems: 'flex-start' },
   taskBtn: { alignSelf: 'flex-start', marginTop: 10, borderRadius: 20 },

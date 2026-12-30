@@ -13,6 +13,8 @@ import { ScreenHeader } from '../../../../components/ScreenHeader';
 import { campaignsApi, type WaTemplate } from '../../../../services/api/campaigns';
 import axiosInstance from '../../../../services/api/axiosInstance';
 import { isValidWebUrl, normalizeWebUrl } from '../../../../utils/urlValidation';
+import { dyn } from '../../../../utils/dynColor';
+import { toast } from '../../../../utils/toast';
 
 // Meta limits (same numbers the web editor enforces).
 const MAX_BODY = 1024;
@@ -269,7 +271,7 @@ export default function NewTemplateScreen() {
       setError('');
       setHeader({ mode: 'media', media });
     } catch (e: any) {
-      Alert.alert(L('שגיאה', 'Error'), e?.message || '');
+      toast(L('שגיאה', 'Error'), e?.message || '');
     }
   };
 
@@ -647,7 +649,7 @@ export default function NewTemplateScreen() {
                   )}
                   <View style={styles.replaceBadge}>
                     <MaterialCommunityIcons name="swap-horizontal" size={14} color="#fff" />
-                    <Text style={{ color: '#fff', fontSize: 11 }}>{L('החלף', 'Replace')}</Text>
+                    <Text style={{ color: '#fff', fontSize: 12 }}>{L('החלף', 'Replace')}</Text>
                   </View>
                 </Pressable>
                 <View style={styles.xFloat}>{removeX(() => setHeader({ mode: 'none' }))}</View>
@@ -787,7 +789,7 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: '700', marginTop: 16, marginBottom: 6 },
   chips: { flexWrap: 'wrap', gap: 8 },
   exRow: { alignItems: 'center', gap: 8, marginBottom: 6 },
-  errBox: { backgroundColor: '#fee2e2', borderRadius: 10, padding: 12, marginTop: 14 },
+  errBox: { get backgroundColor() { return dyn('bg', '#fee2e2'); }, borderRadius: 10, padding: 12, marginTop: 14 },
   doneWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28 },
   doneTitle: { fontSize: 20, fontWeight: '800', marginTop: 14 },
   stepper: { alignItems: 'center', justifyContent: 'center', gap: 24, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },

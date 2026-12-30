@@ -53,6 +53,8 @@ import type { Case } from '../../../../types';
 import { HeaderMenu } from '../../../../components/HeaderMenu';
 import { StickySaveBar } from '../../../../components/StickySaveBar';
 import { PrimaryActionBar } from '../../../../components/PrimaryActionBar';
+import { dyn } from '../../../../utils/dynColor';
+import { toast } from '../../../../utils/toast';
 
 const PRIORITY_COLORS: Record<string, string> = {
   low: '#4CAF50',
@@ -258,7 +260,7 @@ export default function CaseDetailScreen() {
       await tasksApi.complete(user.organization, taskId, user?.uID || user?.userId || '', user?.fullname || user?.name || 'Gambot');
       await fetchTimeline();
     } catch {
-      Alert.alert(t('common.error'));
+      toast(t('common.error'));
     } finally {
       setCompletingTaskId(null);
     }
@@ -442,15 +444,15 @@ export default function CaseDetailScreen() {
 
   const handleCreate = useCallback(async () => {
     if (!user?.organization) {
-      Alert.alert(t('common.error'), t('errors.generic', 'אירעה שגיאה, נסה שוב'));
+      toast(t('common.error'), t('errors.generic', 'אירעה שגיאה, נסה שוב'));
       return;
     }
     if (!formContactName.trim()) {
-      Alert.alert(t('common.error'), t('cases.contactRequired', 'חובה לבחור איש קשר'));
+      toast(t('common.error'), t('cases.contactRequired', 'חובה לבחור איש קשר'));
       return;
     }
     if (!formTitle.trim()) {
-      Alert.alert(t('common.error'), t('cases.titleRequired', 'יש להזין כותרת לפנייה'));
+      toast(t('common.error'), t('cases.titleRequired', 'יש להזין כותרת לפנייה'));
       return;
     }
     setSaving(true);
@@ -479,7 +481,7 @@ export default function CaseDetailScreen() {
         [{ text: 'OK', onPress: () => { if (router.canGoBack()) router.back(); else router.replace('/(tabs)/more/cases'); } }],
       );
     } catch (err: any) {
-      Alert.alert(t('common.error'), err.message || t('errors.generic'));
+      toast(t('common.error'), err.message || t('errors.generic'));
     } finally {
       setSaving(false);
     }
@@ -490,7 +492,7 @@ export default function CaseDetailScreen() {
   const handleSave = useCallback(async (): Promise<boolean> => {
     if (!user?.organization || !caseData || !baselineValues) return false;
     if (!formTitle.trim()) {
-      Alert.alert(t('common.error'), t('cases.titleRequired', 'יש להזין כותרת לפנייה'));
+      toast(t('common.error'), t('cases.titleRequired', 'יש להזין כותרת לפנייה'));
       return false;
     }
     const b = baselineValues;
@@ -547,7 +549,7 @@ export default function CaseDetailScreen() {
       return true;
     } catch (err: any) {
       forceInitRef.current = false;
-      Alert.alert(t('common.error'), err.message || t('errors.generic'));
+      toast(t('common.error'), err.message || t('errors.generic'));
       return false;
     } finally {
       setSaving(false);
@@ -621,7 +623,7 @@ export default function CaseDetailScreen() {
             setDeleting(true);
             try {
               await casesApi.delete(user.organization, caseData.id);
-              Alert.alert(t('common.success', 'הצלחה'), t('cases.deleteSuccess', 'נמחק בהצלחה'));
+              toast(t('common.success', 'הצלחה'), t('cases.deleteSuccess', 'נמחק בהצלחה'));
               skipGuardRef.current = true;
               if (router.canGoBack()) {
                 router.back();
@@ -629,7 +631,7 @@ export default function CaseDetailScreen() {
                 router.replace('/(tabs)/more/cases');
               }
             } catch (err: any) {
-              Alert.alert(t('common.error'), err.message || t('errors.generic'));
+              toast(t('common.error'), err.message || t('errors.generic'));
               setDeleting(false);
             }
           },
@@ -655,7 +657,7 @@ export default function CaseDetailScreen() {
       setNoteModalVisible(false);
       fetchTimeline();
     } catch {
-      Alert.alert(t('common.error'));
+      toast(t('common.error'));
     } finally {
       setAddingNote(false);
     }
@@ -681,7 +683,7 @@ export default function CaseDetailScreen() {
         fetchCase();
       } catch (err: any) {
         setCaseData((c) => (c ? { ...c, status: prevStatus } : c));
-        Alert.alert(t('common.error'), err.message || t('errors.generic'));
+        toast(t('common.error'), err.message || t('errors.generic'));
       }
     },
     [user?.organization, user?.fullname, caseData, fetchCase, t],
@@ -709,8 +711,8 @@ export default function CaseDetailScreen() {
           {lang === 'he' ? 'פולואפ אוטומטי' : 'Auto Follow-up'}
         </Text>
         {formFollowUpEnabled ? (
-          <View style={{ backgroundColor: '#dcfce7', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, marginStart: 8 }}>
-            <Text style={{ fontSize: 10, color: '#166534', fontWeight: '700' }}>{lang === 'he' ? 'פעיל' : 'Active'}</Text>
+          <View style={{ backgroundColor: theme.dark ? '#303733' : '#dcfce7', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, marginStart: 8 }}>
+            <Text style={{ fontSize: 12, color: '#166534', fontWeight: '700' }}>{lang === 'he' ? 'פעיל' : 'Active'}</Text>
           </View>
         ) : null}
       </View>
@@ -1380,7 +1382,7 @@ export default function CaseDetailScreen() {
               </Pressable>
               <Pressable
                 onPress={() => setAddTaskVisible(true)}
-                style={[styles.contactActionBtn, { backgroundColor: '#FFF3E0' }]}
+                style={[styles.contactActionBtn, { backgroundColor: theme.dark ? '#383531' : '#FFF3E0' }]}
               >
                 <MaterialCommunityIcons name="clipboard-check-outline" size={20} color="#FF9800" />
                 <Text variant="labelMedium" style={{ color: '#FF9800', fontWeight: '600' }}>
@@ -1453,7 +1455,7 @@ export default function CaseDetailScreen() {
                   size={24}
                   label={getInitials(formAssignedTo)}
                   style={{ backgroundColor: theme.colors.primaryContainer }}
-                  labelStyle={{ fontSize: 10, color: theme.colors.primary, fontWeight: '700' }}
+                  labelStyle={{ fontSize: 12, color: theme.colors.primary, fontWeight: '700' }}
                 />
               ) : (
                 <MaterialCommunityIcons name="account-check" size={16} color={theme.colors.onSurfaceVariant} />
@@ -1663,7 +1665,7 @@ export default function CaseDetailScreen() {
                             {f.label}
                           </Text>
                           {f.count != null && (
-                            <Text style={{ fontSize: 10, color: isActive ? '#fff' : theme.colors.onSurfaceVariant }}>
+                            <Text style={{ fontSize: 12, color: isActive ? '#fff' : theme.colors.onSurfaceVariant }}>
                               {f.count}
                             </Text>
                           )}
@@ -2074,7 +2076,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingTop: 14,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#e2e8f0',
+    get borderTopColor() { return dyn('line', '#e2e8f0'); },
   },
   modalActions: {
     gap: 12,
@@ -2167,7 +2169,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: '#f5f5f5',
+    get backgroundColor() { return dyn('bg', '#f5f5f5'); },
     borderWidth: 1,
     borderColor: 'transparent',
   },

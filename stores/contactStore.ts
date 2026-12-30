@@ -364,9 +364,10 @@ export const useContactStore = create<ContactState>((set, get) => ({
           : [merged, ...state.contacts],
       };
     });
-    await upsertMany(CONTACTS_TABLE, [merged], mapContactRow);
     try {
       await contactsApi.update(organization, contact, userId, userName);
+      // The on-device copy is written only after the server accepted the change: a failed save must not come back from the cache on the next open.
+      await upsertMany(CONTACTS_TABLE, [merged], mapContactRow);
     } catch (err) {
       set({ contacts: prevContacts });
       throw err;

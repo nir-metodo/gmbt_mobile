@@ -145,7 +145,7 @@ export function BulkActionBar({ actions, busy }: { actions: BulkAction[]; busy?:
               ]}
             >
               <MaterialCommunityIcons name={a.icon as any} size={22} color={color} />
-              <Text style={{ fontSize: 11, fontWeight: '700', color, marginTop: 2 }} numberOfLines={1}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color, marginTop: 2 }} numberOfLines={1}>
                 {a.label}
               </Text>
             </Pressable>

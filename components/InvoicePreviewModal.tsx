@@ -5,6 +5,8 @@ import { useRTL } from '../hooks/useRTL';
 import { DOCUMENT_TYPES, INVOICE_STATUSES, type InvoiceItem } from '../services/api/invoices';
 import { formatDate, formatCurrency } from '../utils/formatters';
 import { currencySymbol } from '../utils/currency';
+import { dyn } from '../utils/dynColor';
+import { rtlStart } from '../hooks/useRowDirection';
 
 export interface InvoicePreviewDoc {
   type: string;
@@ -69,7 +71,7 @@ export function InvoicePreviewModal({ visible, onDismiss, doc, branding }: Props
       <Modal visible={visible} onDismiss={onDismiss} contentContainerStyle={styles.modal}>
         <View style={[styles.header, { flexDirection }]}>
           <Text style={styles.headerTitle}>תצוגה מקדימה</Text>
-          <IconButton icon="close" size={22} onPress={onDismiss} style={{ margin: 0 }} />
+          <IconButton icon="close" size={22} onPress={onDismiss} style={{ margin: 0 }}  accessibilityLabel="close"/>
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.paper}>
@@ -115,8 +117,8 @@ export function InvoicePreviewModal({ visible, onDismiss, doc, branding }: Props
                 </View>
               ))}
               {statusInfo ? (
-                <View style={[styles.statusPill, { backgroundColor: `${statusInfo.color}22`, alignSelf: isRTL ? 'flex-end' : 'flex-start' }]}>
-                  <Text style={{ color: statusInfo.color, fontWeight: '700', fontSize: 11 }}>{statusInfo.labelHe}</Text>
+                <View style={[styles.statusPill, { backgroundColor: `${statusInfo.color}22`, alignSelf: rtlStart(isRTL) }]}>
+                  <Text style={{ color: statusInfo.color, fontWeight: '700', fontSize: 12 }}>{statusInfo.labelHe}</Text>
                 </View>
               ) : null}
             </View>
@@ -185,39 +187,39 @@ export function InvoicePreviewModal({ visible, onDismiss, doc, branding }: Props
 }
 
 const styles = StyleSheet.create({
-  modal: { backgroundColor: '#f3f4f6', margin: 12, borderRadius: 16, maxHeight: '92%', overflow: 'hidden' },
-  header: { alignItems: 'center', justifyContent: 'space-between', paddingLeft: 16, paddingRight: 6, paddingVertical: 4, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: LINE },
+  modal: { get backgroundColor() { return dyn('bg', '#f3f4f6'); }, margin: 12, borderRadius: 16, maxHeight: '92%', overflow: 'hidden' },
+  header: { alignItems: 'center', justifyContent: 'space-between', paddingLeft: 16, paddingRight: 6, paddingVertical: 4, backgroundColor: dyn('bg', '#fff'), borderBottomWidth: 1, borderBottomColor: LINE },
   headerTitle: { fontSize: 15, fontWeight: '700', color: INK },
   paper: { padding: 12, paddingBottom: 24, gap: 12 },
   banner: { borderRadius: 14, padding: 16, gap: 12, alignItems: 'center' },
   companyName: { color: '#fff', fontSize: 20, fontWeight: '800' },
   bannerSub: { color: 'rgba(255,255,255,0.9)', fontSize: 12, marginTop: 2 },
-  logoBox: { backgroundColor: '#fff', borderRadius: 10, padding: 4 },
+  logoBox: { get backgroundColor() { return dyn('bg', '#fff'); }, borderRadius: 10, padding: 4 },
   logo: { width: 64, height: 48 },
   titleRow: { alignItems: 'center', gap: 2, paddingVertical: 4 },
   docTitle: { fontSize: 22, fontWeight: '800' },
   docNumber: { fontSize: 14, color: MUTED, fontWeight: '600' },
-  draftTag: { marginTop: 4, fontSize: 11, fontWeight: '700', color: '#92400e', backgroundColor: '#fef3c7', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, overflow: 'hidden' },
-  creditNote: { marginTop: 4, fontSize: 11, color: '#b91c1c', textAlign: 'center' },
+  draftTag: { marginTop: 4, fontSize: 12, fontWeight: '700', color: '#92400e', get backgroundColor() { return dyn('bg', '#fef3c7'); }, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, overflow: 'hidden' },
+  creditNote: { marginTop: 4, fontSize: 12, color: '#b91c1c', textAlign: 'center' },
   infoGrid: { gap: 10 },
   infoBox: { flex: 1, borderWidth: 1, borderRadius: 12, padding: 12, gap: 3 },
   infoHeading: { fontSize: 12, fontWeight: '800', marginBottom: 4 },
   infoStrong: { fontSize: 13, fontWeight: '700', color: INK },
   infoText: { fontSize: 12, color: MUTED },
   statusPill: { marginTop: 6, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10 },
-  table: { backgroundColor: '#fff', borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: LINE },
+  table: { get backgroundColor() { return dyn('bg', '#fff'); }, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: LINE },
   tr: { paddingHorizontal: 10, paddingVertical: 9, alignItems: 'center', gap: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: LINE },
   thRow: { paddingVertical: 8, borderBottomWidth: 0 },
   th: { color: '#fff', fontSize: 12, fontWeight: '700' },
   td: { fontSize: 13, color: INK },
-  tdSub: { fontSize: 10, color: MUTED, marginTop: 1 },
-  totals: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: LINE, padding: 12, gap: 6 },
+  tdSub: { fontSize: 12, color: MUTED, marginTop: 1 },
+  totals: { get backgroundColor() { return dyn('bg', '#fff'); }, borderRadius: 12, borderWidth: 1, borderColor: LINE, padding: 12, gap: 6 },
   totalRow: { justifyContent: 'space-between' },
   totalLabel: { fontSize: 13, color: MUTED },
   totalValue: { fontSize: 13, color: INK, fontWeight: '600' },
   grandRow: { justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 2, paddingTop: 8, marginTop: 4 },
   grandLabel: { fontSize: 15, fontWeight: '800' },
   grandValue: { fontSize: 20, fontWeight: '800' },
-  notes: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: LINE, padding: 12, gap: 2 },
-  footer: { textAlign: 'center', fontSize: 11, color: MUTED, marginTop: 4 },
+  notes: { get backgroundColor() { return dyn('bg', '#fff'); }, borderRadius: 12, borderWidth: 1, borderColor: LINE, padding: 12, gap: 2 },
+  footer: { textAlign: 'center', fontSize: 12, color: MUTED, marginTop: 4 },
 });

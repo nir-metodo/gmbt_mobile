@@ -148,7 +148,7 @@ export default function ContactLookup({ visible, organization, onSelect, onDismi
             size={22}
             iconColor={theme.colors.onSurface}
             onPress={onDismiss}
-          />
+           accessibilityLabel="close"/>
           <Text
             variant="titleMedium"
             style={{ color: theme.colors.onSurface, fontWeight: '700', flex: 1, textAlign: 'center' }}

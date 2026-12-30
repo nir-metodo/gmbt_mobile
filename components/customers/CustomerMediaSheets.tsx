@@ -9,6 +9,7 @@ import { useRTL } from '../../hooks/useRTL';
 import { withAlpha } from '../../utils/formatters';
 import type { CustomerMediaFolder, MediaFileType } from '../../services/api/customerMedia';
 import { daysAgoISO, fromISODate, type MediaFilters, type PartyChoice } from '../../utils/customerMediaFilter';
+import { dyn } from '../../utils/dynColor';
 
 const BRAND = '#2e6155';
 export const FOLDER_COLORS = ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316'];
@@ -289,7 +290,7 @@ export function FilterSheet({ visible, filters, onChange, options, resultCount, 
     >
       <MaterialCommunityIcons name="calendar" size={18} color={value ? BRAND : theme.colors.onSurfaceVariant} />
       <View style={{ flex: 1 }}>
-        <Text style={{ fontSize: 10, color: theme.colors.onSurfaceVariant, textAlign }}>{label}</Text>
+        <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, textAlign }}>{label}</Text>
         <Text style={{ color: value ? theme.colors.onSurface : theme.colors.onSurfaceVariant, fontWeight: '600', textAlign }}>
           {value ? dateLabel(value, i18n.language) : t('customerMedia.anyDate')}
         </Text>
@@ -375,7 +376,7 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: Platform.OS === 'ios' ? 11 : 8, fontSize: 15 },
   colorRow: { gap: 10, flexWrap: 'wrap' },
   colorDot: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  colorDotOn: { borderWidth: 3, borderColor: '#fff', elevation: 3, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
+  colorDotOn: { borderWidth: 3, get borderColor() { return dyn('line', '#fff'); }, elevation: 3, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
   chip: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 6, maxWidth: '100%' },
   wrap: { flexWrap: 'wrap', gap: 8 },
   dateField: { alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8 },

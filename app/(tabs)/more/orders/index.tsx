@@ -1,13 +1,5 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import {
-  View,
-  StyleSheet,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Alert,
-} from 'react-native';
+import { View, StyleSheet, FlatList, Pressable, RefreshControl, ScrollView } from 'react-native';
 import {
   Text,
   Chip,
@@ -50,6 +42,7 @@ import { borderRadius } from '../../../../constants/theme';
 import { appCache } from '../../../../services/cache';
 import { cacheEntities } from '../../../../services/entityCache';
 import { readList as readDiskList, cacheList as cacheDiskList } from '../../../../services/db/genericCache';
+import { toast } from '../../../../utils/toast';
 
 const BRAND_COLOR = '#2e6155';
 
@@ -395,7 +388,7 @@ export default function OrdersScreen() {
         appCache.set(CACHE_KEY, reverted);
         return reverted;
       });
-      Alert.alert(t('common.error', 'שגיאה'), err?.message || t('errors.generic'));
+      toast(t('common.error', 'שגיאה'), err?.message || t('errors.generic'));
     }
   }, [user?.organization, CACHE_KEY, t]);
 
@@ -457,7 +450,7 @@ export default function OrdersScreen() {
       pills.push({ label: t('orders.partial', 'חלקי'), color: '#f59e0b' });
     }
     const channel = o.salesChannel || (o.source && o.source !== 'manual' ? o.source : '');
-    if (channel) pills.push({ label: t('orders.source_' + channel, { defaultValue: channelLabel(channel) }), color: '#64748b' });
+    if (channel) pills.push({ label: t('orders.source_' + channel, { defaultValue: channelLabel(channel) }), color: theme.colors.onSurfaceVariant });
     return pills;
   }, [t]);
 
@@ -562,7 +555,7 @@ export default function OrdersScreen() {
               onPress={() => setViewMode(viewMode === 'kanban' ? 'list' : 'kanban')}
             />
             <View>
-              <IconButton
+              <IconButton accessibilityLabel="filter variant"
                 icon="filter-variant"
                 iconColor={theme.custom.headerText}
                 size={22}
@@ -817,7 +810,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     gap: 4,
   },
-  statusText: { fontSize: 11, fontWeight: '600' },
+  statusText: { fontSize: 12, fontWeight: '600' },
   metaRow: { alignItems: 'center', gap: 5 },
   metaText: { fontSize: 13 },
   cardFooter: {

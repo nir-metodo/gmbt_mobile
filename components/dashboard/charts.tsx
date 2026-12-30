@@ -50,7 +50,7 @@ export function Legend({ items }: { items: { color: string; label: string }[] })
       {items.map((it) => (
         <View key={it.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: it.color }} />
-          <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}>{it.label}</Text>
+          <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>{it.label}</Text>
         </View>
       ))}
     </View>

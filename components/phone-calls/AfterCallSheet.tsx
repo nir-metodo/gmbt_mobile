@@ -22,6 +22,7 @@ import { useAuthStore } from '../../stores/authStore';
 import { PhoneCall } from '../../types';
 import { formatDuration, formatPhoneNumber } from '../../utils/formatters';
 import { RecordingPlayer } from './RecordingPlayer';
+import { dyn } from '../../utils/dynColor';
 
 const BRAND_COLOR = '#2e6155';
 
@@ -191,7 +192,7 @@ export default function AfterCallSheet({ visible, call, onDismiss, onAction }: A
                   {call.contactName || formatPhoneNumber(call.phoneNumber)}
                 </Text>
                 <View style={[s.headerMeta, { flexDirection: 'row' }]}>
-                  <Chip compact mode="flat" style={{ backgroundColor: statusColor + '15' }} textStyle={{ color: statusColor, fontSize: 11 }}>
+                  <Chip compact mode="flat" style={{ backgroundColor: statusColor + '15' }} textStyle={{ color: statusColor, fontSize: 12 }}>
                     {t(`phoneCalls.status_${call.status}`)}
                   </Chip>
                   {call.duration > 0 && (
@@ -201,7 +202,7 @@ export default function AfterCallSheet({ visible, call, onDismiss, onAction }: A
                   )}
                 </View>
               </View>
-              <IconButton icon="close" size={22} onPress={onDismiss} />
+              <IconButton icon="close" size={22} onPress={onDismiss}  accessibilityLabel="close"/>
             </View>
 
             {/* ── Recording Indicator ── */}
@@ -313,7 +314,7 @@ export default function AfterCallSheet({ visible, call, onDismiss, onAction }: A
             {activePanel === 'followUp' && (
               <View style={s.panel}>
                 <View style={[s.panelHeader, { flexDirection: 'row' }]}>
-                  <IconButton icon="arrow-left" size={20} onPress={() => setActivePanel(null)} style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }} />
+                  <IconButton accessibilityLabel="arrow left" icon="arrow-left" size={20} onPress={() => setActivePanel(null)} style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }} />
                   <Text variant="titleSmall" style={{ color: theme.colors.onSurface, flex: 1, textAlign: isRTL ? 'right' : 'left' }}>
                     {t('phoneCalls.createFollowUp')}
                   </Text>
@@ -352,7 +353,7 @@ export default function AfterCallSheet({ visible, call, onDismiss, onAction }: A
             {activePanel === 'stageSelect' && (
               <View style={s.panel}>
                 <View style={[s.panelHeader, { flexDirection: 'row' }]}>
-                  <IconButton icon="arrow-left" size={20} onPress={() => setActivePanel(null)} style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }} />
+                  <IconButton accessibilityLabel="arrow left" icon="arrow-left" size={20} onPress={() => setActivePanel(null)} style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }} />
                   <Text variant="titleSmall" style={{ color: theme.colors.onSurface, flex: 1, textAlign: isRTL ? 'right' : 'left' }}>
                     {t('phoneCalls.updateLeadStatus')}
                   </Text>
@@ -375,7 +376,7 @@ export default function AfterCallSheet({ visible, call, onDismiss, onAction }: A
             {activePanel === 'addNote' && (
               <View style={s.panel}>
                 <View style={[s.panelHeader, { flexDirection: 'row' }]}>
-                  <IconButton icon="arrow-left" size={20} onPress={() => setActivePanel(null)} style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }} />
+                  <IconButton accessibilityLabel="arrow left" icon="arrow-left" size={20} onPress={() => setActivePanel(null)} style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }} />
                   <Text variant="titleSmall" style={{ color: theme.colors.onSurface, flex: 1, textAlign: isRTL ? 'right' : 'left' }}>
                     {t('phoneCalls.addNote')}
                   </Text>
@@ -487,7 +488,7 @@ const s = StyleSheet.create({
     marginBottom: 8,
   },
   aiSection: {
-    backgroundColor: '#F8F9FA',
+    get backgroundColor() { return dyn('bg', '#F8F9FA'); },
     borderRadius: 14,
     padding: 14,
     marginBottom: 8,

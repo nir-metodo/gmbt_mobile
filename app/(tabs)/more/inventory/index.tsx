@@ -1,15 +1,5 @@
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
-import {
-  View,
-  StyleSheet,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  Alert,
-  Platform,
-  ScrollView,
-  useWindowDimensions,
-} from 'react-native';
+import { View, StyleSheet, FlatList, Pressable, RefreshControl, Platform, ScrollView, useWindowDimensions } from 'react-native';
 import {
   Text,
   Searchbar,
@@ -41,6 +31,7 @@ import { ScreenHeader } from '../../../../components/ScreenHeader';
 import { ListToolbar } from '../../../../components/ListToolbar';
 import { StatusFilterBar } from '../../../../components/StatusFilterBar';
 import { EmptyState } from '../../../../components/EmptyState';
+import { toast } from '../../../../utils/toast';
 
 const BRAND_COLOR = '#2e6155';
 const LOW_STOCK_THRESHOLD = 5;
@@ -136,7 +127,7 @@ export default function InventoryScreen() {
       appCache.invalidate(CACHE_KEY);
       await fetchInventory();
     } catch (err: any) {
-      Alert.alert(t('common.error'), err.message || t('errors.generic'));
+      toast(t('common.error'), err.message || t('errors.generic'));
     } finally {
       setCreating(false);
     }
@@ -219,7 +210,7 @@ export default function InventoryScreen() {
                 <Chip
                   compact
                   style={[styles.stockChip, { backgroundColor: `${stockColor}15` }]}
-                  textStyle={{ color: stockColor, fontSize: 11, fontWeight: '600' }}
+                  textStyle={{ color: stockColor, fontSize: 12, fontWeight: '600' }}
                 >
                   {stockLabel}
                 </Chip>
@@ -333,7 +324,7 @@ export default function InventoryScreen() {
                 <Text variant="titleLarge" style={{ color: theme.colors.onSurface, fontWeight: '700' }}>
                   {t('inventory.addItem')}
                 </Text>
-                <IconButton icon="close" size={22} onPress={() => { setCreateVisible(false); resetForm(); }} />
+                <IconButton accessibilityLabel="close" icon="close" size={22} onPress={() => { setCreateVisible(false); resetForm(); }} />
               </View>
 
               <TextInput
@@ -459,7 +450,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   quantityText: { fontSize: 18, fontWeight: '800', lineHeight: 22 },
-  quantityUnit: { fontSize: 10, fontWeight: '600', opacity: 0.8 },
+  quantityUnit: { fontSize: 12, fontWeight: '600', opacity: 0.8 },
   productName: { fontWeight: '600', fontSize: 15 },
   metaRow: { gap: 4, flexWrap: 'wrap' },
   bottomRow: {

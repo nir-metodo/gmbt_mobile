@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
   },
   badgesRow: { alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' },
   badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
-  badgeText: { fontSize: 11, fontWeight: '700' },
+  badgeText: { fontSize: 12, fontWeight: '700' },
   cardDetails: { marginTop: 10, gap: 12, flexWrap: 'wrap' },
   detailChip: { alignItems: 'center', gap: 2 },
   fab: { position: 'absolute', right: 16, backgroundColor: CUSTOMER_COLOR },

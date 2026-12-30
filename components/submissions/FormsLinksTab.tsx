@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { Snackbar, Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
@@ -11,6 +11,7 @@ import { ListToolbar } from '../ListToolbar';
 import { EmptyState } from '../EmptyState';
 import { buildFormPublicUrl, webFormsApi, type WebFormItem } from '../../services/api/webForms';
 import ShareLinkSheet from './ShareLinkSheet';
+import { toast as showToast } from '../../utils/toast';
 
 const FORM_COLOR = '#0d9488';
 
@@ -51,7 +52,7 @@ export default function FormsLinksTab({ onViewResponses }: { onViewResponses?: (
   }, [forms, search]);
 
   const notPublished = () =>
-    Alert.alert(tr('הטופס בטיוטה', 'Form is a draft'), tr('יש לפרסם את הטופס (במערכת הווב) לפני ששולחים אותו ללקוחות.', 'Publish the form (in the web app) before sending it to customers.'));
+    showToast(tr('הטופס בטיוטה', 'Form is a draft'), tr('יש לפרסם את הטופס (במערכת הווב) לפני ששולחים אותו ללקוחות.', 'Publish the form (in the web app) before sending it to customers.'));
 
   const copy = async (f: WebFormItem) => {
     if (f.status !== 'published') return notPublished();
@@ -77,14 +78,14 @@ export default function FormsLinksTab({ onViewResponses }: { onViewResponses?: (
             </Text>
           </View>
           {onViewResponses ? (
-            <Pressable onPress={() => onViewResponses(item.id)} hitSlop={8} style={[styles.iconBtn, { backgroundColor: '#ccfbf1' }]}>
+            <Pressable onPress={() => onViewResponses(item.id)} hitSlop={8} style={[styles.iconBtn, { backgroundColor: theme.dark ? '#2d3735' : '#ccfbf1' }]}>
               <MaterialCommunityIcons name="inbox-full-outline" size={20} color={FORM_COLOR} />
             </Pressable>
           ) : null}
           <Pressable onPress={() => copy(item)} hitSlop={8} style={[styles.iconBtn, { backgroundColor: theme.colors.surfaceVariant }]}>
             <MaterialCommunityIcons name="content-copy" size={20} color={theme.colors.onSurface} />
           </Pressable>
-          <Pressable onPress={() => send(item)} hitSlop={8} style={[styles.iconBtn, { backgroundColor: '#dcfce7' }]}>
+          <Pressable onPress={() => send(item)} hitSlop={8} style={[styles.iconBtn, { backgroundColor: theme.dark ? '#303733' : '#dcfce7' }]}>
             <MaterialCommunityIcons name="whatsapp" size={20} color="#16a34a" />
           </Pressable>
         </View>

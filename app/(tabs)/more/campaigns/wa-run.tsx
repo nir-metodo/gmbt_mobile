@@ -40,6 +40,7 @@ import {
   TemplateInfo,
   upsertCachedCampaign,
 } from '../../../../components/campaigns/whatsapp/campaignUtils';
+import { toast } from '../../../../utils/toast';
 
 const BASE = '/(tabs)/more/campaigns';
 const POLL_MS = 5000;
@@ -125,7 +126,7 @@ function Stat({ label, value, color }: { label: string; value: number | string; 
   return (
     <View style={styles.stat}>
       <Text style={{ fontSize: 20, fontWeight: '800', color: color || theme.colors.onSurface }}>{value}</Text>
-      <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}>{label}</Text>
+      <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>{label}</Text>
     </View>
   );
 }
@@ -373,7 +374,7 @@ export default function WaRunScreen() {
               setStartStr('0');
               setEndStr(String(Math.max(1, all.length)));
             } catch (e: any) {
-              Alert.alert(L('שגיאה', 'Error'), e?.message || '');
+              toast(L('שגיאה', 'Error'), e?.message || '');
             }
           },
         },
@@ -760,7 +761,7 @@ export default function WaRunScreen() {
               />
             </View>
           ) : null}
-          <Text style={{ color: sub, fontSize: 11.5, textAlign }}>
+          <Text style={{ color: sub, fontSize: 12, textAlign }}>
             {L('הערכים בתצוגה הם של הנמען לדוגמה – כל נמען יקבל את הערכים שלו.', "Values shown are the sample recipient's — each recipient gets their own.")}
           </Text>
           <CheckRow
@@ -873,7 +874,7 @@ export default function WaRunScreen() {
                     <Text style={{ color: theme.colors.onSurface, fontSize: 13, textAlign }} numberOfLines={1}>
                       {r.name || r.phoneNumber}
                     </Text>
-                    <Text style={{ color: sub, fontSize: 11.5, textAlign }}>{r.phoneNumber}</Text>
+                    <Text style={{ color: sub, fontSize: 12, textAlign }}>{r.phoneNumber}</Text>
                   </View>
                   {!isExcel ? (
                     <MaterialCommunityIcons
@@ -882,7 +883,7 @@ export default function WaRunScreen() {
                       color={r.consent === true ? '#16a34a' : r.consent === false ? '#dc2626' : sub}
                     />
                   ) : null}
-                  <IconButton
+                  <IconButton accessibilityLabel="close"
                     icon="close"
                     size={16}
                     onPress={() => setRemoved((prev) => new Set(prev).add(String(r.phoneNumber)))}
@@ -890,7 +891,7 @@ export default function WaRunScreen() {
                 </View>
               ))}
               {base.length > LIST_PREVIEW_LIMIT && !listSearch.trim() ? (
-                <Text style={{ color: sub, fontSize: 11.5, textAlign: 'center' }}>
+                <Text style={{ color: sub, fontSize: 12, textAlign: 'center' }}>
                   {L(`מוצגים ${LIST_PREVIEW_LIMIT} הראשונים – השתמש בחיפוש`, `Showing the first ${LIST_PREVIEW_LIMIT} — use search`)}
                 </Text>
               ) : null}
@@ -965,7 +966,7 @@ export default function WaRunScreen() {
                 ) : null}
               </>
             ) : null}
-            <Text style={{ color: sub, fontSize: 11.5, textAlign }}>
+            <Text style={{ color: sub, fontSize: 12, textAlign }}>
               {L(
                 'פיצול אוטומטי לבלוקים מרובים ותזמון בלוקים חוזרים זמינים באתר.',
                 'Auto-splitting into several blocks and recurring block plans are available on the web.',
@@ -1114,7 +1115,7 @@ export default function WaRunScreen() {
                 <Text style={{ flex: 1, color: scheduleDate ? theme.colors.onSurface : sub, textAlign }}>
                   {scheduleDate ? formatWhen(scheduleDate, he) : L('בחר תאריך ושעה', 'Pick date & time')}
                 </Text>
-                <Text style={{ color: sub, fontSize: 11 }}>{deviceTimeZone()}</Text>
+                <Text style={{ color: sub, fontSize: 12 }}>{deviceTimeZone()}</Text>
               </Pressable>
               <View style={[styles.rowBetween, { flexDirection }]}>
                 <Text style={{ flex: 1, color: theme.colors.onSurface, fontSize: 13, textAlign }}>{L('חזור מדי שבוע', 'Repeat weekly')}</Text>

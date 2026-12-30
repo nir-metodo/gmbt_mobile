@@ -1,3 +1,6 @@
+import { dyn } from '../../../../utils/dynColor';
+import { toast } from '../../../../utils/toast';
+import { EmptyState } from '../../../../components/EmptyState';
 ﻿import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
@@ -225,7 +228,7 @@ export default function MediaScreen() {
       }
       await fetchData();
     } catch (err: any) {
-      Alert.alert(t('common.error'), err.message || t('media.uploadFailed', 'ההעלאה נכשלה'));
+      toast(t('common.error'), err.message || t('media.uploadFailed', 'ההעלאה נכשלה'));
     } finally {
       setUploading(false);
     }
@@ -244,7 +247,7 @@ export default function MediaScreen() {
       setFolderColor(FOLDER_COLORS[0]);
       await fetchData();
     } catch (err: any) {
-      Alert.alert(t('common.error'), err.message || t('media.createFolderFailed', 'יצירת התיקייה נכשלה'));
+      toast(t('common.error'), err.message || t('media.createFolderFailed', 'יצירת התיקייה נכשלה'));
     } finally {
       setCreatingFolder(false);
     }
@@ -264,7 +267,7 @@ export default function MediaScreen() {
               await mediaApi.deleteFile(org, fileId);
               await fetchData();
             } catch (err: any) {
-              Alert.alert(t('common.error'), err.message || t('media.deleteFailed', 'המחיקה נכשלה'));
+              toast(t('common.error'), err.message || t('media.deleteFailed', 'המחיקה נכשלה'));
             }
           },
         },
@@ -312,7 +315,7 @@ export default function MediaScreen() {
       return;
     }
     await Clipboard.setStringAsync(link);
-    Alert.alert(t('media.linkCopied'));
+    toast(t('media.linkCopied'));
   }, [org, t, isRTL]);
 
   const renderCopySheet = () => (
@@ -383,7 +386,7 @@ export default function MediaScreen() {
         {item.name}
       </Text>
       {item.fileCount != null && (
-        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, fontSize: 11 }}>
+        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>
           {item.fileCount} {t('media.files')}
         </Text>
       )}
@@ -421,7 +424,7 @@ export default function MediaScreen() {
           <Text variant="labelSmall" numberOfLines={1} style={{ color: theme.colors.onSurface }}>
             {item.name}
           </Text>
-          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, fontSize: 10 }}>
+          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>
             {formatFileSize(item.size)}
           </Text>
         </View>
@@ -490,9 +493,9 @@ export default function MediaScreen() {
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <IconButton icon="share-variant" size={18} onPress={() => handleShare(item)} />
-            <IconButton icon="link" size={18} onPress={() => handleCopyLink(item)} />
-            <IconButton icon="delete-outline" size={18} iconColor="#E63946" onPress={() => handleDeleteFile(item.id)} />
+            <IconButton accessibilityLabel="share variant" icon="share-variant" size={18} onPress={() => handleShare(item)} />
+            <IconButton accessibilityLabel="link" icon="link" size={18} onPress={() => handleCopyLink(item)} />
+            <IconButton accessibilityLabel="delete" icon="delete-outline" size={18} iconColor="#E63946" onPress={() => handleDeleteFile(item.id)} />
           </View>
         </Pressable>
       </Surface>
@@ -523,7 +526,7 @@ export default function MediaScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <Appbar.Header style={{ backgroundColor: BRAND_COLOR }} mode="center-aligned">
+      <Appbar.Header style={{ backgroundColor: theme.custom.headerBackground }} mode="center-aligned">
         <Appbar.BackAction
           onPress={() => {
             if (currentFolderId) {
@@ -637,12 +640,7 @@ export default function MediaScreen() {
           return renderListItem({ item } as any);
         }}
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <MaterialCommunityIcons name="folder-image" size={56} color={theme.colors.onSurfaceVariant + '60'} />
-            <Text variant="bodyLarge" style={{ color: theme.colors.onSurfaceVariant, marginTop: 12, textAlign: 'center' }}>
-              {t('media.noFiles')}
-            </Text>
-          </View>
+          <EmptyState icon="folder-image" title={t('media.noFiles')} />
         }
       />
 
@@ -935,7 +933,7 @@ const styles = StyleSheet.create({
   },
   colorCircleSelected: {
     borderWidth: 3,
-    borderColor: '#FFF',
+    get borderColor() { return dyn('line', '#FFF'); },
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,

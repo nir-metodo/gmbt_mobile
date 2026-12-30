@@ -39,6 +39,7 @@ import { useMultiSelect, SelectionHeader, BulkActionBar, type BulkAction } from 
 import { sendDocumentViaGambot, MissingDefaultTemplateError } from '../../../../services/whatsappDocSender';
 import { buildInvoiceHtml, joinDocuments, openPdf } from '../../../../utils/documentPdf';
 import { InvoiceRowActions, getOpenBalance, BULK_DERIVE, publicUrlOf } from '../../../../components/InvoiceRowActions';
+import { toast } from '../../../../utils/toast';
 
 const BRAND_COLOR = '#2e6155';
 const MAX_PDF_DOCS = 30;
@@ -360,7 +361,7 @@ export default function InvoicesScreen() {
       await openPdf(org, joinDocuments(full.map((d) => buildInvoiceHtml(d, branding))), `invoices_${selectedDocs.length}`);
       clearSelection();
     } catch (e: any) {
-      Alert.alert('שגיאה', e?.message || 'יצירת ה-PDF נכשלה');
+      toast('שגיאה', e?.message || 'יצירת ה-PDF נכשלה');
     } finally {
       setBulkProgress('');
       setBulkBusy(false);
@@ -545,7 +546,7 @@ export default function InvoicesScreen() {
         trailing={
           <>
           <View>
-            <IconButton
+            <IconButton accessibilityLabel="filter variant"
               icon="filter-variant"
               size={22}
               iconColor={advancedCount > 0 ? BRAND_COLOR : theme.colors.onSurfaceVariant}
@@ -558,7 +559,7 @@ export default function InvoicesScreen() {
             onDismiss={() => setTypeMenuVisible(false)}
             anchor={
               <View>
-                <IconButton
+                <IconButton accessibilityLabel="file document multiple"
                   icon="file-document-multiple-outline"
                   size={22}
                   iconColor={typeFilter !== 'all' ? BRAND_COLOR : theme.colors.onSurfaceVariant}

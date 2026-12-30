@@ -29,6 +29,7 @@ import { useAuthStore } from '../stores/authStore';
 import { chatsApi } from '../services/api/chats';
 import { usersApi } from '../services/api/users';
 import { rtlRow } from '../hooks/useRowDirection';
+import { dyn } from '../utils/dynColor';
 
 type Scope = 'org' | 'user' | 'contact';
 
@@ -341,7 +342,7 @@ export default function InternalMessagesHub({ visible, onClose }: Props) {
           {/* Header */}
           <View style={[styles.header, { backgroundColor: theme.custom.headerBackground, paddingTop: insets.top + 8 }]}>
             <Text style={styles.headerTitle}>💬 {t('internalMessages.title', isHe ? 'הודעות פנימיות' : 'Internal Messages')}</Text>
-            <IconButton icon="close" iconColor={theme.custom.headerText} size={24} onPress={onClose} />
+            <IconButton icon="close" iconColor={theme.custom.headerText} size={24} onPress={onClose}  accessibilityLabel="close"/>
           </View>
 
           {/* Toolbar: unread-only + new message */}
@@ -586,7 +587,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#ede9fe',
+    get backgroundColor() { return dyn('bg', '#ede9fe'); },
     borderRadius: 14,
     paddingHorizontal: 10,
     paddingVertical: 3,
@@ -644,8 +645,8 @@ const styles = StyleSheet.create({
   },
   cardHeader: { alignItems: 'center', gap: 8 },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
-  badgeText: { fontSize: 11, fontWeight: '700' },
+  badgeText: { fontSize: 12, fontWeight: '700' },
   newBadge: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 1 },
-  newBadgeText: { color: '#FFF', fontSize: 11, fontWeight: '700' },
+  newBadgeText: { color: '#FFF', fontSize: 12, fontWeight: '700' },
   cardFooter: { alignItems: 'center', gap: 4, marginTop: 8 },
 });

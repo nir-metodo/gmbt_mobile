@@ -45,6 +45,7 @@ import { DocumentListItem } from '../../../../components/DocumentListItem';
 import { EmptyState } from '../../../../components/EmptyState';
 import { borderRadius } from '../../../../constants/theme';
 import { appCache } from '../../../../services/cache';
+import { toast } from '../../../../utils/toast';
 
 const BRAND_COLOR = '#7B2D8E';
 
@@ -146,7 +147,7 @@ export default function PurchasingScreen() {
   const handleCreate = useCallback(async () => {
     if (!user?.organization) return;
     if (!selectedSupplier) {
-      Alert.alert(t('common.error'), 'יש לבחור ספק');
+      toast(t('common.error'), 'יש לבחור ספק');
       return;
     }
     setCreating(true);
@@ -165,7 +166,7 @@ export default function PurchasingScreen() {
       appCache.invalidate(CACHE_KEY);
       await fetchOrders();
     } catch (err: any) {
-      Alert.alert(t('common.error'), err.message || t('errors.generic'));
+      toast(t('common.error'), err.message || t('errors.generic'));
     } finally {
       setCreating(false);
     }
@@ -177,7 +178,7 @@ export default function PurchasingScreen() {
       await purchaseOrdersApi.updateStatus(user.organization, order.id, newStatus, user.uID || user.userId, user.fullname);
       setOrders(prev => prev.map(o => o.id === order.id ? { ...o, status: newStatus } : o));
     } catch (err: any) {
-      Alert.alert(t('common.error'), err.message || t('errors.generic'));
+      toast(t('common.error'), err.message || t('errors.generic'));
     }
   }, [user, t]);
 
@@ -192,7 +193,7 @@ export default function PurchasingScreen() {
             appCache.invalidate(CACHE_KEY);
             setOrders(prev => prev.filter(o => o.id !== order.id));
           } catch (err: any) {
-            Alert.alert(t('common.error'), err.message || t('errors.generic'));
+            toast(t('common.error'), err.message || t('errors.generic'));
           }
         },
       },
@@ -393,7 +394,7 @@ export default function PurchasingScreen() {
                 <Text variant="titleLarge" style={{ color: theme.colors.onSurface, fontWeight: '700' }}>
                   {t('purchasing.newPO')}
                 </Text>
-                <IconButton icon="close" size={22} onPress={() => { setCreateVisible(false); resetForm(); }} />
+                <IconButton accessibilityLabel="close" icon="close" size={22} onPress={() => { setCreateVisible(false); resetForm(); }} />
               </View>
 
               {/* ── Supplier Picker ── */}

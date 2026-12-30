@@ -47,6 +47,8 @@ import { formatRelativeTime, getInitials, withAlpha } from '../../../../utils/fo
 import { borderRadius } from '../../../../constants/theme';
 import type { Case } from '../../../../types';
 import { EmptyState } from '../../../../components/EmptyState';
+import { toast } from '../../../../utils/toast';
+import { dyn } from '../../../../utils/dynColor';
 
 const STATUS_FILTERS = ['all', 'open', 'in_progress', 'resolved', 'closed'] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
@@ -193,7 +195,7 @@ function QuickChip({
       </Text>
       {count != null && count > 0 ? (
         <View style={{ backgroundColor: color, borderRadius: 8, minWidth: 16, paddingHorizontal: 4, alignItems: 'center' }}>
-          <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{count}</Text>
+          <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{count}</Text>
         </View>
       ) : null}
       {caret ? <MaterialCommunityIcons name="chevron-down" size={14} color={fg} /> : null}
@@ -663,7 +665,7 @@ export default function CasesListScreen() {
         setCases((prev) =>
           prev.map((c) => (c.id === caseItem.id ? { ...c, status: caseItem.status } : c)),
         );
-        Alert.alert(t('common.error', 'Error'), err?.message || t('errors.generic'));
+        toast(t('common.error', 'Error'), err?.message || t('errors.generic'));
       }
     },
     [user, t],
@@ -748,7 +750,7 @@ export default function CasesListScreen() {
       setBulkBusy(false);
       clearSelection();
       if (failedIds.size > 0) {
-        Alert.alert(opts.doneText(ok), tr(`${failedIds.size} פניות נכשלו`, `${failedIds.size} cases failed`));
+        toast(opts.doneText(ok), tr(`${failedIds.size} פניות נכשלו`, `${failedIds.size} cases failed`));
       } else {
         setSnackbar(opts.doneText(ok));
       }
@@ -880,7 +882,7 @@ export default function CasesListScreen() {
                 <MaterialCommunityIcons name="clock-alert-outline" size={16} color={slaColor} />
               ) : null}
               {activity ? (
-                <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
+                <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
                   {activity}
                 </Text>
               ) : null}
@@ -898,20 +900,20 @@ export default function CasesListScreen() {
             {/* Row 3: status pill, priority, tasks, take-ownership, owner */}
             <View style={[styles.caseBottom, { flexDirection }]}>
               <View style={[styles.stagePill, { backgroundColor: withAlpha(sColor, 0.16) }]}>
-                <Text style={{ fontSize: 11, fontWeight: '600', color: sColor }} numberOfLines={1}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: sColor }} numberOfLines={1}>
                   {pillText}
                 </Text>
               </View>
               {pColor ? <MaterialCommunityIcons name="flag" size={14} color={pColor} /> : null}
               {lvl ? (
-                <Text style={{ fontSize: 10, fontWeight: '700', color: slaColor }} numberOfLines={1}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: slaColor }} numberOfLines={1}>
                   {lvl === 'breach' ? t('cases.slaBreach', 'חריגת SLA') : t('cases.slaDueSoon', 'קרוב לחריגה')}
                 </Text>
               ) : null}
               {taskBadge ? (
                 <View style={[styles.signalChip, { backgroundColor: withAlpha(taskBadge.color, 0.14) }]}>
                   <MaterialCommunityIcons name="clock-outline" size={12} color={taskBadge.color} />
-                  <Text style={{ fontSize: 10, fontWeight: '700', color: taskBadge.color }}>{taskBadge.label}</Text>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: taskBadge.color }}>{taskBadge.label}</Text>
                 </View>
               ) : null}
               <View style={{ flex: 1 }} />
@@ -922,7 +924,7 @@ export default function CasesListScreen() {
                   style={[styles.takeBtn, { flexDirection }]}
                 >
                   <MaterialCommunityIcons name="account-arrow-left" size={14} color={theme.colors.tertiary || '#FF9800'} />
-                  <Text style={{ fontSize: 11, color: theme.colors.tertiary || '#FF9800', fontWeight: '600' }}>
+                  <Text style={{ fontSize: 12, color: theme.colors.tertiary || '#FF9800', fontWeight: '600' }}>
                     {t('leads.takeOwnership', 'קח בעלות')}
                   </Text>
                 </Pressable>
@@ -1131,7 +1133,7 @@ export default function CasesListScreen() {
               </Text>
               {slaCount > 0 && (
                 <View style={{ backgroundColor: '#ef4444', borderRadius: 9, minWidth: 18, paddingHorizontal: 4, paddingVertical: 1, alignItems: 'center' }}>
-                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{slaCount}</Text>
+                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{slaCount}</Text>
                 </View>
               )}
             </View>
@@ -1638,7 +1640,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  filterBadgeText: { color: '#fff', fontSize: 10, fontWeight: '700' },
+  filterBadgeText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   segment: {
     backgroundColor: 'rgba(255,255,255,0.18)',
     borderRadius: 16,
@@ -1652,7 +1654,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 14,
   },
-  segmentItemActive: { backgroundColor: '#FFF' },
+  segmentItemActive: { backgroundColor: dyn('bg', '#FFF') },
   searchWrap: {
     paddingHorizontal: 14,
     justifyContent: 'center',

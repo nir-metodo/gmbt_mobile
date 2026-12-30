@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Pressable, Alert } from 'react-native';
+import { View, Pressable } from 'react-native';
 import { Text, TextInput, Button, ActivityIndicator } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { calendarApi, OUTCOME_KEYS, OUTCOME_META, TimelineItem } from '../../services/api/calendar';
 import { rtlRow } from '../../hooks/useRowDirection';
+import { toast } from '../../utils/toast';
 
 // "Did the meeting happen?" + the event's timeline, shown inside the event edit form.
 // One tap on a status saves it right away (optional note goes into the timeline); tap the selected one again to clear.
@@ -62,7 +63,7 @@ export default function EventOutcomeSection({ org, eventId, outcome, awaiting, u
       setNote('');
       load();
     } catch (e: any) {
-      Alert.alert(L('שגיאה', 'Error'), e?.message || L('העדכון נכשל', 'Update failed'));
+      toast(L('שגיאה', 'Error'), e?.message || L('העדכון נכשל', 'Update failed'));
     } finally {
       setSaving(false);
     }
@@ -77,7 +78,7 @@ export default function EventOutcomeSection({ org, eventId, outcome, awaiting, u
       setNoteText('');
       load();
     } catch (e: any) {
-      Alert.alert(L('שגיאה', 'Error'), e?.message || L('ההערה לא נשמרה', 'Note not saved'));
+      toast(L('שגיאה', 'Error'), e?.message || L('ההערה לא נשמרה', 'Note not saved'));
     } finally {
       setAddingNote(false);
     }
@@ -181,7 +182,7 @@ export default function EventOutcomeSection({ org, eventId, outcome, awaiting, u
                 <Text style={{ textAlign, color: theme.colors.onSurface, fontWeight: it.type === 'note' ? '400' : '600' }}>{d.title}</Text>
                 {d.sub ? <Text style={{ textAlign, color: theme.colors.onSurfaceVariant, fontSize: 12 }}>{d.sub}</Text> : null}
                 {it.type !== 'note' && it.text ? <Text style={{ textAlign, color: theme.colors.onSurface, fontSize: 13, marginTop: 2 }}>{it.text}</Text> : null}
-                <Text style={{ textAlign, color: theme.colors.onSurfaceVariant, fontSize: 11, marginTop: 1 }}>
+                <Text style={{ textAlign, color: theme.colors.onSurfaceVariant, fontSize: 12, marginTop: 1 }}>
                   {[it.userName, fmt(it.createdOn, isRTL)].filter(Boolean).join(' · ')}
                 </Text>
               </View>

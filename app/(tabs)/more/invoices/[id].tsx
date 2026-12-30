@@ -60,6 +60,7 @@ import { InvoicePreviewModal } from '../../../../components/InvoicePreviewModal'
 import { CollapsibleSection } from '../../../../components/CollapsibleSection';
 import { sendDocumentViaGambot, MissingDefaultTemplateError } from '../../../../services/whatsappDocSender';
 import { buildInvoiceHtml, openPdf } from '../../../../utils/documentPdf';
+import { toast } from '../../../../utils/toast';
 
 const BRAND_COLOR = '#2e6155';
 
@@ -506,7 +507,7 @@ export default function InvoiceDetailScreen() {
   const handleSave = useCallback(async () => {
     if (!user?.organization) return;
     if (!formContactName.trim() && !formContactPhone.trim()) {
-      Alert.alert(t('common.error'), t('invoices.customerRequired', 'יש להזין שם לקוח או טלפון'));
+      toast(t('common.error'), t('invoices.customerRequired', 'יש להזין שם לקוח או טלפון'));
       return;
     }
     setSaving(true);
@@ -577,7 +578,7 @@ export default function InvoiceDetailScreen() {
         await fetchInvoice();
       }
     } catch (err: any) {
-      Alert.alert(t('common.error'), err.message || t('errors.generic'));
+      toast(t('common.error'), err.message || t('errors.generic'));
     } finally {
       setSaving(false);
     }
@@ -600,7 +601,7 @@ export default function InvoiceDetailScreen() {
     if (!user?.organization || !invoice || !id) return;
     const hasRealItems = (invoice.items || []).some((it) => (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0) !== 0);
     if (!hasRealItems) {
-      Alert.alert(t('common.error'), t('invoices.needItems', 'לא ניתן להפיק מסמך ללא פריטים. הוסיפו לפחות פריט אחד עם סכום.'));
+      toast(t('common.error'), t('invoices.needItems', 'לא ניתן להפיק מסמך ללא פריטים. הוסיפו לפחות פריט אחד עם סכום.'));
       return;
     }
     Alert.alert(
@@ -631,10 +632,10 @@ export default function InvoiceDetailScreen() {
                   t('invoices.notConnected', 'נדרש חיבור לרשות המסים לקבלת מספר הקצאה. חברו את העסק בהגדרות החשבוניות.'),
                 );
               } else {
-                Alert.alert(t('common.error'), msg || t('errors.generic'));
+                toast(t('common.error'), msg || t('errors.generic'));
               }
             } catch (err: any) {
-              Alert.alert(t('common.error'), err.message || t('errors.generic'));
+              toast(t('common.error'), err.message || t('errors.generic'));
             } finally {
               setIssuing(false);
             }
@@ -662,7 +663,7 @@ export default function InvoiceDetailScreen() {
   const handleCopyLink = useCallback(async () => {
     if (!invoice) return;
     await Clipboard.setStringAsync(publicInvoiceUrl);
-    Alert.alert(t('docs.linkCopied', 'הקישור הועתק'), t('invoices.linkCopiedDesc', 'קישור לצפייה בחשבונית הועתק ללוח'));
+    toast(t('docs.linkCopied', 'הקישור הועתק'), t('invoices.linkCopiedDesc', 'קישור לצפייה בחשבונית הועתק ללוח'));
   }, [invoice, publicInvoiceUrl, t]);
 
   // PDF of the document (built on the server from the same content as the preview) — opens in the viewer to save / share.
@@ -675,7 +676,7 @@ export default function InvoiceDetailScreen() {
       const name = `invoice_${invoice.documentNumber || invoice.id || 'doc'}`;
       await openPdf(user.organization, buildInvoiceHtml(invoice, branding), name);
     } catch (err: any) {
-      Alert.alert(t('common.error'), err?.message || t('errors.generic'));
+      toast(t('common.error'), err?.message || t('errors.generic'));
     } finally {
       setPdfBusy(false);
     }
@@ -718,7 +719,7 @@ export default function InvoiceDetailScreen() {
           t('invoices.noTemplate', 'השיחה עם הלקוח סגורה ואין תבנית ברירת מחדל לשליחת חשבונית. היא נוצרת אוטומטית עם חיבור הוואטסאפ — אפשר להשלים אותה בהגדרות ← תבניות ברירת מחדל.'),
         );
       } else {
-        Alert.alert(t('common.error'), err?.message || t('errors.generic'));
+        toast(t('common.error'), err?.message || t('errors.generic'));
       }
     } finally {
       setSendingWa(false);
@@ -805,11 +806,11 @@ export default function InvoiceDetailScreen() {
           onPress: async () => {
             try {
               await invoicesApi.delete(user.organization, id);
-              Alert.alert(t('common.success', 'הצלחה'), t('invoices.deleteSuccess', 'הטיוטה נמחקה'));
+              toast(t('common.success', 'הצלחה'), t('invoices.deleteSuccess', 'הטיוטה נמחקה'));
               if (router.canGoBack()) router.back();
               else router.replace('/(tabs)/more/invoices');
             } catch (err: any) {
-              Alert.alert(t('common.error'), err.message || t('errors.generic'));
+              toast(t('common.error'), err.message || t('errors.generic'));
             }
           },
         },
@@ -829,7 +830,7 @@ export default function InvoiceDetailScreen() {
   if (error && !invoice) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.colors.background }]}>
-        <Appbar.Header style={{ backgroundColor: BRAND_COLOR, width: '100%', position: 'absolute', top: 0 }}>
+        <Appbar.Header style={{ backgroundColor: theme.custom.headerBackground, width: '100%', position: 'absolute', top: 0 }}>
           <Appbar.Action icon={isRTL ? 'arrow-right' : 'arrow-left'} onPress={() => router.back()} color="#FFF" />
           <Appbar.Content title="חשבוניות" titleStyle={{ color: '#FFF' }} />
         </Appbar.Header>
@@ -852,7 +853,7 @@ export default function InvoiceDetailScreen() {
           onBack={handleBack}
           actions={
             <>
-              <IconButton icon="eye-outline" iconColor={theme.custom.headerText} size={22} onPress={() => setPreviewVisible(true)} />
+              <IconButton accessibilityLabel="eye" icon="eye-outline" iconColor={theme.custom.headerText} size={22} onPress={() => setPreviewVisible(true)} />
               {!isNew ? (
                 <HeaderMenu
                   items={[{ key: 'delete', title: t('common.delete'), icon: 'delete-outline', onPress: handleDelete, destructive: true }]}
@@ -1130,7 +1131,7 @@ export default function InvoiceDetailScreen() {
               <Text variant="titleMedium" style={{ color: theme.colors.onSurface, fontWeight: '700', flex: 1, textAlign }}>
                 חפש איש קשר
               </Text>
-              <IconButton icon="close" size={20} onPress={() => { setContactPickerVisible(false); setContactSearch(''); setContactResults([]); }} />
+              <IconButton accessibilityLabel="close" icon="close" size={20} onPress={() => { setContactPickerVisible(false); setContactSearch(''); setContactResults([]); }} />
             </View>
             <Searchbar
               placeholder="חפש לפי שם או טלפון..."
@@ -1185,7 +1186,7 @@ export default function InvoiceDetailScreen() {
           >
             <View style={[styles.modalHeader, { flexDirection }]}>
               <Text variant="titleMedium" style={{ color: theme.colors.onSurface, fontWeight: '700' }}>בחר מקטלוג</Text>
-              <IconButton icon="close" size={20} onPress={() => { setCatalogVisible(false); setCatalogSearch(''); }} />
+              <IconButton accessibilityLabel="close" icon="close" size={20} onPress={() => { setCatalogVisible(false); setCatalogSearch(''); }} />
             </View>
             <Searchbar
               placeholder="חפש פריט..."
@@ -1250,7 +1251,7 @@ export default function InvoiceDetailScreen() {
                           <View style={[styles.catalogChips, { flexDirection, flexWrap: 'wrap' }]}>
                             {chips.slice(0, 6).map((c) => (
                               <View key={c.key} style={[styles.catalogChip, { backgroundColor: theme.colors.onSurfaceVariant + '14' }]}>
-                                <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 10 }} numberOfLines={1}>{c.label}</Text>
+                                <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }} numberOfLines={1}>{c.label}</Text>
                               </View>
                             ))}
                           </View>
@@ -1320,7 +1321,7 @@ export default function InvoiceDetailScreen() {
         onBack={() => router.back()}
         actions={
           <>
-          <IconButton icon="eye-outline" iconColor={theme.custom.headerText} size={22} onPress={() => setPreviewVisible(true)} />
+          <IconButton accessibilityLabel="eye" icon="eye-outline" iconColor={theme.custom.headerText} size={22} onPress={() => setPreviewVisible(true)} />
           <HeaderMenu
             items={[
               { key: 'whatsapp', title: t('invoices.sendWhatsApp', 'שלח בוואטסאפ'), icon: 'whatsapp', onPress: handleSendWhatsApp, hidden: primary?.icon === 'whatsapp' },

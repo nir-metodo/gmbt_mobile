@@ -45,7 +45,7 @@ export function SummaryHeader({ items }: { items: SummaryItem[] }) {
 const styles = StyleSheet.create({
   wrap: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 8 },
   cell: { flex: 1, alignItems: 'center', paddingHorizontal: 8 },
-  label: { fontSize: 11 },
+  label: { fontSize: 12 },
   value: { fontSize: 16, fontWeight: '800', marginTop: 1 },
 });
 

@@ -152,15 +152,15 @@ export default function TabsLayout() {
   const tabBarHeight = 60 + insets.bottom;
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarStyle: [
           styles.tabBar,
           {
-            backgroundColor: theme.custom.tabBarBackground,
             borderTopColor: theme.custom.divider,
+            backgroundColor: theme.custom.tabBarBackground,
             height: isInsideConversation ? 0 : tabBarHeight,
             paddingBottom: isInsideConversation ? 0 : insets.bottom,
             overflow: 'hidden' as const,
@@ -273,26 +273,28 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   tabBarItem: {
-    paddingTop: 0,
+    paddingTop: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   iconContainer: {
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
-    width: 32,
-    height: 28,
+    width: 48,
+    height: 30,
   },
   badge: {
     position: 'absolute',
-    top: -6,
-    right: -12,
+    top: -2,
+    right: 4,
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   activeIndicator: {
     position: 'absolute',
-    top: -8,
+    top: -10,
     width: 24,
     height: 3,
     borderRadius: 1.5,

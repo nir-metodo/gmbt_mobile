@@ -147,7 +147,7 @@ export function BarRow({ label, value, max, color = BRAND, suffix, sub, onPress 
       <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.colors.surfaceVariant, overflow: 'hidden', flexDirection: dir }}>
         <View style={{ width: `${pct}%`, backgroundColor: color, borderRadius: 3 }} />
       </View>
-      {sub ? <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant, marginTop: 2 }}>{sub}</Text> : null}
+      {sub ? <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, marginTop: 2 }}>{sub}</Text> : null}
     </Wrap>
   );
 }

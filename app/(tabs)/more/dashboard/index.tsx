@@ -103,7 +103,7 @@ function KpiCard({
       {stats && stats.length > 0 ? (
         <View style={{ flexDirection: dir, flexWrap: 'wrap', columnGap: 10, rowGap: 2, marginTop: 8 }}>
           {stats.slice(0, 3).map((s, i) => (
-            <Text key={i} style={{ fontSize: 11, color: s.tone === 'bad' ? '#dc2626' : s.tone === 'good' ? '#16a34a' : theme.colors.onSurfaceVariant }}>
+            <Text key={i} style={{ fontSize: 12, color: s.tone === 'bad' ? '#dc2626' : s.tone === 'good' ? '#16a34a' : theme.colors.onSurfaceVariant }}>
               <Text style={{ fontWeight: '700', color: s.tone === 'bad' ? '#dc2626' : s.tone === 'good' ? '#16a34a' : theme.colors.onSurface }}>{s.value}</Text> {s.label}
             </Text>
           ))}
@@ -534,7 +534,7 @@ export default function DashboardScreen() {
               attention.map((it) => (
                 <Pressable key={it.key} onPress={it.onPress} style={[styles.attnRow, { flexDirection: dir, backgroundColor: it.tone === 'bad' ? '#fef2f2' : '#fffbeb' }]}>
                   <MaterialCommunityIcons name={it.icon as any} size={20} color={it.tone === 'bad' ? '#dc2626' : '#d97706'} />
-                  <Text style={{ flex: 1, fontSize: 13, color: '#1e293b' }}>{it.label}</Text>
+                  <Text style={{ flex: 1, fontSize: 13, color: theme.colors.onSurface }}>{it.label}</Text>
                   <Text style={{ fontSize: 16, fontWeight: '800', color: it.tone === 'bad' ? '#dc2626' : '#d97706' }}>{fmtNum(it.count)}</Text>
                   <ForwardChevron size={18} color="#94a3b8" />
                 </Pressable>
@@ -616,8 +616,8 @@ function AiUsageBanner({ usage }: { usage: AiUsage }) {
         </Text>
       </View>
       <ProgressBar pct={pct} color={color} />
-      {isTrial && over ? <Text style={{ fontSize: 11, color: '#dc2626', marginTop: 4 }}>{t('dashboard.aiTrialOver', 'מכסת תקופת הניסיון נוצלה - בוט ה-AI מוקפא עד להוספת אמצעי תשלום ובחירת מסלול')}</Text> : null}
-      {!isTrial && over ? <Text style={{ fontSize: 11, color: '#dc2626', marginTop: 4 }}>{t('dashboard.aiOverQuota', 'חריגה מהמכסה - כל 500 קרדיטים נוספים = ₪39')}</Text> : null}
+      {isTrial && over ? <Text style={{ fontSize: 12, color: '#dc2626', marginTop: 4 }}>{t('dashboard.aiTrialOver', 'מכסת תקופת הניסיון נוצלה - בוט ה-AI מוקפא עד להוספת אמצעי תשלום ובחירת מסלול')}</Text> : null}
+      {!isTrial && over ? <Text style={{ fontSize: 12, color: '#dc2626', marginTop: 4 }}>{t('dashboard.aiOverQuota', 'חריגה מהמכסה - כל 500 קרדיטים נוספים = ₪39')}</Text> : null}
     </SectionCard>
   );
 }

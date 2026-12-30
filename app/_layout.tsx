@@ -29,6 +29,7 @@ import { notificationSound } from '../services/notificationSound';
 import { syncDeviceCallEventsConfig } from '../services/deviceCallEvents';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { trackPath } from '../utils/navOrigin';
+import { ToastHost } from '../components/ToastHost';
 import '../i18n';
 
 const LAST_HANDLED_NOTIF_KEY = 'last_handled_notification_id';
@@ -400,6 +401,7 @@ export default function RootLayout() {
               <Slot />
               <WonDealDialogHost />
               <PdfViewerHost />
+              <ToastHost />
             </KeyboardDismissRoot>
           </ErrorBoundary>
         </PaperProvider>

@@ -1,3 +1,4 @@
+import { dyn } from '../utils/dynColor';
 ﻿import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { Text } from 'react-native-paper';
@@ -34,7 +35,7 @@ export default function OpenDocsChips({ organization, phone, leadId }: Props) {
     <>
       {quotes.length > 0 && (
         <Pressable
-          style={[styles.chip, { backgroundColor: '#eff6ff' }]}
+          style={[styles.chip, { backgroundColor: dyn('bg', '#eff6ff') }]}
           onPress={() => (quotes.length === 1
             ? router.push({ pathname: '/(tabs)/more/quotes/[id]', params: { id: quotes[0].id } } as any)
             : router.push('/(tabs)/more/quotes' as any))}
@@ -47,7 +48,7 @@ export default function OpenDocsChips({ organization, phone, leadId }: Props) {
         </Pressable>
       )}
       {payments.length > 0 && (
-        <Pressable style={[styles.chip, { backgroundColor: '#fffbeb' }]} onPress={() => router.push('/(tabs)/more/transactions' as any)}>
+        <Pressable style={[styles.chip, { backgroundColor: dyn('bg', '#fffbeb') }]} onPress={() => router.push('/(tabs)/more/transactions' as any)}>
           <MaterialCommunityIcons name="credit-card-clock-outline" size={12} color="#b45309" />
           <Text style={[styles.text, { color: '#b45309' }]}>
             {payments.length > 1 ? (isRTL ? `${payments.length} סליקות ממתינות` : `${payments.length} pending payments`) : (isRTL ? 'סליקה ממתינה' : 'Pending payment')}
@@ -61,5 +62,5 @@ export default function OpenDocsChips({ organization, phone, leadId }: Props) {
 
 const styles = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
-  text: { fontSize: 10, fontWeight: '700' },
+  text: { fontSize: 12, fontWeight: '700' },
 });

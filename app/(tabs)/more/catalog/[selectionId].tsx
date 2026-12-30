@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../../stores/authStore';
 import { placeSmartCall } from '../../../../utils/phoneCall';
 import { useAppTheme } from '../../../../hooks/useAppTheme';
+import { ActionBar, ActionButton } from '../../../../components/ActionBar';
 import { useRTL } from '../../../../hooks/useRTL';
 import { catalogApi, CatalogSelection, CatalogSelectionItem, CatalogCustomColumn } from '../../../../services/api/catalog';
 import { cleanPhoneNumber } from '../../../../utils/phoneNumber';
@@ -170,7 +171,7 @@ export default function CatalogSelectionDetailScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <Appbar.Header style={{ backgroundColor: BRAND_COLOR }} statusBarHeight={insets.top}>
+      <Appbar.Header style={{ backgroundColor: theme.custom.headerBackground }} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={() => router.back()} color="#fff" />
         <Appbar.Content
           title={isRTL ? 'בחירת לקוח' : 'Customer selection'}
@@ -213,26 +214,17 @@ export default function CatalogSelectionDetailScreen() {
 
             {/* Contact actions */}
             {(selection.contactPhone || selection.contactEmail) ? (
-              <View style={[styles.actionsRow, { flexDirection }]}>
+              <ActionBar>
                 {selection.contactPhone ? (
                   <>
-                    <Pressable style={[styles.actionBtn, { borderColor: BRAND_COLOR }]} onPress={callContact}>
-                      <MaterialCommunityIcons name="phone" size={18} color={BRAND_COLOR} />
-                      <Text style={[styles.actionTxt, { color: BRAND_COLOR }]}>{isRTL ? 'חיוג' : 'Call'}</Text>
-                    </Pressable>
-                    <Pressable style={[styles.actionBtn, { borderColor: '#25D366' }]} onPress={whatsappContact}>
-                      <MaterialCommunityIcons name="whatsapp" size={18} color="#25D366" />
-                      <Text style={[styles.actionTxt, { color: '#25D366' }]}>WhatsApp</Text>
-                    </Pressable>
+                    <ActionButton icon="phone" label={isRTL ? 'חיוג' : 'Call'} color={BRAND_COLOR} onPress={callContact} />
+                    <ActionButton icon="whatsapp" label="WhatsApp" color="#25D366" onPress={whatsappContact} />
                   </>
                 ) : null}
                 {selection.contactEmail ? (
-                  <Pressable style={[styles.actionBtn, { borderColor: theme.colors.onSurfaceVariant }]} onPress={emailContact}>
-                    <MaterialCommunityIcons name="email-outline" size={18} color={theme.colors.onSurfaceVariant} />
-                    <Text style={[styles.actionTxt, { color: theme.colors.onSurfaceVariant }]}>{isRTL ? 'מייל' : 'Email'}</Text>
-                  </Pressable>
+                  <ActionButton icon="email-outline" label={isRTL ? 'מייל' : 'Email'} color={theme.colors.onSurfaceVariant} onPress={emailContact} />
                 ) : null}
-              </View>
+              </ActionBar>
             ) : null}
 
             {selection.contactPhone ? (

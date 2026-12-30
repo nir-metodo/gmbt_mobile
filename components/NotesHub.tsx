@@ -311,7 +311,7 @@ export default function NotesHub({ visible, onClose }: Props) {
           {/* Header */}
           <View style={[styles.header, { backgroundColor: theme.custom.headerBackground, paddingTop: insets.top + 8 }]}>
             <Text style={styles.headerTitle}>📝 {t('notesHub.title', isHe ? 'מרכז הערות' : 'Notes Hub')}</Text>
-            <IconButton icon="close" iconColor={theme.custom.headerText} size={24} onPress={onClose} />
+            <IconButton icon="close" iconColor={theme.custom.headerText} size={24} onPress={onClose}  accessibilityLabel="close"/>
           </View>
 
           {/* Toolbar */}
@@ -510,7 +510,7 @@ const styles = StyleSheet.create({
   },
   cardHeader: { alignItems: 'center', gap: 8 },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
-  badgeText: { fontSize: 11, fontWeight: '700' },
+  badgeText: { fontSize: 12, fontWeight: '700' },
   cardFooter: { alignItems: 'center', gap: 4, marginTop: 8 },
   pagination: {
     alignItems: 'center',

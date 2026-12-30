@@ -21,6 +21,7 @@ import { ENDPOINTS } from '../../constants/api';
 import axiosInstance from '../../services/api/axiosInstance';
 import type { Message, Template } from '../../types';
 import { rtlRow } from '../../hooks/useRowDirection';
+import { dyn } from '../../utils/dynColor';
 
 type Recipient = {
   phoneNumber: string;
@@ -739,7 +740,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 17, fontWeight: '700' },
   preview: { alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 10, backgroundColor: 'rgba(46,97,85,0.06)', borderRadius: 10, marginBottom: 10 },
   previewKind: { backgroundColor: '#2e6155', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 },
-  previewKindText: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  previewKindText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   previewText: { flex: 1, fontSize: 13 },
   search: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 14, marginBottom: 8 },
   tabsRow: { flexGrow: 0, marginBottom: 8 },
@@ -752,7 +753,7 @@ const styles = StyleSheet.create({
   modeTabs: { marginTop: 12, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.05)', padding: 3 },
   modeTab: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
   modeTabActive: { backgroundColor: '#2e6155' },
-  modeTabText: { fontSize: 13, fontWeight: '600', color: '#475569' },
+  modeTabText: { fontSize: 13, fontWeight: '600', get color() { return dyn('text', '#475569'); } },
   modeTabTextActive: { color: '#fff' },
   modeBody: { paddingVertical: 12, minHeight: 60 },
   templateSelect: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, alignItems: 'center' },

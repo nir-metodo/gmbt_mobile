@@ -107,7 +107,7 @@ export default function ScheduledReportsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <Appbar.Header style={{ backgroundColor: BRAND }}>
+      <Appbar.Header style={{ backgroundColor: theme.custom.headerBackground }}>
         <Appbar.BackAction onPress={() => router.back()} color="#fff" />
         <Appbar.Content
           title={isRTL ? 'דוחות מתוזמנים' : 'Scheduled reports'}
@@ -178,7 +178,7 @@ export default function ScheduledReportsScreen() {
                       </Text>
                       <View style={[styles.metaRow, { flexDirection: rtlRow(isRTL) }]}>
                         <View style={[styles.freqBadge, { backgroundColor: meta.color + '18' }]}>
-                          <Text style={{ color: meta.color, fontSize: 11, fontWeight: '700' }}>
+                          <Text style={{ color: meta.color, fontSize: 12, fontWeight: '700' }}>
                             {isRTL ? meta.he : meta.en}
                           </Text>
                         </View>

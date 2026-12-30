@@ -47,6 +47,7 @@ import { EmptyState } from '../../../../components/EmptyState';
 import { TransactionRowActions } from '../../../../components/TransactionRowActions';
 import PaymentFormSheet from '../../../../components/PaymentFormSheet';
 import { rtlRow } from '../../../../hooks/useRowDirection';
+import { dyn } from '../../../../utils/dynColor';
 
 const BRAND_COLOR = '#2e6155';
 
@@ -264,7 +265,7 @@ export default function TransactionsScreen() {
         placeholder={he ? 'חיפוש לפי שם, טלפון, תיאור, שולח...' : 'Search by name, phone, description, sender...'}
         trailing={
           <View>
-            <IconButton
+            <IconButton accessibilityLabel="filter variant"
               icon="filter-variant"
               size={22}
               iconColor={filtersActive ? BRAND_COLOR : theme.colors.onSurfaceVariant}
@@ -533,9 +534,9 @@ function TransactionDetail({
               gap: 8,
               paddingHorizontal: 16,
               paddingVertical: 10,
-              backgroundColor: '#f0fdf4',
+              backgroundColor: theme.colors.surfaceVariant,
               borderWidth: 1,
-              borderColor: '#bbf7d0',
+              borderColor: dyn('line', '#bbf7d0'),
               borderRadius: 10,
               justifyContent: 'center',
             }}
@@ -650,7 +651,7 @@ const styles = StyleSheet.create({
   },
   filterDot: { position: 'absolute', top: 8, right: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: '#F4B400' },
   filterChip: { height: 28 },
-  filterChipText: { fontSize: 11, lineHeight: 16 },
+  filterChipText: { fontSize: 12, lineHeight: 16 },
   listContent: { padding: 14, paddingBottom: 100 },
   txRow: {
     alignItems: 'stretch',
