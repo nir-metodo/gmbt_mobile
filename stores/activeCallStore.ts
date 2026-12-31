@@ -39,6 +39,14 @@ export const useActiveCallStore = create<ActiveCallState>((set) => ({
   }),
   patch: (p) => set((s) => (s.call ? { call: { ...s.call, ...p } } : s)),
   clear: () => {
+    // A call that ended for any reason (poll says it is gone, hand-over, 4h cap) must also drop the local SIP session and the
+    // "in call" flag, otherwise new incoming calls are declined as busy and the phone stays registered in the background.
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { sipPhone } = require('../services/sip/sipPhone');
+      sipPhone.hangup();
+      sipPhone.releaseCallState();
+    } catch { /* phone not loaded */ }
     set({ call: null });
     // Safety net for the Android "call in progress" foreground service: the page is gone and no SIP call is running -> make sure it is down.
     // (While a SIP call is still being torn down, SipPhone's own end-of-call handler stops it.)

@@ -183,7 +183,7 @@ class WebSocketService {
       ) {
         this.reconnectAttempts++;
         const delay =
-          WebSocketService.reconnectDelayBase * Math.pow(2, this.reconnectAttempts - 1);
+          WebSocketService.reconnectDelayBase * Math.pow(2, this.reconnectAttempts - 1) + Math.floor(Math.random() * 1000);
         this.reconnectTimeout = setTimeout(() => {
           if (!this.isClosedManually) {
             this.initWebSocket();
@@ -191,6 +191,13 @@ class WebSocketService {
         }, delay);
       } else if (this.reconnectAttempts >= WebSocketService.maxReconnectAttempts) {
         this.eventHandlers.get('maxReconnectReached')?.({ type: 'maxReconnectReached' });
+        // Do not give up for good on a flaky network: keep trying slowly (~every minute) until closed or the server refuses (1008).
+        if (!this.isClosedManually && event.code !== 1008 && !this.reconnectTimeout) {
+          this.reconnectTimeout = setTimeout(() => {
+            this.reconnectTimeout = null;
+            if (!this.isClosedManually) this.initWebSocket();
+          }, 60000 + Math.floor(Math.random() * 5000));
+        }
       }
     };
   }

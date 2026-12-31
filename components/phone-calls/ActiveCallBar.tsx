@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { phoneCallsApi } from '../../services/api/phoneCalls';
 import { CallUi } from '../../modules/call-ui';
+import { sipPhone } from '../../services/sip/sipPhone';
 import { useActiveCallStore } from '../../stores/activeCallStore';
 import { useSipPhoneStore } from '../../stores/sipPhoneStore';
 import { useAuthStore } from '../../stores/authStore';
@@ -170,10 +171,18 @@ export default function ActiveCallBar() {
 
   const run = async (action: Action, digit?: string) => {
     if (busy && action !== 'hangup') return;
+    // Hang-up must work with no network: drop the local SIP session first, close the call page at once, and tell the server
+    // in the background - never leave the user stuck "in call" because a request failed.
+    if (action === 'hangup') {
+      try { sipPhone.hangup(); } catch { /* already ended */ }
+      clear();
+      phoneCallsApi.sipCallControl(call.organization, call.callId, 'hangup').catch(() => {});
+      return;
+    }
     setBusy(true);
     try {
       const s = await phoneCallsApi.sipCallControl(call.organization, call.callId, action, digit);
-      if (s.active === false || action === 'hangup') { clear(); return; }
+      if (s.active === false) { clear(); return; }
       if (!s.error) {
         patch({ held: !!s.held, muted: !!s.muted });
         // iPhone: a call answered on the system call screen is also a system call - keep its Hold button / audio session in step.

@@ -3,6 +3,7 @@ import { View, StyleSheet, ScrollView } from 'react-native';
 import { Text, Button } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import i18n from '../i18n';
+import { reportError } from '../utils/crashReporting';
 import { dyn } from '../utils/dynColor';
 
 interface Props {
@@ -24,8 +25,8 @@ export class ErrorBoundary extends Component<Props, State> {
     return { hasError: true, error };
   }
 
-  componentDidCatch(_error: Error, _info: React.ErrorInfo) {
-    // Error reported to state via getDerivedStateFromError
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    reportError(error, { source: 'ErrorBoundary', componentStack: String(info?.componentStack || '').slice(0, 800) });
   }
 
   handleReset = () => {

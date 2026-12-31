@@ -3,6 +3,8 @@ import { phoneCallsApi } from '../api/phoneCalls';
 import { useSipPhoneStore } from '../../stores/sipPhoneStore';
 import { useActiveCallStore } from '../../stores/activeCallStore';
 import { CallUi } from '../../modules/call-ui';
+import { toast } from '../../utils/toast';
+import { reportError } from '../../utils/crashReporting';
 import { startCallForeground, stopCallForeground } from './callForeground';
 
 /**
@@ -42,8 +44,11 @@ async function ensureMicPermission(): Promise<boolean> {
   if (Platform.OS !== 'android') return true; // iOS asks when the microphone is first opened
   try {
     const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
-    return granted === PermissionsAndroid.RESULTS.GRANTED;
-  } catch {
+    if (granted === PermissionsAndroid.RESULTS.GRANTED) return true;
+    toast('', 'אין הרשאת מיקרופון - לא ניתן לענות לשיחה. אפשר להפעיל בהגדרות המכשיר', 'error');
+    return false;
+  } catch (e) {
+    reportError(e, { source: 'micPermission' });
     return false;
   }
 }
@@ -324,6 +329,15 @@ class SipPhone {
 
   hangup() {
     try { this.session?.terminate(); } catch { /* ignore */ }
+  }
+
+  /** Forget a session that can no longer end by itself (its signalling socket died before the BYE arrived). */
+  releaseCallState() {
+    this.session = null;
+    const s = useSipPhoneStore.getState();
+    s.setIncoming(null);
+    s.setInCall(false);
+    stopCallForeground();
   }
 
   /**

@@ -289,7 +289,9 @@ axiosInstance.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
     // `skipCircuit` marks a user-initiated send (voice/media): background calls that failed must never make the app refuse to
     // even try sending - that rejection happens locally with no network request, so the message just showed "failed".
-    if (!(config as any).skipCircuit && !checkCircuit()) {
+    // Only background reads are short-circuited; anything the user sends / saves (non-GET) is always attempted.
+    const isRead = String(config.method || 'get').toLowerCase() === 'get';
+    if (isRead && !(config as any).skipCircuit && !checkCircuit()) {
       // config is attached so the response handler can still answer a read from the saved copy.
       return Promise.reject(
         Object.assign(new Error('Service temporarily unavailable. Please try again.'), { config })
@@ -373,6 +375,22 @@ axiosInstance.interceptors.response.use(
 
     const status = error.response?.status;
     const originalRequest = error.config;
+
+    // Weak network: retry idempotent reads a few times with backoff + jitter (never writes - a retried POST could duplicate).
+    if (
+      originalRequest &&
+      (isTimeout || isNetworkError || (status !== undefined && status >= 502 && status <= 504)) &&
+      String(originalRequest.method || 'get').toLowerCase() === 'get'
+    ) {
+      const done = ((originalRequest as any)._netRetries as number) || 0;
+      if (done < CONFIG.MAX_RETRIES) {
+        (originalRequest as any)._netRetries = done + 1;
+        const delay = Math.min(CONFIG.RETRY_DELAY_MAX, CONFIG.RETRY_DELAY_BASE * 2 ** done) + Math.floor(Math.random() * 400);
+        await new Promise((r) => setTimeout(r, delay));
+        return axiosInstance(originalRequest);
+      }
+    }
+
     const onRefreshEndpoint = isRefreshEndpoint(originalRequest?.url);
 
     // Treat 401/403 OR any "expired token" payload (which some endpoints return

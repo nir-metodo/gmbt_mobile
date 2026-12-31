@@ -23,6 +23,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
 import { WonDealDialogHost } from '../components/WonDealDialogHost';
 import { PdfViewerHost } from '../components/PdfViewerModal';
 import * as Notifications from 'expo-notifications';
+import * as Updates from 'expo-updates';
 import { notificationService } from '../services/notifications';
 import { pushNotificationService } from '../services/pushNotifications';
 import { notificationSound } from '../services/notificationSound';
@@ -30,13 +31,23 @@ import { syncDeviceCallEventsConfig } from '../services/deviceCallEvents';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { trackPath } from '../utils/navOrigin';
 import { ToastHost } from '../components/ToastHost';
+import { installCrashHandlers } from '../utils/crashReporting';
 import '../i18n';
+
+installCrashHandlers();
 
 const LAST_HANDLED_NOTIF_KEY = 'last_handled_notification_id';
 
 I18nManager.allowRTL(true);
 if (!I18nManager.isRTL) {
   I18nManager.forceRTL(true);
+  // forceRTL only takes effect on the NEXT launch: on a fresh install the first screen would show left-to-right. Reload once
+  // (flagged, so it can never loop); a dev client / build without updates just keeps going.
+  AsyncStorage.getItem('rtl_reload_done').then(async (done) => {
+    if (done) return;
+    await AsyncStorage.setItem('rtl_reload_done', '1');
+    await Updates.reloadAsync();
+  }).catch(() => {});
 }
 
 SplashScreen.preventAutoHideAsync();
@@ -58,6 +69,7 @@ export default function RootLayout() {
   useEffect(() => { trackPath(pathname); }, [pathname]);
 
   const appStateRef = useRef<AppStateStatus>(AppState.currentState);
+  const lastForegroundSyncRef = useRef(0);
 
   useEffect(() => {
     async function bootstrap() {
@@ -75,6 +87,10 @@ export default function RootLayout() {
       if (appStateRef.current.match(/inactive|background/) && nextState === 'active') {
         const currentUser = useAuthStore.getState().user;
         if (!currentUser) return;
+        // A quick in-and-out (notification shade, app switcher) must not fire the whole refresh burst again on a weak network.
+        const nowMs = Date.now();
+        if (nowMs - lastForegroundSyncRef.current < 60_000) { appStateRef.current = nextState; return; }
+        lastForegroundSyncRef.current = nowMs;
         try {
           const refreshToken = await secureStorage.getRefreshToken();
           if (!refreshToken) return;
